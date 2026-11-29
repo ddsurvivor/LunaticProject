@@ -81,15 +81,194 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   unitAttrCenter: {fileID: 429581078806252033}
+  rangeUI: {fileID: 0}
+  hightlightEffect: {fileID: 0}
+  _actionListPanel: {fileID: 0}
   pieceDisplay: {fileID: 7099090128431689297}
+  _pieceData:
+    memeBodyType: 0
+    memeTargetTags: []
+    innateMemeIds: 
+    permanentMemeImmunities: 
+    speed: 10
+    turnPortrait: {fileID: 0}
+    turnPortraitIsFullBody: 0
+    turnPortraitFraming:
+      useOverride: 0
+      useFullSpriteRect: 0
+      contentRect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+      zoom: 1
+      offset: {x: 0, y: 0}
+      upperBodyFraction: 0.42
+    pieceId: 0
+    pieceName: 
+    maxHealth: 0
+    maxMovePoint: 0
+    moveRange: 0
+    meleeSkillId: 
+    rangedSkillId: 
+    initialSkillIds: []
+    meleeAtk:
+      skillId: 
+      skillName: 
+      memeIds: 
+      enemySkillRole: 0
+      description: 
+      hackDevice: 0
+      mpCost: 0
+      target: 0
+      rangeType: 0
+      rangeValue: 0
+      reachKind: 0
+      rangeAgle: 0
+      explodeRadius: 0
+      arcWeight: 0
+      arcCenterDis: 0
+      skillVFXType: 0
+      isRotate: 0
+      bulletVFXType: 0
+      projectileSpeed: 0
+      attackPacks: []
+      atkTimes: 1
+      buffPacks: []
+      memeCureTags: 0
+      skillEffects: 
+      skillSound: {fileID: 0}
+      consumeItems: []
+      animationIndex: 0
+      isDelaySkill: 0
+      layerSkill: 0
+      isRecognitionCheck: 0
+    rangedAtk:
+      skillId: 
+      skillName: 
+      memeIds: 
+      enemySkillRole: 0
+      description: 
+      hackDevice: 0
+      mpCost: 0
+      target: 0
+      rangeType: 0
+      rangeValue: 0
+      reachKind: 0
+      rangeAgle: 0
+      explodeRadius: 0
+      arcWeight: 0
+      arcCenterDis: 0
+      skillVFXType: 0
+      isRotate: 0
+      bulletVFXType: 0
+      projectileSpeed: 0
+      attackPacks: []
+      atkTimes: 1
+      buffPacks: []
+      memeCureTags: 0
+      skillEffects: 
+      skillSound: {fileID: 0}
+      consumeItems: []
+      animationIndex: 0
+      isDelaySkill: 0
+      layerSkill: 0
+      isRecognitionCheck: 0
+    maxAmmoCount: 0
+    evasionRate: 0
+    critRate: 0
+    critDamageRate: 0
+    skillPacks: []
+    elementType: 0
+    initialMana: 0
+    maxMana: 0
+    dropItemList: []
+    dropRate: 0
+    passiveSkillTypes: 
+    weaponIcon: {fileID: 0}
+    orderProfiles: []
+  turnSpeedOverride: 0
+  playerData:
+    skills:
+      initialized: 0
+      adultGreenHackGranted: 0
+      learned: []
+      equipped: []
+    pieceId: 0
+    curHealth: 0
+    curAmmo: 0
+    curMana: 0
+    deadCount: 0
+    spriteName: 
+    normalSlots: 000000000000000000000000
+    weaponSlots: 0000000000000000
+    memeSlots: 0000000000000000
+  pieceID: 0
+  player: {fileID: 0}
   isPlayerPiece: 0
+  isUsingOrder: 0
+  isGrauding: 0
+  _attackPack:
+    damage: 0
+    damageType: 0
+    isCritical: 0
+  _skillPack:
+    skillId: 
+    skillName: 
+    memeIds: 
+    enemySkillRole: 0
+    description: 
+    hackDevice: 0
+    mpCost: 0
+    target: 0
+    rangeType: 0
+    rangeValue: 0
+    reachKind: 0
+    rangeAgle: 0
+    explodeRadius: 0
+    arcWeight: 0
+    arcCenterDis: 0
+    skillVFXType: 0
+    isRotate: 0
+    bulletVFXType: 0
+    projectileSpeed: 0
+    attackPacks: []
+    atkTimes: 1
+    buffPacks: []
+    memeCureTags: 0
+    skillEffects: 
+    skillSound: {fileID: 0}
+    consumeItems: []
+    animationIndex: 0
+    isDelaySkill: 0
+    layerSkill: 0
+    isRecognitionCheck: 0
+  interactAreas: []
+  availableActions: 
+  availableSkills: []
+  availablePassives: 
+  isIdle: 0
   cantControl: 0
   ableMove: 0
-  pieceID: 0
-  BattleLifeVersion: 0
+  deadNotDelete: 0
+  ableStrick: 0
+  OnInit:
+    m_PersistentCalls:
+      m_Calls: []
+  OnTurnStart:
+    m_PersistentCalls:
+      m_Calls: []
+  OnTurnEnd:
+    m_PersistentCalls:
+      m_Calls: []
+  OnHurt:
+    m_PersistentCalls:
+      m_Calls: []
   OnDead:
     m_PersistentCalls:
       m_Calls: []
+  outlineEffect: {fileID: 0}
   kind: 0
   radius: 10
   health: 65
@@ -121,10 +300,143 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b03e8b34b78d714f9d76f25976eb558, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  serializationData:
+    SerializedFormat: 2
+    SerializedBytes: 
+    ReferencedUnityObjects: []
+    SerializedBytesString: 
+    Prefab: {fileID: 0}
+    PrefabModificationsReferencedUnityObjects: []
+    PrefabModifications: []
+    SerializationNodes:
+    - Name: _attr
+      Entry: 7
+      Data: 0|AttrCenter, Assembly-CSharp
+    - Name: _atkDic
+      Entry: 7
+      Data: 1|System.Collections.Generic.Dictionary`2[[DamageType, Assembly-CSharp],[System.Int32,
+        mscorlib]], mscorlib
+    - Name: comparer
+      Entry: 7
+      Data: 2|System.Collections.Generic.EnumEqualityComparer`1[[DamageType, Assembly-CSharp]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: _armorDic
+      Entry: 7
+      Data: 3|System.Collections.Generic.Dictionary`2[[DamageType, Assembly-CSharp],[System.Int32,
+        mscorlib]], mscorlib
+    - Name: comparer
+      Entry: 9
+      Data: 2
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: _meleeAtkRange
+      Entry: 3
+      Data: 0
+    - Name: _shootAtkRange
+      Entry: 3
+      Data: 0
+    - Name: _elementAddDamage
+      Entry: 7
+      Data: 4|System.Collections.Generic.Dictionary`2[[PieceElementType, Assembly-CSharp],[System.Int32,
+        mscorlib]], mscorlib
+    - Name: comparer
+      Entry: 7
+      Data: 5|System.Collections.Generic.EnumEqualityComparer`1[[PieceElementType,
+        Assembly-CSharp]], mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: buffAttrDic
+      Entry: 7
+      Data: 6|System.Collections.Generic.Dictionary`2[[BuffAttrType, Assembly-CSharp],[System.Single,
+        mscorlib]], mscorlib
+    - Name: comparer
+      Entry: 7
+      Data: 7|System.Collections.Generic.EnumEqualityComparer`1[[BuffAttrType, Assembly-CSharp]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
   pc: {fileID: 3615205385876902842}
-  CurHealth: 0
-  MaxHealth: 0
-  Heals: 0
+  elementType: 0
+  _curHealth: 0
+  _maxHealth: 0
+  _curMovePoint: 0
+  _maxMovePoint: 0
+  _moveRange: 0
+  _tauntValue: 0
+  _ammoCount: 0
+  _maxAmmoCount: 3
+  _manaPoint: 0
+  _maxManaPoint: 0
+  critRate: 0
+  critDamageRate: 0
+  ATK: 0
+  CON: 0
+  buffStates: []
+  hpBarFill: {fileID: 0}
+  hpBarUI: {fileID: 0}
+  OnDead:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!65 &8714280836892253348
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -279,9 +591,9 @@ SpriteRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingLayerID: 2062317405
+  m_SortingLayer: 3
+  m_SortingOrder: 100
   m_Sprite: {fileID: 21300000, guid: 79a8ec8403cdbd24586250ba163ad0f3, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -292,4 +604,4 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
-  m_SpriteSortPoint: 0
+  m_SpriteSortPoint: 1

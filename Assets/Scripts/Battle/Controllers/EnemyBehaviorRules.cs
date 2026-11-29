@@ -96,7 +96,7 @@ public static class EnemyBehaviorRules
             float distance = BattleRangeRules.Distance(enemy.transform.position, position);
             bool ranged = PreferRanged(enemy, EnemyAIType.NearestAdaptive, distance, position);
             var attack = ranged ? enemy.pieceData?.RangedAttack : enemy.pieceData?.MeleeAttack;
-            if (!BattleRangeRules.CanReach(enemy, attack, enemy.transform.position, position)) continue;
+            if (!BattleRangeRules.CanReach(enemy, attack, enemy.transform.position, target, position)) continue;
             count++;
             if (weakest == null || HealthValue(enemy, target) < HealthValue(enemy, weakest)) weakest = target;
         }

@@ -328,7 +328,7 @@ public partial class AIController : PlayerController
     }
 
     private static bool CanAttackFrom(PieceController caster, Vector3 position, PieceController target, SkillPack skill) =>
-        target != null && BattleRangeRules.CanReach(caster, skill, position, target.transform.position);
+        target != null && BattleRangeRules.CanReach(caster, skill, position, target);
 
     private static bool CanExecuteAttack(EnemyController piece, PieceController target, SkillPack skill)
     {

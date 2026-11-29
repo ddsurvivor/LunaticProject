@@ -1,5 +1,6 @@
 using DG.Tweening;
 using UnityEngine;
+using UnityEngine.UI;
 
 [RequireComponent(typeof(CanvasGroup))]
 public class BattleStartUIPanel : MonoBehaviour
@@ -10,7 +11,8 @@ public class BattleStartUIPanel : MonoBehaviour
     [SerializeField] private CanvasGroup canvasGroup;
     private Sequence animationSequence;
     private TimeManager pauseClock;
-    private UnityEngine.UI.Text battleTitle;
+    [SerializeField]
+    private Text battleTitle;
     private UnityEngine.UI.Image originalIcon;
     private bool originalIconEnabled;
     /// <summary>开始窗口正在占用输入；关闭或取消动画后立即释放。</summary>
@@ -31,14 +33,14 @@ public class BattleStartUIPanel : MonoBehaviour
             pauseClock = scene.TM; pauseClock.AcquirePause(this);
             originalIcon = startIcon.GetComponent<UnityEngine.UI.Image>();
             if (originalIcon != null) { originalIconEnabled = originalIcon.enabled; originalIcon.enabled = false; }
-            if (battleTitle == null)
+            /*if (battleTitle == null)
             {
                 var node = new GameObject("BattleStartTitle", typeof(RectTransform)); node.transform.SetParent(startIcon, false);
                 var rect = (RectTransform)node.transform; rect.sizeDelta = new Vector2(700, 100);
                 battleTitle = node.AddComponent<UnityEngine.UI.Text>();
                 battleTitle.font = scene.UM.skillNamText.font; battleTitle.fontSize = 48;
                 battleTitle.alignment = TextAnchor.MiddleCenter; battleTitle.raycastTarget = false;
-            }
+            }*/
             battleTitle.text = "战斗开始"; battleTitle.gameObject.SetActive(true);
         }
         float duration = Mathf.Max(.05f, totalDuration);

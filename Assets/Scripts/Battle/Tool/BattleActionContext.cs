@@ -13,6 +13,10 @@ public sealed class BattleActionContext
     public PieceController Actor { get; }
     public SkillPack Skill { get; }
     public bool IsReaction { get; }
+    private readonly bool burstOrigin; // 记录行动发生时的聚能身份，退出聚能不撤销该事实。
+    private readonly int actorLife; // 旧行动不能把聚能身份传给复用后的同一对象。
+    /// <summary>本行动来源于当前生命的聚能参与者；不随释放队列中的全局状态变化。</summary>
+    public bool IsBurst => burstOrigin && Actor != null && Actor.BattleLifeVersion == actorLife;
     /// <summary>相对根行动的反应层数；普通派生伤害不增加深度。</summary>
     public int ReactionDepth { get; }
     internal BattleReactionChain ReactionChain { get; }
@@ -28,6 +32,9 @@ public sealed class BattleActionContext
         Actor = actor;
         Skill = skill;
         IsReaction = isReaction;
+        actorLife = actor != null ? actor.BattleLifeVersion : 0;
+        burstOrigin = BattleScene.Ins?.BM?.IsBurstActor(actor) == true ||
+            source != null && source.Actor == actor && source.IsBurst;
     }
 
     /// <summary>在同步结算范围内传播根行动；不能跨yield持有，退出时恢复父上下文。</summary>
@@ -60,6 +67,8 @@ public sealed class BattleDamageSource
 {
     public BattleDamageKind Kind { get; }
     public BattleActionContext Action { get; }
+    /// <summary>仅技能伤害继承行动的聚能归属，敌方爆炸或碰撞不会因共用释放队列而变为聚能攻击。</summary>
+    public bool IsBurstHit => Kind == BattleDamageKind.Skill && Action.IsBurst;
     public BattleDamageSource(BattleDamageKind kind, PieceController actor = null, SkillPack skill = null,
         BattleActionContext action = null)
     {

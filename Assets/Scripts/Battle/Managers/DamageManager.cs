@@ -233,7 +233,8 @@ public sealed class DamageManager
         {
             Attacker = attacker, Target = target, PassiveMultiplier = 1f,
             Cover = skill.attackPacks.Count > 0 ? battle.CheckCoverObstruction(attacker, target) : null,
-            IsBursting = battle.IsBurstActor(attacker), IsFlank = isFlank,
+            IsBursting = BattleActionContext.Current?.Actor == attacker
+                ? BattleActionContext.Current.IsBurst : battle.IsBurstActor(attacker), IsFlank = isFlank,
             BarrierBlocked = skill.attackPacks.Count > 0
                 && target.unitAttrCenter.GetBuffStacks(BuffType.SlowingField) != 0
         };

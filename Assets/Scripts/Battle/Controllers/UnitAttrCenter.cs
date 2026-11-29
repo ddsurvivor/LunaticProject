@@ -338,7 +338,7 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         var battle = BattleScene.Ins.BM;
         if (battle.PlayerController.isBursting &&
             (source.Kind == BattleDamageKind.Unknown || source.Kind == BattleDamageKind.Component || source.Kind == BattleDamageKind.Collision ||
-             source.Kind == BattleDamageKind.Skill && !battle.IsBurstActor(source.Action.Actor)) &&
+             source.Kind == BattleDamageKind.Skill && !source.IsBurstHit) &&
             battle.TryDeferBurstEffect(this, () => TakeDamage(attackPack, source), source.Action))
             return new BattleDamageResult(pc, source, attackPack.damage, _curHealth, _curHealth, true);
         battle.ClearMoveUndo();
@@ -366,7 +366,11 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         {
             if (pc != null)
             {
-                if (battle.AppleTraining?.TryPlayTreeDeath(pc) != true) pc.Dead();
+                if (battle.AppleTraining?.TryPlayTreeDeath(pc) != true)
+                {
+                    if (pc is EnemyController enemy) enemy.DeadFromDamage(source);
+                    else pc.Dead();
+                }
             }
             else
             {

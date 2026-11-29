@@ -3,17 +3,24 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.AI;
 
 /// <summary>空间站训练场景专用流程；按真实行动完成教学，普通关卡不挂载此组件。</summary>
 [DisallowMultipleComponent]
 public sealed class SpaceStationTrainingController : MonoBehaviour
 {
     public enum TrainingStep { Waiting, Move, Attack, Drones, SecondArrival, SecondBattle, ThirdArrival, WaitingForMemeTurn, EquipMeme, FinalBattle, Cancelled }
+    [Header("首波与移动教学：直接调整场景中各棋子的 Transform")]
     public PieceController qiuWu;
+    [Tooltip("仅显示教学落点；运行时跟随首个无人机，不使用此节点的旧世界坐标。")]
     public Transform movementTarget;
+    [Min(.1f), Tooltip("教学落点朝向邱悟起点的首选间距；必要时在近战可达范围内增大，保证一次移动可达。")]
+    public float movementStandOff = 2f; // 首选教学间距，单位为米。
     public EnemyController firstDrone;
     public List<EnemyController> drones = new();
+    [Header("第二波：停用状态下也可调整场景 Transform")]
     public List<EnemyController> secondWave = new();
+    [Header("第三波：停用状态下也可调整场景 Transform")]
     public List<EnemyController> thirdWave = new();
     public string arrivalLog = "BTPR0-Training-Arrival";
     public string burstReadyLog = "BTPR0-2";
@@ -46,6 +53,9 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     private Renderer[] deviceRenderers;
     private readonly Dictionary<Player, int[]> originalSlots = new(); // 离场清理临时词条时恢复原槽位。
     private SpaceStationTrainingHint hint;
+    private Vector3 movementApproach; // 按开场站位固定接近方向，邱悟行进中不会推动目标绕无人机转动。
+    private Vector3? movementOrigin; // 固定开场地面起点，路径校验不随行进中的位置改变候选落点。
+    private bool movementTargetValid; // 导航无效时不能显示或接受旧坐标处的教学标记。
 
     /// <summary>棋子初始化前隐藏待增援单位；只从首波开始参战。</summary>
     public void PrepareBattle(BattleManager owner)
@@ -53,6 +63,10 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         battle = owner;
         lifetime++;
         Step = TrainingStep.Waiting;
+        movementApproach = GetMovementApproach();
+        var movementAgent = qiuWu != null ? qiuWu.GetComponent<NavMeshAgent>() : null;
+        movementOrigin = qiuWu != null ? qiuWu.transform.position - Vector3.up * (movementAgent != null ? movementAgent.baseOffset : 0f) : (Vector3?)null;
+        movementTargetValid = false;
         foreach (var enemy in secondWave.Concat(thirdWave))
             if (enemy != null) { enemy.isActived = false; enemy.gameObject.SetActive(false); }
         foreach (var enemy in drones)
@@ -116,9 +130,14 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     }
 
     /// <summary>移动教学只接受标记附近的实际导航落点，未确认和不可达移动不会推进。</summary>
-    public bool AllowsMoveDestination(PieceController actor, Vector3 position) => !RestrictsCommands ||
-        Step == TrainingStep.Move && actor == qiuWu && movementTarget != null &&
-        Vector3.Distance(position, movementTarget.position) <= arrivalTolerance;
+    public bool AllowsMoveDestination(PieceController actor, Vector3 position)
+    {
+        if (!RestrictsCommands) return true;
+        if (Step != TrainingStep.Move || actor != qiuWu || !RefreshMovementTarget()) return false;
+        var agent = qiuWu.GetComponent<NavMeshAgent>();
+        return BattleRangeRules.Distance(position, movementTarget.position) <= arrivalTolerance &&
+            Mathf.Abs(position.y - movementTarget.position.y) <= arrivalTolerance + Mathf.Abs(agent.baseOffset);
+    }
 
     /// <summary>只有正常到达目标才解锁攻击；失败的导航保持移动教学。</summary>
     public void OnMovementFinished(PieceController actor, bool reached)
@@ -136,10 +155,10 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
             targets != null && targets.Count == 1 && targets[0] == firstDrone && firstDrone != null && !firstDrone.isDead;
     }
 
-    /// <summary>有效提交后保存独立行动身份，反应和其他攻击不继承本次命中覆盖。</summary>
+    /// <summary>仅攻击教学阶段的有效首攻保存行动身份；后续战斗放行攻击不等于重新开始教学。</summary>
     public void OnAttackCommitted(BattleActionContext action, ActionType type, IReadOnlyList<PieceController> targets)
     {
-        if (action != null && !action.IsReaction && AllowsAttack(action.Actor, type, targets)) teachingAttack = action;
+        if (Step == TrainingStep.Attack && action != null && !action.IsReaction && AllowsAttack(action.Actor, type, targets)) teachingAttack = action;
     }
 
     /// <summary>预览尚未提交时按教学目标显示100%；实战必须匹配已提交的同一次行动。</summary>
@@ -153,7 +172,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     /// <summary>结算入口通知实际命中，不能用动画或按钮点击冒充已完成攻击。</summary>
     public void OnAttackImpact(BattleActionContext action)
     {
-        if (ReferenceEquals(action, teachingAttack) && action != null) teachingImpact = true;
+        if (Step == TrainingStep.Attack && ReferenceEquals(action, teachingAttack) && action != null) teachingImpact = true;
     }
 
     /// <summary>等待本次表现全部结束后解除教学；取消动作保留重试机会。</summary>
@@ -161,7 +180,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     {
         if (action == null || !ReferenceEquals(action, teachingAttack)) return;
         teachingAttack = null;
-        if (teachingImpact)
+        if (Step == TrainingStep.Attack && teachingImpact)
         {
             SetStep(TrainingStep.Drones, "消灭场内全部无人机。");
             battle.PlayerCheckWin();
@@ -332,7 +351,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     private void SetStep(TrainingStep next, string text)
     {
         Step = next;
-        if (movementTarget != null) movementTarget.gameObject.SetActive(next == TrainingStep.Move);
+        if (movementTarget != null) movementTarget.gameObject.SetActive(next == TrainingStep.Move && movementTargetValid);
         if (hint == null) hint = SpaceStationTrainingHint.Create(battle.tutorialManager.tutorialPanel.inforText);
         hint.SetInstruction(text);
         battle.PlayerController.RefreshBurstUI();
@@ -340,8 +359,13 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
 
     private void ShowMovementMarker()
     {
-        if (movementTarget == null) return;
-        var line = movementTarget.gameObject.AddComponent<LineRenderer>();
+        if (!RefreshMovementTarget())
+        {
+            Debug.LogWarning("训练移动标记没有有效导航落点，请检查邱悟、首个无人机和教学距离的场景配置。", this);
+            return;
+        }
+        var line = movementTarget.GetComponent<LineRenderer>();
+        if (line == null) line = movementTarget.gameObject.AddComponent<LineRenderer>();
         markerMaterial = new Material(Shader.Find("Sprites/Default"));
         line.sharedMaterial = markerMaterial;
         line.useWorldSpace = false;
@@ -358,6 +382,63 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         }
     }
 
+    private Vector3 GetMovementApproach()
+    {
+        Vector3 direction = qiuWu != null && firstDrone != null
+            ? qiuWu.transform.position - firstDrone.transform.position : Vector3.back;
+        direction.y = 0;
+        return direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.back;
+    }
+
+    /// <summary>按无人机实际位置查询首攻落点；已配置角色数据时限制一次移动和近战距离，不移动棋子或改写场景站位。</summary>
+    public bool TryGetMovementDestination(out Vector3 destination)
+    {
+        destination = default;
+        if (qiuWu == null || firstDrone == null) return false;
+        var agent = qiuWu.GetComponent<NavMeshAgent>();
+        if (agent == null) return false;
+        var droneAgent = firstDrone.GetComponent<NavMeshAgent>();
+        var owner = battle != null ? battle : GetComponent<BattleManager>();
+        var data = owner != null ? owner.pieceDataListSO?.GetPieceData(qiuWu.pieceID) ?? qiuWu.pieceData : qiuWu.pieceData;
+        float preferred = Mathf.Max(.1f, movementStandOff);
+        float maximum = Mathf.Max(preferred, data?.MeleeAttack?.rangeValue ?? preferred);
+        float moveRange = data?.moveRange ?? 0f;
+        if (initialized && qiuWu.unitAttrCenter != null && qiuWu.unitAttrCenter.MoveRange > 0f)
+            moveRange = qiuWu.unitAttrCenter.MoveRange;
+        Vector3 origin = movementOrigin ?? qiuWu.transform.position - Vector3.up * agent.baseOffset;
+        Vector3 direction = movementApproach.sqrMagnitude > .0001f ? movementApproach : GetMovementApproach();
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        // 远一些的手动站位仍需一次走到且能够首攻；不能把标记留在移动范围外锁死教学。
+        int samples = Mathf.CeilToInt((maximum - preferred) / .5f);
+        for (int i = 0; i <= samples; i++)
+        {
+            Vector3 desired = firstDrone.transform.position + direction * Mathf.Min(maximum, preferred + i * .5f);
+            desired.y -= droneAgent != null ? droneAgent.baseOffset : 0f;
+            if (!NavMesh.SamplePosition(desired, out var hit, .75f, filter) || Mathf.Abs(hit.position.y - desired.y) > .5f) continue;
+            if (data?.MeleeAttack != null && BattleRangeRules.BodyDistance(hit.position, firstDrone) > data.MeleeAttack.rangeValue + .00001f) continue;
+            if (moveRange > 0f)
+            {
+                var path = new NavMeshPath();
+                if (!NavMesh.CalculatePath(origin, hit.position, filter, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                float length = 0f;
+                for (int j = 1; j < path.corners.Length; j++) length += Vector3.Distance(path.corners[j - 1], path.corners[j]);
+                if (length > moveRange + .00001f) continue;
+            }
+            destination = hit.position;
+            return true;
+        }
+        return false;
+    }
+
+    private bool RefreshMovementTarget()
+    {
+        movementTargetValid = false;
+        if (movementTarget == null) return false;
+        movementTargetValid = TryGetMovementDestination(out var destination);
+        if (movementTargetValid) movementTarget.position = destination;
+        return movementTargetValid;
+    }
+
     private void RestoreActorMenu()
     {
         if (battle != null && battle.CanControlPiece(battle.ActivePiece) && !battle.ActivePiece.IsUsingSkill)
@@ -366,6 +447,8 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (initialized && Step == TrainingStep.Move && movementTarget != null)
+            movementTarget.gameObject.SetActive(RefreshMovementTarget());
         if (initialized && deviceIcon != null && deviceIcon.gameObject.activeInHierarchy) UpdateDeviceIcon();
     }
 
@@ -393,6 +476,9 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         presentingReady = false;
         finishingEquipment = false;
         teachingImpact = false;
+        movementApproach = Vector3.zero;
+        movementOrigin = null;
+        movementTargetValid = false;
         deviceIcon = null;
         deviceBody = null;
         deviceRenderers = null;

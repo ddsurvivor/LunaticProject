@@ -21,9 +21,8 @@ public sealed class AppleTreeTrainingController : MonoBehaviour
     internal int AdjustTreeDamage(PieceController target, BattleDamageSource source, int damage)
     {
         if (!isActiveAndEnabled || target != appleTree || BattleScene.Ins?.BM?.AppleTraining != this) return damage;
-        var battle = BattleScene.Ins.BM;
-        bool burstHit = !AlarmPending && source.Kind == BattleDamageKind.Skill &&
-            source.Action.Actor != null && source.Action.Actor.isPlayerPiece && battle.IsBurstActor(source.Action.Actor);
+        bool burstHit = !AlarmPending && source.IsBurstHit &&
+            source.Action.Actor != null && source.Action.Actor.isPlayerPiece;
         return burstHit ? appleTree.unitAttrCenter.CurHealth : Mathf.Min(damage, Mathf.Max(0, appleTree.unitAttrCenter.CurHealth - 1));
     }
 
@@ -35,13 +34,14 @@ public sealed class AppleTreeTrainingController : MonoBehaviour
         treeDeathPending = true;
         int version = ++treeDeathVersion, life = appleTree.BattleLifeVersion;
         var battle = BattleScene.Ins.BM;
+        var action = BattleActionContext.Current; // 死亡动画结束后仍以致死行动提交被动和后续连锁。
         appleTree.pieceDisplay.ChangeDisplayState(PieceDisplayState.Death, false, -1, () =>
         {
             if (!isActiveAndEnabled || version != treeDeathVersion || appleTree == null ||
                 life != appleTree.BattleLifeVersion || BattleScene.Ins?.BM != battle || GM.Ins.IsTransitioning) return;
             treeDeathPending = false;
             treeDeathCompleted = true;
-            appleTree.CompleteDeathAfterAnimation();
+            using (action?.Enter()) appleTree.CompleteDeathAfterAnimation();
             battle.PlayerWin();
         });
         return true;
