@@ -53,6 +53,38 @@ public static class BattleRangeRules
             (skill.rangeType != RangeType.Fan || direction.sqrMagnitude >= 1f);
     }
 
+    /// <summary>单体近战以目标有效实体碰撞体的水平最近点判定；远程、范围形状及层高规则沿用原判定。</summary>
+    public static bool CanReach(PieceController caster, SkillPack skill, Vector3 origin, PieceController target,
+        Vector3? targetPositionOverride = null)
+    {
+        Vector3 position = targetPositionOverride ?? (target != null ? target.transform.position : default);
+        if (caster == null || skill == null || target == null ||
+            skill.layerSkill && Mathf.Abs(origin.y - position.y) > SameLayerTolerance) return false;
+        if (skill.rangeType != RangeType.Circle || !BattleRelations.IsOffensive(skill) || IsRanged(caster, skill))
+            return CanReach(caster, skill, origin, position);
+        float range = CastRange(caster, skill, position, origin);
+        return BodyDistance(origin, target, targetPositionOverride) <= range + 0.00001f;
+    }
+
+    /// <summary>测量目标有效实体的水平最近距离；无实体碰撞体时退回根节点距离，预览可指定平移后的位置。</summary>
+    public static float BodyDistance(Vector3 origin, PieceController target, Vector3? targetPositionOverride = null)
+    {
+        if (target == null) return float.PositiveInfinity;
+        Vector3 position = targetPositionOverride ?? target.transform.position;
+        Vector3 offset = position - target.transform.position; // 移动预览平移碰撞体的查询坐标，不移动实际对象。
+        float distance = float.PositiveInfinity;
+        foreach (var body in target.GetComponentsInChildren<Collider>())
+        {
+            if (!body.enabled || body.isTrigger || !body.gameObject.activeInHierarchy ||
+                body.GetComponentInParent<PieceController>() != target) continue;
+            // 战斗射程只量水平距离，在实体中部取最近点，避免脚底的胶囊圆端缩短可攻击体积。
+            Vector3 probe = origin - offset;
+            probe.y = body.bounds.center.y;
+            distance = Mathf.Min(distance, Distance(origin, body.ClosestPoint(probe) + offset));
+        }
+        return float.IsPositiveInfinity(distance) ? Distance(origin, position) : distance;
+    }
+
     /// <summary>保留可跨层技能的目标高度，只限制水平施放距离；支援与近战不获得高打低加成。</summary>
     public static Vector3 ClampPosition(PieceController caster, SkillPack skill, Vector3 position)
     {

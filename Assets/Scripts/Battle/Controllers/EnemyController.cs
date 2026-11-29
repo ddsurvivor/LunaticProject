@@ -50,8 +50,14 @@ public partial class EnemyController : PieceController
         }
     }
 
-    public override void Dead()
+    public override void Dead() => Dead(false);
+
+    /// <summary>伤害致死时保存该段是否为聚能技能命中，延期死亡不把周期伤害或其他连锁误认成补刀。</summary>
+    internal void DeadFromDamage(BattleDamageSource source) => Dead(source?.IsBurstHit == true);
+
+    private void Dead(bool isBurstHit)
     {
+        StopMovementAudio();
         if (HasQueuedBurstDeath) return;
         var revive = GetComponent<SelfRevive>();
         if (revive != null && revive.isFakeDead)
@@ -59,37 +65,59 @@ public partial class EnemyController : PieceController
             unitAttrCenter.SetHealth(1);
             return;
         }
+        PrepareEnemyDeath();
+        if (DeferBurstDeath(() => CompleteEnemyDeath(isBurstHit))) return;
+        CompleteEnemyDeath(isBurstHit);
+    }
+
+    private void PrepareEnemyDeath()
+    {
         MemeState.ClearNetworkLinks();
         BattleScene.Ins?.BM?.timedMemeStatuses.ClearForPiece(this);
         CancelCombatAction();
         StopHitShake();
         isActived = false;
-        if (DeferBurstDeath(CompleteEnemyDeath)) return;
-        CompleteEnemyDeath();
     }
 
-    private void CompleteEnemyDeath()
+    /// <summary>供关卡在生命归零且死亡动画完成后仅调用一次，提交正式死亡事件与回收，不重播或延后。</summary>
+    internal void CompleteDeathAfterAnimation()
+    {
+        StopMovementAudio();
+        PrepareEnemyDeath();
+        OnDead?.Invoke();
+        enemyCanvas?.gameObject.SetActive(false);
+        FinishEnemyDeath();
+    }
+
+    private void CompleteEnemyDeath(bool isBurstHit)
     {
         BattleScene.Ins.TM.RequestHitStop();
         Debug.Log($"{this.name} 死亡");
         OnDead?.Invoke();
+        var action = BattleActionContext.Current; // 延期死亡事件可能此时才使黑衣人进入假死。
+        var revive = GetComponent<SelfRevive>();
+        if (isBurstHit && revive != null && revive.isFakeDead)
+        {
+            revive.TrueDeath(true);
+            enemyCanvas?.gameObject.SetActive(false);
+            return;
+        }
         // 假死仍须获得自身普通回合，才能触发OnTurnStart绑定的复活事件。
         isActived = GetComponent<SelfRevive>()?.isFakeDead == true;
         enemyCanvas?.gameObject.SetActive(false);
         pieceDisplay.ChangeDisplayState(PieceDisplayState.Death, false, -1, () =>
         {
-            var revive = GetComponent<SelfRevive>();
-            if (revive != null && (revive.isFakeDead || revive.IsCompletingTrueDeath)) return;
-            CheckDrop();
-            if (!deadNotDelete)
-            {
-                BattleScene.Ins.BM.FadeDeadPiece(this);
-            }
-            else
-            {
-                BattleScene.Ins.BM.PlayerCheckWin();
-            }
+            using (action?.Enter()) FinishEnemyDeath();
         });
+    }
+
+    private void FinishEnemyDeath()
+    {
+        var revive = GetComponent<SelfRevive>();
+        if (revive != null && (revive.isFakeDead || revive.IsCompletingTrueDeath)) return;
+        CheckDrop();
+        if (!deadNotDelete) BattleScene.Ins.BM.FadeDeadPiece(this);
+        else BattleScene.Ins.BM.PlayerCheckWin();
     }
 
     #region 敌人攻击

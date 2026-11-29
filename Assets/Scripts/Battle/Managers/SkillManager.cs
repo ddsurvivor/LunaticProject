@@ -60,6 +60,15 @@ public static class SkillTargeting
         var candidates = new List<PieceController>();
         Vector3 origin = caster.transform.position;
         Vector3 selection = BattleRangeRules.ClampPosition(caster, skill, targetPosition);
+        if (skill.rangeType == RangeType.Circle && BattleRelations.IsOffensive(skill) && !BattleRangeRules.IsRanged(caster, skill))
+        {
+            // 单体近战按水平实体查询，不能用脚底三维小球先剔除高大胶囊或抬高的碰撞体。
+            foreach (var piece in Object.FindObjectsOfType<PieceController>())
+                if (BattleRangeRules.CanReach(caster, skill, origin, piece) &&
+                    BattleRangeRules.BodyDistance(selection, piece) <= SingleTargetRadius)
+                    candidates.Add(piece);
+            return Filter(caster, candidates, skill, selection);
+        }
         Vector3 center = selection;
         Vector3 forward = targetPosition - origin;
         forward.y = 0;
@@ -88,7 +97,7 @@ public static class SkillTargeting
             var piece = collider.GetComponentInParent<PieceController>();
             if (piece == null) continue;
             if (skill.rangeType == RangeType.Circle &&
-                !BattleRangeRules.CanReach(caster, skill, origin, piece.transform.position)) continue;
+                !BattleRangeRules.CanReach(caster, skill, origin, piece)) continue;
             if (skill.rangeType == RangeType.Fan)
             {
                 Vector3 dir = piece.transform.position - origin;
