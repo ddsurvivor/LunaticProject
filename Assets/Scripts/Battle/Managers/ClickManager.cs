@@ -336,7 +336,12 @@ public partial class ClickManager : MonoBehaviour
 
         foreach (var hit in hits)
         {
-            if (hit.collider.CompareTag("Mask")) return;
+            if (hit.collider.CompareTag("Mask"))
+            {
+                BattleScene.Ins.BM.moveManager.ResetPreviewState();
+                _rangeUI.ShowMoveIcon(false);
+                return;
+            }
             if (hit.collider.CompareTag("Ground"))
             {
                 //Debug.Log("点击地面，移动棋子");
@@ -356,7 +361,12 @@ public partial class ClickManager : MonoBehaviour
         movement.PreviewMove(_selectedPiece.gameObject, point, _dragRange);
         bool valid = movement.TryGetPreviewPosition(_selectedPiece.gameObject, out var destination);
         _rangeUI.ShowMoveIcon(valid);
-        if (valid) _rangeUI.UpdateMove(destination);
+        if (valid)
+        {
+            _rangeUI.SetMoveDestinationCover(
+                BattleCoverQuery.FindAgainstOpponents(_selectedPiece, destination) != null);
+            _rangeUI.UpdateMove(destination);
+        }
     }
 
     private void StopDrag()

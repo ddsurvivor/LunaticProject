@@ -147,6 +147,7 @@ public partial class PieceController : MonoBehaviour
 
     protected virtual void OnDisable()
     {
+        ResetCoverFeedback();
         StopMovementAudio();
         ReleaseSummonRegistration();
         CancelCombatAction();
@@ -175,6 +176,7 @@ public partial class PieceController : MonoBehaviour
 
     public void Init(PlayerController player, PieceData pieceData = null)
     {
+        ResetCoverFeedback();
         StopMovementAudio();
         ReleaseSummonRegistration();
         BattleScene.Ins?.BM?.ReleaseExplosiveBody(transform);
