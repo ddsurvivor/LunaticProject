@@ -156,7 +156,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     {
         if (Step != TrainingStep.Move || actor != qiuWu || !reached || !AllowsMoveDestination(actor, actor.transform.position)) return;
         battle.ClearMoveUndo();
-        SetStep(TrainingStep.Attack, "攻击教学：选择近战或远程攻击前方无人机；本次攻击必定命中。");
+        SetStep(TrainingStep.Attack, "将角色移动至指定位置，并对敌人使用近战或远程攻击。");
     }
 
     /// <summary>确认普攻前验证指定教学目标；取消瞄准不占用必定命中的机会。</summary>
@@ -194,7 +194,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         teachingAttack = null;
         if (Step == TrainingStep.Attack && teachingImpact)
         {
-            SetStep(TrainingStep.Drones, "消灭场内全部无人机。");
+            SetStep(TrainingStep.Drones, "消灭全部无人机。");
             battle.PlayerCheckWin();
         }
         teachingImpact = false;
@@ -253,7 +253,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         {
             yield return PlayLog(arrivalLog, version);
             if (!Current(version)) yield break;
-            SetStep(TrainingStep.SecondBattle, "击败两名黑衣人；积攒聚能后可发动聚能进行攻击。");
+            SetStep(TrainingStep.SecondBattle, "击败黑衣人；积攒聚能后可发动聚能，给予假死状态的敌人致命一击。");
             readyPending |= battle.PlayerController.burstCharge >= battle.PlayerController.maxBurstCharge;
             if (readyPending && !readyShown) yield return PresentBurstReady(version);
         }
@@ -294,7 +294,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         presentingReady = true;
         yield return PlayLog(burstReadyLog, version);
         if (!Current(version)) yield break;
-        yield return ShowPrompt("聚能", "聚能槽已满。点击聚能按钮发动；一次消耗50点，聚能期间可切换三名主角行动。利用聚能击败黑衣人。", version);
+        yield return ShowPrompt("聚能", "聚能槽已满。点击聚能按钮发动；一次消耗50点，聚能期间可切换三名主角行动。使用聚能，消灭黑衣人吧。", version);
         presentingReady = false;
     }
 
@@ -354,7 +354,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         yield return null;
         while (Current(version) && !Stable) yield return null;
         if (!Current(version)) yield break;
-        yield return ShowPrompt("模因技能与装置", "屠龙术已装备。使用携带模因的攻击命中方尖碑装置；屠龙术成功触发时可摧毁方尖碑并向附近黑衣人传播。", version);
+        yield return ShowPrompt("模因技能与装置", "屠龙术已装备。使用携带模因的攻击命中方尖碑；屠龙术成功触发时可摧毁方尖碑，并向附近黑衣人传播。", version);
         if (!Current(version)) yield break;
         finishingEquipment = false;
         SetStep(TrainingStep.FinalBattle, "消灭剩余敌人和方尖碑。");
