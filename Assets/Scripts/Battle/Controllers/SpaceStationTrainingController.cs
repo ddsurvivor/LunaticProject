@@ -28,6 +28,16 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     [Min(.1f)] public float arrivalTolerance = .8f;
     /// <summary>本场只读教学步骤；重开重新创建，永久已读记录不跳过强制操作。</summary>
     public TrainingStep Step { get; private set; } = TrainingStep.Waiting;
+    /// <summary>步骤实际变化次数；等待同一阶段的提示更新不增加此值。</summary>
+    public int StepRevision { get; private set; }
+    /// <summary>最近一次步骤提示，供关卡观察器记录阶段变化时的原因上下文。</summary>
+    public string LastStepReason { get; private set; }
+    /// <summary>已经申请但尚未激活的增援波次；零表示没有待激活波次。</summary>
+    public int PendingWave => pendingWave;
+    /// <summary>第二波本场实际激活次数；重开后的新尝试从零开始。</summary>
+    public int SecondWaveActivations { get; private set; }
+    /// <summary>第三波本场实际激活次数；重开后的新尝试从零开始。</summary>
+    public int ThirdWaveActivations { get; private set; }
     /// <summary>强制步骤禁止切换查看对象、聚能和撤销；装备AP不足时仅放行等待。</summary>
     public bool RestrictsCommands => pendingWave != 0 || presentingReady || Step != TrainingStep.Drones && Step != TrainingStep.SecondBattle &&
         Step != TrainingStep.FinalBattle && Step != TrainingStep.Cancelled;
@@ -63,6 +73,8 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         battle = owner;
         lifetime++;
         Step = TrainingStep.Waiting;
+        StepRevision = SecondWaveActivations = ThirdWaveActivations = 0;
+        LastStepReason = null;
         movementApproach = GetMovementApproach();
         var movementAgent = qiuWu != null ? qiuWu.GetComponent<NavMeshAgent>() : null;
         movementOrigin = qiuWu != null ? qiuWu.transform.position - Vector3.up * (movementAgent != null ? movementAgent.baseOffset : 0f) : (Vector3?)null;
@@ -234,6 +246,8 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
             }
             if (!battle.AIController.pieces.Contains(enemy)) battle.AIController.pieces.Add(enemy);
         }
+        if (next == 2) SecondWaveActivations++;
+        else if (next == 3) ThirdWaveActivations++;
         pendingWave = 0;
         if (next == 2)
         {
@@ -350,7 +364,9 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
 
     private void SetStep(TrainingStep next, string text)
     {
+        if (Step != next) StepRevision++;
         Step = next;
+        LastStepReason = text;
         if (movementTarget != null) movementTarget.gameObject.SetActive(next == TrainingStep.Move && movementTargetValid);
         if (hint == null) hint = SpaceStationTrainingHint.Create(battle.tutorialManager.tutorialPanel.inforText);
         hint.SetInstruction(text);

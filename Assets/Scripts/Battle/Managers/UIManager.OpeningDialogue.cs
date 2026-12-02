@@ -3,10 +3,10 @@ using UnityEngine;
 
 public partial class UIManager
 {
-    private bool openingDialogueHudHidden; // 仅开场剧情持有，不影响战中剧情或其他暂停来源。
+    private bool openingDialogueHudHidden; // 从场景启用到开场剧情关闭，不影响战中剧情或其他暂停来源。
     private readonly Dictionary<CanvasGroup, (float alpha, bool interactable, bool blocks, bool enabled)> openingHudGroups = new(); // 首次遮罩前的状态，重复刷新不覆盖。
 
-    /// <summary>只遮住战斗HUD并保留原显示状态；不关闭阅读器、骰子、设置或宿主Canvas。</summary>
+    /// <summary>战前至开场剧情关闭前遮住战斗Canvas界面并保留原状态；阅读器、骰子和设置仍可使用。</summary>
     public void SetOpeningDialogueHudHidden(bool hidden)
     {
         openingDialogueHudHidden = hidden;
@@ -28,14 +28,20 @@ public partial class UIManager
     private void RefreshOpeningDialogueHud()
     {
         if (!openingDialogueHudHidden) return;
-        foreach (var component in new Component[] { pieceInfoPanel, pieceActionListPanel, pieceStatePanel,
-            turnPanel, endTurnButton, burstButton, turnNumberText, skillTooltipUI, teamPanel, infoBox,
-            OverheadStatuses, speedTimeline, timeControls, logPanel, skillNameDisplay, NotificationRect,
-            undoMoveBtn, skipButton, burstStart, burstEnd })
-            HideOpeningHudRoot(component != null ? component.transform : null);
-        HideOpeningHudRoot(restartButton != null ? restartButton.transform : null);
-        if (turnImage != null)
-            foreach (var image in turnImage) HideOpeningHudRoot(image != null ? image.transform : null);
+        var canvas = pieceInfoPanel != null ? pieceInfoPanel.GetComponentInParent<Canvas>()?.rootCanvas : null;
+        if (canvas == null) return;
+        var battle = BattleScene.Ins != null ? BattleScene.Ins.BM : null;
+        // 按Canvas直系界面遮蔽，覆盖场景直放及运行时新增的聚能条、左下角和消息层。
+        foreach (Transform child in canvas.transform)
+        {
+            if ((logSystem != null && logSystem.transform.IsChildOf(child)) ||
+                (checkDicePanel != null && checkDicePanel.transform.IsChildOf(child)) ||
+                child.GetComponentInChildren<SettingPanel>(true) != null ||
+                ((battle == null || !battle.IsPlayingOpeningDialogue) &&
+                 ((skipButton != null && skipButton.transform.IsChildOf(child)) ||
+                  child.GetComponentInChildren<TutorialUI>(true) != null))) continue;
+            HideOpeningHudRoot(child);
+        }
     }
 
     private void HideOpeningHudRoot(Transform root)
@@ -53,10 +59,14 @@ public partial class UIManager
         }
     }
 
+    // 先于所有Start和首帧绘制遮住场景预置HUD，避免剧情开始前闪现。
+    private void Awake() => SetOpeningDialogueHudHidden(true);
+
     private void OnEnable()
     {
+        Canvas.willRenderCanvases += RefreshOpeningDialogueHud;
         var scene = BattleScene.Ins;
         if (scene != null && scene.UM == this && scene.BM != null)
-            SetOpeningDialogueHudHidden(scene.BM.IsPlayingOpeningDialogue);
+            SetOpeningDialogueHudHidden(scene.BM.IsBeforeBattleStart);
     }
 }

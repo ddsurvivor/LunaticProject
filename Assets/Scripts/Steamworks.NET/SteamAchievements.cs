@@ -32,6 +32,7 @@ public sealed class SteamAchievements : MonoBehaviour
     {
         if (string.IsNullOrWhiteSpace(apiName)) return;
         if (GM.Ins != null && GM.Ins.DeferBattleAchievement(apiName)) return;
+        if (GM.Ins != null && DataManager.IsTransientProfile(GM.Ins.PLAYERPROFILE)) return;
 #if !DISABLESTEAMWORKS
         if (instance == null)
             instance = new GameObject(nameof(SteamAchievements)).AddComponent<SteamAchievements>();
@@ -57,6 +58,7 @@ public sealed class SteamAchievements : MonoBehaviour
 
     private void Update()
     {
+        if (GM.Ins != null && DataManager.IsTransientProfile(GM.Ins.PLAYERPROFILE)) return;
         if (pending.Count == 0 || Time.realtimeSinceStartup < nextAttempt) return;
         nextAttempt = Time.realtimeSinceStartup + RetrySeconds;
 

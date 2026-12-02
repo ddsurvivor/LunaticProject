@@ -87,13 +87,13 @@ public sealed class MemeService
         return ProcessTarget(actor, target, skill, check, BeginAction(actor, skill, isReaction, isPreview: true), true);
     }
 
-    /// <summary>当前可控角色确认换装时调用；无变化、无效装配或状态中断均不替换槽位。</summary>
-    public bool TryEquipInBattle(PieceController actor, IReadOnlyList<int> slots, out string error)
+    /// <summary>当前可控角色确认换装时调用；外部接管期间仅持有者可提交，失败不替换槽位。</summary>
+    public bool TryEquipInBattle(PieceController actor, IReadOnlyList<int> slots, out string error, UnityEngine.Object owner = null)
     {
         error = null;
         if (actor == null || actor.playerData == null || !actor.isPlayerPiece || !battle.CanControlPiece(actor) ||
             battle.PlayerController == null || !battle.PlayerController.pieces.Contains(actor) || actor.IsUsingSkill ||
-            battle.HasExternalPlayerControl)
+            battle.HasExternalPlayerControl && !battle.IsPlayerControlOwner(owner))
         { error = "当前角色不能配置模因"; return false; }
         if (battle.Training?.AllowsEquipment(actor, slots) == false) { error = "请按教学装备屠龙术，保留其他槽位。"; return false; }
         var progress = EquipmentProgress;

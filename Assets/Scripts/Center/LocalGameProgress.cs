@@ -22,6 +22,7 @@ public static class LocalGameProgress
     public static void MarkGameFinished()
     {
         if (GM.Ins != null && GM.Ins.DeferBattleGameFinished()) return;
+        if (GM.Ins != null && DataManager.IsTransientProfile(GM.Ins.PLAYERPROFILE)) return;
         var data = Load();
         if (data == null || data.hasFinishedGame) return;
         data.hasFinishedGame = true;

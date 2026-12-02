@@ -10,7 +10,8 @@ public partial class UIManager
     /// <summary>结果窗口显示期间禁止其他菜单接管输入。</summary>
     public bool IsResultVisible => resultOverlay != null && resultOverlay.activeInHierarchy;
     /// <summary>开始与结果窗口的输入占用状态；暂停本身由TimeManager持有。</summary>
-    public bool BlocksWorldInput => openingDialogueHudHidden || IsResultVisible || BattleScene.Ins?.BM?.AppleTraining?.AlarmPending == true ||
+    public bool BlocksWorldInput => (openingDialogueHudHidden && BattleScene.Ins?.BM?.IsPlayingOpeningDialogue == true) ||
+        IsResultVisible || BattleScene.Ins?.BM?.AppleTraining?.AlarmPending == true ||
         (alarmWindow != null && alarmWindow.gameObject.activeInHierarchy) || (battleStartUIPanel != null && battleStartUIPanel.IsPlaying);
 
     private void InitializeWindows()

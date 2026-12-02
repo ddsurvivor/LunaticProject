@@ -62,6 +62,10 @@ public partial class 剧本System : MonoBehaviour
     }
 
     [SerializeField] [ReadOnly] private string curPartName;// 当前剧本名
+    /// <summary>当前加载的剧本资源名；阅读器是否正在显示需另查对象状态。</summary>
+    public string CurrentStoryName => curPartName;
+    /// <summary>下一条待执行行的零基索引；正文已生成时可能指向其后一行。</summary>
+    public int NextStoryLineIndex => 已阅读;
 
     public CheckDicePanel checkDicePanel;
 

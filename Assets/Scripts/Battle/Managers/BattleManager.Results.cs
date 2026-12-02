@@ -8,6 +8,8 @@ public partial class BattleManager
 
     /// <summary>本次尝试尚待胜利离场提交的标准货币，结果窗口只读展示。</summary>
     public int PendingCurrencyReward => pendingCurrencyReward;
+    /// <summary>本次胜利奖励是否已提交到当前会话档案；重开后重新计数。</summary>
+    public bool RewardsCommitted => rewardsCommitted;
 
     /// <summary>登记本场玩家棋子的货币收益；结算后、非本场棋子或无会话时拒绝。</summary>
     internal bool TryAddBattleCurrencyReward(PieceController owner, int amount)

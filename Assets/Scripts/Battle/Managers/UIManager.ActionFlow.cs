@@ -141,5 +141,11 @@ public partial class UIManager
         if (battle.CanControlPiece(actor)) scene.CM.SelectActivePiece(actor);
     }
 
-    private void OnDisable() { SetOpeningDialogueHudHidden(false); ClearTransientMessages(); ClearActionFlow(); }
+    private void OnDisable()
+    {
+        Canvas.willRenderCanvases -= RefreshOpeningDialogueHud;
+        SetOpeningDialogueHudHidden(false);
+        ClearTransientMessages();
+        ClearActionFlow();
+    }
 }

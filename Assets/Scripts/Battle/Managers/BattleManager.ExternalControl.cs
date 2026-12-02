@@ -3,12 +3,39 @@ using UnityEngine;
 
 public enum BattleOutcome { None, PlayerVictory, PlayerDefeat }
 
+/// <summary>当前战斗流程的只读副本；外部观察者修改它不会改变战斗状态。</summary>
+public sealed class BattleFlowSnapshot
+{
+    public string ScenePath { get; internal set; }
+    public int Attempt { get; internal set; }
+    public BattleManager.StartupPhase Startup { get; internal set; }
+    public SpaceStationTrainingController.TrainingStep? TrainingStep { get; internal set; }
+    public int TrainingRevision { get; internal set; }
+    public string TrainingReason { get; internal set; }
+    public int PendingWave { get; internal set; }
+    public int SecondWaveActivations { get; internal set; }
+    public int ThirdWaveActivations { get; internal set; }
+    public bool ReaderVisible { get; internal set; }
+    public string StoryName { get; internal set; }
+    public int NextStoryLineIndex { get; internal set; }
+    public bool WaitingForChoice { get; internal set; }
+    public bool Paused { get; internal set; }
+    public bool Moving { get; internal set; }
+    public bool PresentingAction { get; internal set; }
+    public int ActivePieceInstanceId { get; internal set; }
+    public BattleOutcome Outcome { get; internal set; }
+    public bool ResultVisible { get; internal set; }
+    public bool RewardsCommitted { get; internal set; }
+}
+
 public partial class BattleManager
 {
     private UnityEngine.Object externalControlOwner; // 同一场战斗只允许一个外部控制器接管玩家。
     private bool isolateExternalResults;
     /// <summary>外部控制器持有玩家输入时，鼠标输入入口应让出控制权。</summary>
     public bool HasExternalPlayerControl => externalControlOwner != null;
+    /// <summary>核对完整流程控制器的输入所有权；非持有者不能借装配入口修改战斗。</summary>
+    public bool IsPlayerControlOwner(UnityEngine.Object owner) => owner != null && externalControlOwner == owner;
     /// <summary>隔离外部运行的交互展示、保存和胜负副作用，不影响战斗规则。</summary>
     public bool SuppressExternalPresentation => HasExternalPlayerControl && isolateExternalResults;
     /// <summary>战斗是否仍处于生命周期中，包含部署和开战等待阶段。</summary>
@@ -18,10 +45,43 @@ public partial class BattleManager
     /// <summary>正式胜负判定时触发一次；隔离模式会先停止调度再发送通知。</summary>
     public event Action<BattleOutcome> BattleCompleted;
 
-    /// <summary>独占接管程序化玩家输入；隔离模式下结果不发奖励、不切剧情场景。</summary>
+    /// <summary>采集独立于操作命令的流程状态；返回值不持有可变战斗对象引用。</summary>
+    public BattleFlowSnapshot CaptureFlowSnapshot()
+    {
+        var scene = BattleScene.Ins;
+        var reader = scene != null && scene.BM == this ? scene.UM?.logSystem : null;
+        var training = Training;
+        return new BattleFlowSnapshot
+        {
+            ScenePath = gameObject.scene.path,
+            Attempt = GM.Ins != null ? GM.Ins.BattleAttempt : 0,
+            Startup = startupPhase,
+            TrainingStep = training != null ? training.Step : (SpaceStationTrainingController.TrainingStep?)null,
+            TrainingRevision = training != null ? training.StepRevision : 0,
+            TrainingReason = training != null ? training.LastStepReason : null,
+            PendingWave = training != null ? training.PendingWave : 0,
+            SecondWaveActivations = training != null ? training.SecondWaveActivations : 0,
+            ThirdWaveActivations = training != null ? training.ThirdWaveActivations : 0,
+            ReaderVisible = reader != null && reader.gameObject.activeInHierarchy,
+            StoryName = reader != null ? reader.CurrentStoryName : null,
+            NextStoryLineIndex = reader != null ? reader.NextStoryLineIndex : 0,
+            WaitingForChoice = reader != null && reader.IsWaitingForChoice,
+            Paused = scene != null && scene.BM == this && scene.TM != null && scene.TM.IsPaused,
+            Moving = moveManager != null && moveManager.IsMoving,
+            PresentingAction = startupInitialized && HasCombatPresentation,
+            ActivePieceInstanceId = ActivePiece != null ? ActivePiece.GetInstanceID() : 0,
+            Outcome = LastOutcome,
+            ResultVisible = scene != null && scene.BM == this && scene.UM != null && scene.UM.IsResultVisible,
+            RewardsCommitted = rewardsCommitted
+        };
+    }
+
+    /// <summary>独占接管程序化玩家输入；完整流程仅允许初始化前已隔离的临时战斗会话。</summary>
     public bool TryAcquirePlayerControl(UnityEngine.Object owner, bool isolateResults = true)
     {
         if (owner == null || LastOutcome != BattleOutcome.None || externalControlOwner != null && externalControlOwner != owner) return false;
+        // 完整流程保留剧情和结算，必须在战斗初始化前就安装禁写档案副本。
+        if (!isolateResults && (GM.Ins == null || !GM.Ins.IsTransientBattleSession)) return false;
         externalControlOwner = owner;
         isolateExternalResults = isolateResults;
         BattleScene.Ins?.CM?.ClearEnemyTargetLineInteraction();
