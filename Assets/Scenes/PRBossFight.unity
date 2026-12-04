@@ -1382,6 +1382,9 @@ MonoBehaviour:
   groundList: []
   ladderAreas:
   - {fileID: 730127327}
+  ladderApproachWeight: 1
+  ladderRemainingWeight: 1
+  ladderHeightWeight: 1
 --- !u!114 &171875393
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2584,12 +2587,17 @@ MonoBehaviour:
   coolDown: 2
   currentCoolDown: 0
   bombSkillPack:
+    skillId: 
     skillName: "\u8F68\u9053\u8F70\u70B8"
+    memeIds: 
+    enemySkillRole: 0
     description: 
+    hackDevice: 0
     mpCost: 0
     target: 4
     rangeType: 3
     rangeValue: 50
+    reachKind: 0
     rangeAgle: 0
     explodeRadius: 15
     arcWeight: 0
@@ -2597,12 +2605,14 @@ MonoBehaviour:
     skillVFXType: 18
     isRotate: 0
     bulletVFXType: 0
+    projectileSpeed: 0
     attackPacks:
     - damage: 90
       damageType: 2
       isCritical: 0
     atkTimes: 1
     buffPacks: []
+    memeCureTags: 0
     skillEffects: 03000000
     skillSound: {fileID: 8300000, guid: c371feed524ca0349a8fb702f7aee15e, type: 3}
     consumeItems: []
@@ -6785,6 +6795,8 @@ MonoBehaviour:
   - {fileID: 1598945330}
   - {fileID: 1580472316}
   highlightEffect: {fileID: 931639682}
+  providesCover: 1
+  coverLevel: 1
   evadeChance: 20
   damageReduction: 20
 --- !u!65 &805328093
@@ -13670,7 +13682,7 @@ SpriteRenderer:
   m_SortingLayerID: 2062317405
   m_SortingLayer: 3
   m_SortingOrder: 100
-  m_Sprite: {fileID: 21300000, guid: a99f572bf6d3a6b4aa55dcd374f4f85a, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1aafdc9511aa8b54cae5fae908646751, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -16866,17 +16878,21 @@ MonoBehaviour:
   battleDialogueManager: {fileID: 0}
   characterSkillManager: {fileID: 0}
   orderManager: {fileID: 0}
+  memeCatalog: {fileID: 0}
   pieceDataListSO: {fileID: 0}
   areaList: []
   finishDrop: {fileID: 0}
   finishExp: 100
   winTurnCondition: 999
   battleSetController: {fileID: 0}
+  pieceActionManager: {fileID: 0}
   moveWaitTime: 1
   gazeWaitTime: 0.5
   summonPieces: []
   gray: {fileID: 0}
   grayEnemy: {fileID: 0}
+  maxReactionDepth: 8
+  maxReactionEvents: 64
 --- !u!114 &1713777225
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16942,8 +16958,9 @@ MonoBehaviour:
   keyPieces: []
   isInTurn: 0
   isBursting: 0
-  burstCharge: 0
-  maxBurstCharge: 100
+  powerSpineLevel: 0
+  burstStageKind: 0
+  forceDefaultBurstCapacity: 0
   totalDamage: 0
   burstTarget: {fileID: 0}
   burstChargeBarFill: {fileID: 0}
@@ -16959,6 +16976,8 @@ MonoBehaviour:
   fogController: {fileID: 0}
   waveController: {fileID: 0}
   mapController: {fileID: 0}
+  realTimeMode: 0
+  RAM: {fileID: 0}
 --- !u!114 &1713777228
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17032,6 +17051,14 @@ MonoBehaviour:
   checkSuccess: {fileID: 0}
   checkFail: {fileID: 0}
   notificationManager: {fileID: 0}
+  undoMoveBtn: {fileID: 0}
+  speedTimelinePrefab: {fileID: 0}
+  battleSettingsPrefab: {fileID: 0}
+  fastForwardKey: 32
+  fastForwardHoldThreshold: 0.25
+  overheadStatusPrefab: {fileID: 0}
+  pauseWindowPrefab: {fileID: 0}
+  resultWindowPrefab: {fileID: 0}
 --- !u!114 &1713777229
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17060,8 +17087,9 @@ MonoBehaviour:
   keyPieces: []
   isInTurn: 1
   isBursting: 0
-  burstCharge: 0
-  maxBurstCharge: 100
+  powerSpineLevel: 0
+  burstStageKind: 0
+  forceDefaultBurstCapacity: 0
   totalDamage: 0
   burstTarget: {fileID: 0}
   burstChargeBarFill: {fileID: 1372463332}
@@ -17086,6 +17114,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a17aaeea4804a3fb7fdeac2e9da6515, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  defaultBarrierHealth: 100
+  defaultRetaliationTurns: 3
 --- !u!1 &1733852695
 GameObject:
   m_ObjectHideFlags: 0
@@ -18273,6 +18303,8 @@ MonoBehaviour:
   - {fileID: 689035693}
   - {fileID: 422393545}
   highlightEffect: {fileID: 1733852695}
+  providesCover: 1
+  coverLevel: 1
   evadeChance: 20
   damageReduction: 20
 --- !u!65 &1842989457
@@ -19864,7 +19896,7 @@ SpriteRenderer:
   m_SortingLayerID: 2062317405
   m_SortingLayer: 3
   m_SortingOrder: 100
-  m_Sprite: {fileID: 21300000, guid: a99f572bf6d3a6b4aa55dcd374f4f85a, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 232c983f02fb05942817053346e28822, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
