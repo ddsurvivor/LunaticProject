@@ -47,12 +47,12 @@ using UnityEngine.UI;
     {
         if(piece.isPlayerPiece== false) return;// 只显示玩家棋子信息
         this.piece = piece;
-        BindPortraitSelection();
+        //BindPortraitSelection();
         GetComponent<ActionCostPreviewUI>()?.Bind(piece.unitAttrCenter);
         UpdateDisplay();
     }
 
-    private void BindPortraitSelection()
+    /*private void BindPortraitSelection()
     {
         if (portraitClickBound || head == null) return;
         var button = head.GetComponent<UnityEngine.UI.Button>();
@@ -66,7 +66,7 @@ using UnityEngine.UI;
         head.raycastTarget = true;
         button.onClick.AddListener(FocusDisplayedPiece);
         portraitClickBound = true;
-    }
+    }*/
 
     private void FocusDisplayedPiece() => BattleScene.Ins?.CM?.TrySelectPortraitUnit(piece);
     

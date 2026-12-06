@@ -527,7 +527,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4555226928158296404}
   m_LocalRotation: {x: 0.35355338, y: -0.35355338, z: 0.1464466, w: 0.8535535}
-  m_LocalPosition: {x: -1.2746532, y: 2.1296208, z: 1.7370855}
+  m_LocalPosition: {x: -1.2746532, y: 0, z: 1.7370855}
   m_LocalScale: {x: 0.8604967, y: 0.8604967, z: 0.8604967}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1198,8 +1198,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 899c08d3fbbf6ec408e9771397b3a1e0, type: 3}
   - {fileID: 21300000, guid: 335da55ea5726c84784b41e8f470d511, type: 3}
   - {fileID: 21300000, guid: 1e6153f7ff7a1cd48854b1a5a157c69b, type: 3}
-  path: "Assets/A\u7F8E\u672F/BattleSprites/\u9A6C\u8D5B\u6210\u5E74\u52A8\u4F5C"
-  pieceName: PC03A
+  releaseTimings: []
 --- !u!114 &1795838570375187714
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1252,6 +1251,7 @@ MonoBehaviour:
       memeIds: 
       enemySkillRole: 0
       description: 
+      hackDevice: 0
       mpCost: 0
       target: 0
       rangeType: 0
@@ -1264,6 +1264,7 @@ MonoBehaviour:
       skillVFXType: 0
       isRotate: 0
       bulletVFXType: 0
+      projectileSpeed: 0
       attackPacks: []
       atkTimes: 1
       buffPacks: []
@@ -1281,6 +1282,7 @@ MonoBehaviour:
       memeIds: 
       enemySkillRole: 0
       description: 
+      hackDevice: 0
       mpCost: 0
       target: 0
       rangeType: 0
@@ -1293,6 +1295,7 @@ MonoBehaviour:
       skillVFXType: 0
       isRotate: 0
       bulletVFXType: 0
+      projectileSpeed: 0
       attackPacks: []
       atkTimes: 1
       buffPacks: []
@@ -1321,6 +1324,7 @@ MonoBehaviour:
   playerData:
     skills:
       initialized: 0
+      adultGreenHackGranted: 0
       learned: []
       equipped: []
     pieceId: 0
@@ -1347,6 +1351,7 @@ MonoBehaviour:
     memeIds: 
     enemySkillRole: 0
     description: 
+    hackDevice: 0
     mpCost: 0
     target: 0
     rangeType: 0
@@ -1359,6 +1364,7 @@ MonoBehaviour:
     skillVFXType: 0
     isRotate: 0
     bulletVFXType: 0
+    projectileSpeed: 0
     attackPacks: []
     atkTimes: 1
     buffPacks: []
