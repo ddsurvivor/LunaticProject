@@ -4,20 +4,25 @@ using UnityEngine;
 
 public partial class BattleManager
 {
-    private enum StartupPhase { Ready, Deployment, Sweeping, Introduction, OpeningDialogue, Active, Cancelled }
+    public enum StartupPhase { Ready, Deployment, Sweeping, Introduction, OpeningDialogue, Active, Cancelled }
     private StartupPhase startupPhase;
     private bool startupInitialized, startupInitializing, startupRequested;
     private int startupVersion;
     // 一个句柄覆盖开始前等待与整场巡视，不再另建计时 Tween 推测巡视结束。
     private Coroutine sweepCoroutine;
 
-    /// <summary>开场剧情尚未完全关闭，此时隐藏战斗HUD且不启动正式回合。</summary>
+    /// <summary>开场剧情尚未完全关闭，此时不启动正式回合。</summary>
     public bool IsPlayingOpeningDialogue => startupPhase == StartupPhase.OpeningDialogue;
+    /// <summary>战前部署、扫视、教程及开场剧情期间不显示战斗HUD。</summary>
+    public bool IsBeforeBattleStart => startupPhase != StartupPhase.Active && startupPhase != StartupPhase.Cancelled;
+    /// <summary>只读战斗启动阶段；测试及界面可区分部署、扫视、教程和剧情等待。</summary>
+    public StartupPhase CurrentStartupPhase => startupPhase;
 
     private void ResetBattleStartup()
     {
         CancelBattleStartup();
         startupPhase = StartupPhase.Ready;
+        SetOpeningDialogueHudHidden(true);
         PlayerController.isInTurn = false;
         AIController.isInTurn = false;
     }

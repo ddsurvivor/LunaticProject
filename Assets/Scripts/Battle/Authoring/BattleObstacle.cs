@@ -30,8 +30,13 @@ public sealed class BattleObstacle : BattlePlaceable
         obstacle.size = size;
         obstacle.carving = true;
         obstacle.carveOnlyStationary = false;
-        SetSprite("Visual", sprite, Vector3.up * size.y * 0.5f,
+        var visual = SetSprite("Visual", sprite, Vector3.up * size.y * 0.5f,
             SpriteRotation(spriteTilt), SpriteSize(sprite, size.x, size.y), tint);
+        // 只提升前景视觉层；障碍物根节点继续留在Wall层参与碰撞与导航。
+        visual.gameObject.layer = LayerMask.NameToLayer("Player");
+        visual.sortingLayerName = "Piece";
+        visual.sortingOrder = 102;
+        visual.spriteSortPoint = SpriteSortPoint.Pivot;
 
         var cover = GetComponent<CaverSlot>();
         cover.providesCover = providesCover;

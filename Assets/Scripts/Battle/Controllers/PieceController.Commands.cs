@@ -10,7 +10,8 @@ public enum PlayerBattleCommandKind
     [LabelText("施放技能")] Skill,
     [LabelText("装填")] Reload,
     [LabelText("攀爬")] Climb,
-    [LabelText("结束行动")] EndTurn
+    [LabelText("结束行动")] EndTurn,
+    [LabelText("场景交互")] Interact
 }
 public enum BattleCommandResult { Rejected, Executed, Interrupted }
 
@@ -20,6 +21,7 @@ public struct PlayerBattleCommand
     public Vector3 position;
     public SkillPack skill;
     public LadderArea ladder;
+    public InteractArea interaction;
     public bool showRecognition;
 }
 
@@ -31,8 +33,11 @@ public partial class PieceController
         var battle = BattleScene.Ins.BM;
         ActionType requested = command.kind == PlayerBattleCommandKind.Move ? ActionType.Move : command.kind == PlayerBattleCommandKind.Melee ? ActionType.MeleeAttack :
             command.kind == PlayerBattleCommandKind.Ranged ? ActionType.RangedAttack : command.kind == PlayerBattleCommandKind.Skill ? ActionType.Skill :
-            command.kind == PlayerBattleCommandKind.Reload ? ActionType.Reload : command.kind == PlayerBattleCommandKind.Climb ? ActionType.Climb : ActionType.Wait;
+            command.kind == PlayerBattleCommandKind.Reload ? ActionType.Reload : command.kind == PlayerBattleCommandKind.Climb ? ActionType.Climb :
+            command.kind == PlayerBattleCommandKind.Interact ? ActionType.Interact : ActionType.Wait;
         if (battle.Training?.AllowsAction(this, requested) == false) return BattleCommandResult.Rejected;
+        if (command.kind == PlayerBattleCommandKind.Climb || command.kind == PlayerBattleCommandKind.Interact)
+            return ExecuteInteraction(command.kind == PlayerBattleCommandKind.Climb ? command.ladder : command.interaction);
         bool unlocked = availableActions != null && (availableActions.Contains(requested) ||
             command.kind == PlayerBattleCommandKind.Reload && availableActions.Contains(ActionType.RangedAttack) ||
             command.kind == PlayerBattleCommandKind.Climb && availableActions.Contains(ActionType.Move));
@@ -55,16 +60,6 @@ public partial class PieceController
             if (unitAttrCenter.MaxAmmoCount <= 0 || unitAttrCenter.AmmoCount >= unitAttrCenter.MaxAmmoCount) return BattleCommandResult.Rejected;
             if (!unitAttrCenter.CostMP(ActionType.Reload)) return PaidFailure();
             ReloadAmmo();
-            return BattleCommandResult.Executed;
-        }
-        if (command.kind == PlayerBattleCommandKind.Climb)
-        {
-            var ladder = command.ladder;
-            if (ladder == null || !ladder.gameObject.activeInHierarchy || ladder.upPos == null || ladder.downPos == null ||
-                Mathf.Min(Vector3.Distance(transform.position, ladder.upPos.position), Vector3.Distance(transform.position, ladder.downPos.position)) > 2f)
-                return BattleCommandResult.Rejected;
-            if (!unitAttrCenter.CostMP(ActionType.Climb)) return PaidFailure();
-            ladder.TriggerAction(this);
             return BattleCommandResult.Executed;
         }
         if (command.kind == PlayerBattleCommandKind.Move)
@@ -115,6 +110,82 @@ public partial class PieceController
         BeginCombatAction(skill, targets, position, action, special ? PieceDisplayState.Skill : ranged ? PieceDisplayState.Shoot : PieceDisplayState.Attack,
             check: check, waitForRecognition: recognition && command.showRecognition);
         if (special) NotifySkillUsed(skill);
+        return BattleCommandResult.Executed;
+    }
+
+    /// <summary>玩家UI和外部控制共用的场景交互；校验当前行动、费用及楼梯落点后才提交。</summary>
+    public BattleCommandResult TryInteract(InteractArea area, UnityEngine.Object owner = null)
+    {
+        var battle = BattleScene.Ins?.BM;
+        if (battle == null || !isPlayerPiece || !battle.PlayerController.pieces.Contains(this) ||
+            battle.HasExternalPlayerControl && !battle.IsPlayerControlOwner(owner)) return BattleCommandResult.Rejected;
+        return ExecuteInteraction(area);
+    }
+
+    /// <summary>只读检查交互区域和费用；楼梯还检查入口阻挡、保留偏移后的出口及棋子占位。</summary>
+    public bool CanInteract(InteractArea area, out string reason)
+    {
+        reason = null;
+        var battle = BattleScene.Ins?.BM;
+        if (battle == null || !battle.CanControlPiece(this)) { reason = "当前棋子不可行动"; return false; }
+        if (area == null || !area.isActiveAndEnabled || !area.ableToTrigger) { reason = "交互对象已失效"; return false; }
+        var action = area is LadderArea ? ActionType.Climb : ActionType.Interact;
+        if (action == ActionType.Climb && (availableActions == null || !availableActions.Contains(ActionType.Move) && !availableActions.Contains(ActionType.Climb)))
+        { reason = "尚未解锁攀爬行动"; return false; }
+        if (battle.Training?.AllowsAction(this, action) == false || unitAttrCenter.GetBuffStacks(BuffType.Stun) > 0 ||
+            action == ActionType.Climb && unitAttrCenter.GetBuffStacks(BuffType.Bind) > 0)
+        { reason = "教学或状态禁止交互"; return false; }
+        if (!ActionResourceCost.Query(this, action).CanPay(unitAttrCenter)) { reason = "交互资源不足"; return false; }
+        if (area is LadderArea ladder) return TryGetPlayerLadderLanding(ladder, out _, out reason);
+        foreach (var collider in Physics.OverlapSphere(transform.position, 3f))
+            if (collider.GetComponent<InteractArea>() == area && Mathf.Abs(collider.ClosestPoint(transform.position).y - transform.position.y) < 1f)
+                return true;
+        reason = "未进入本层交互区域";
+        return false;
+    }
+
+    /// <summary>计算玩家正式攀爬所保留的水平偏移，不移动Agent；不可达或被占用时拒绝。</summary>
+    public bool TryGetPlayerLadderLanding(LadderArea ladder, out Vector3 landing, out string reason)
+    {
+        landing = default;
+        reason = "楼梯入口或出口不可达";
+        var agent = GetComponent<NavMeshAgent>();
+        if (ladder == null || !ladder.isActiveAndEnabled || !ladder.ableToTrigger || ladder.upPos == null || ladder.downPos == null ||
+            agent == null || !gameObject.activeInHierarchy) return false;
+        bool upper = Mathf.Abs(transform.position.y - ladder.upPos.position.y) < 1f;
+        var entry = upper ? ladder.upPos.position : ladder.downPos.position;
+        var exit = upper ? ladder.downPos.position : ladder.upPos.position;
+        if (Mathf.Abs(transform.position.y - entry.y) >= 1f || Vector3.Distance(transform.position, entry) > MapController.LadderReach) return false;
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        // 静止玩家的Agent可被移动管理器停用，只读查询不能临时启用它。
+        if (!NavMesh.SamplePosition(transform.position, out var startHit, .1f, filter) ||
+            !NavMesh.SamplePosition(entry, out var entryHit, .75f, filter) || Mathf.Abs(entryHit.position.y - entry.y) > .75f ||
+            NavMesh.Raycast(startHit.position, entryHit.position, out _, filter)) return false;
+        var offset = transform.position - entry;
+        offset.y = 0f;
+        landing = exit + offset;
+        if (!NavMesh.SamplePosition(landing, out var hit, .1f, filter) || Vector3.Distance(hit.position, landing) > .1f) return false;
+        foreach (var other in BattleScene.Ins.BM.SpeedParticipants())
+        {
+            if (other == this || Mathf.Abs(other.transform.position.y - landing.y) >= 1f) continue;
+            var otherAgent = other.GetComponent<NavMeshAgent>();
+            if (Vector3.Distance(other.transform.position, landing) < agent.radius + (otherAgent != null ? otherAgent.radius : .5f))
+            { reason = "楼梯出口被占用"; return false; }
+        }
+        reason = null;
+        return true;
+    }
+
+    private BattleCommandResult ExecuteInteraction(InteractArea area)
+    {
+        if (!CanInteract(area, out _)) return BattleCommandResult.Rejected;
+        int before = unitAttrCenter.CurMovePoint;
+        var action = area is LadderArea ? ActionType.Climb : ActionType.Interact;
+        if (!unitAttrCenter.CostMP(action)) return unitAttrCenter.CurMovePoint != before || isDead ? BattleCommandResult.Interrupted : BattleCommandResult.Rejected;
+        // 付费可能触发状态和生命变化，不能把已中断动作继续交给交互对象。
+        if (isDead || area == null || !area.isActiveAndEnabled || !area.ableToTrigger) return BattleCommandResult.Interrupted;
+        BattleScene.Ins.BM.ClearMoveUndo();
+        area.TriggerAction(this);
         return BattleCommandResult.Executed;
     }
 }

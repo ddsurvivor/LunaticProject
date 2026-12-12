@@ -4,6 +4,10 @@ using UnityEngine;
 
 public partial class RangeUI : MonoBehaviour
 {
+    [Header("范围线宽（世界单位）")]
+    [SerializeField, Min(0.01f)] private float moveRangeLineWidth = 0.135f; // 原0.045的三倍。
+    [SerializeField, Min(0.01f)] private float skillRangeLineWidth = GameConst.SkillAimLineWidth * 3f; // 原0.09的三倍。
+
     public GameObject circle;
     public GameObject moveIcon;
     public GameObject moveStart;
@@ -32,6 +36,7 @@ public partial class RangeUI : MonoBehaviour
 
     //private float circleRadiusFactor = 1f / 11f / 1.6f; // 基础缩放系数（对应正圆图片的原始尺寸）
     private bool _isShowMoveIcon = false;
+    private bool moveDestinationHasCover;
 
     private float circleRadius = 1f / 11f / 1.8f;
     private float _curRange;
@@ -146,6 +151,7 @@ public partial class RangeUI : MonoBehaviour
     public void ShowMoveIcon(bool option)
     {
         _isShowMoveIcon = option;
+        if (!option) moveDestinationHasCover = false;
         moveIcon.SetActive(option);
         if (destinationMarker != null) destinationMarker.gameObject.SetActive(option);
         //moveStart.SetActive(option);
@@ -157,6 +163,9 @@ public partial class RangeUI : MonoBehaviour
         moveIcon.transform.position = pos + Vector3.up * SurfaceOffset;
         DrawDestinationMarker(pos);
     }
+
+    /// <summary>仅在已验证可达的移动落点使用方向性掩体光标；隐藏移动图标时自动清除状态。</summary>
+    public void SetMoveDestinationCover(bool hasCover) => moveDestinationHasCover = hasCover;
 
     /// <summary>将范围绑定到单位，供玩家输入和 AI 共用。</summary>
     public void Bind(PieceController owner)

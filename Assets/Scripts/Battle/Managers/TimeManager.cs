@@ -16,6 +16,16 @@ public class TimeManager : MonoBehaviour
     private bool manualPause;
     /// <summary>包含显式暂停和所有窗口持有者的合并暂停状态。</summary>
     public bool IsPaused => manualPause || pauseOwners.Count > 0;
+    /// <summary>返回暂停来源名称副本，用于解释等待；不暴露可修改的持有者集合。</summary>
+    public string[] CapturePauseOwners()
+    {
+        var names = new List<string>();
+        if (manualPause) names.Add("ManualPause");
+        foreach (var owner in pauseOwners)
+            if (owner != null) names.Add(owner.name + ":" + owner.GetType().Name);
+        names.Sort(System.StringComparer.Ordinal);
+        return names.ToArray();
+    }
     public bool IsHitStopped => remainingDuration > 0f;
 
     /// <summary>战斗快进开关；暂停与命中停顿始终优先于3倍速。</summary>

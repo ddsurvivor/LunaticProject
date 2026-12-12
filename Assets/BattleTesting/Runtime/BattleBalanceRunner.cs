@@ -161,6 +161,8 @@ namespace Lunatic.BattleTesting
             int id = actor.GetInstanceID();
             Vector3 origin = actor.transform.position;
             var decision = policy.Decide(battle, actor, previousMoveOrigins.TryGetValue(id, out var previous) ? previous : (Vector3?)null);
+            if (decision == null)
+            { CompleteRun(BattleBalanceResult.Stalled, "当前教学没有可接受的策略动作，需要关卡流程适配"); return; }
             int ap = actor.unitAttrCenter.CurMovePoint;
             var result = battle.TryIssuePlayerCommand(this, actor, decision.command);
             report.commands++;

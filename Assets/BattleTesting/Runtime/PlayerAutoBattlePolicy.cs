@@ -37,11 +37,21 @@ namespace Lunatic.BattleTesting
     public sealed class PlayerAutoBattlePolicy
     {
         private readonly PlayerAutoBattleSettings settings;
+        private PlayerBattleObjective currentObjective;
         public PlayerAutoBattlePolicy(PlayerAutoBattleSettings settings) { this.settings = settings ?? new PlayerAutoBattleSettings(); }
 
         /// <summary>为当前玩家棋子选择一条命令；没有合法机会时结束本次个人行动。</summary>
-        public PlayerAutoBattleDecision Decide(BattleManager battle, PieceController actor, Vector3? previousMoveOrigin = null)
+        public PlayerAutoBattleDecision Decide(BattleManager battle, PieceController actor, Vector3? previousMoveOrigin = null, PlayerBattleObjective objective = null)
         {
+            currentObjective = objective;
+            if (objective != null && objective.prioritizeTravel)
+            {
+                var travel = ChooseObjective(battle, actor, objective);
+                if (travel != null) return travel;
+                // 必经目标暂不可达时不能擅自攻击触发后续阶段，由流程宿主判定等待或失败。
+                return battle.Training?.AllowsAction(actor, ActionType.Wait) == false ? null :
+                    Decision(PlayerBattleCommandKind.EndTurn, actor.transform.position, "必经目标暂不可达或资源不足：" + objective.id);
+            }
             var enemies = battle.SpeedParticipants().Where(p => p.isPlayerPiece != actor.isPlayerPiece &&
                 SkillTargeting.IsValid(actor, p, SkillTarget.Enemy)).ToList();
             PlayerAutoBattleDecision best = null;
@@ -56,6 +66,11 @@ namespace Lunatic.BattleTesting
                     else ConsiderAttack(battle, actor, skill, PlayerBattleCommandKind.Skill, enemies, ref best);
                 }
             if (best != null) return best;
+            if (objective != null)
+            {
+                var travel = ChooseObjective(battle, actor, objective);
+                if (travel != null) return travel;
+            }
             if (enemies.Count > 0 && actor.unitAttrCenter.AmmoCount == 0 && actor.unitAttrCenter.MaxAmmoCount > 0 &&
                 actor.pieceData?.rangedAtk != null && Allowed(actor, ActionType.RangedAttack) && CanPay(actor, ActionType.Reload))
                 return Decision(PlayerBattleCommandKind.Reload, actor.transform.position, "空弹匣装填");
@@ -64,14 +79,28 @@ namespace Lunatic.BattleTesting
                 var movement = ChooseMove(battle, actor, enemies, previousMoveOrigin);
                 if (movement != null) return movement;
             }
-            return Decision(PlayerBattleCommandKind.EndTurn, actor.transform.position, "没有可支付且合法的行动");
+            if (battle.Training?.AllowsAction(actor, ActionType.Wait) == false)
+                return null;
+            return Decision(PlayerBattleCommandKind.EndTurn, actor.transform.position, "当前无可支付行动；等待正式调度恢复资源");
+        }
+
+        private PlayerAutoBattleDecision ChooseObjective(BattleManager battle, PieceController actor, PlayerBattleObjective objective)
+        {
+            var decision = PlayerObjectiveNavigation.Decide(battle, actor, objective, out _);
+            if (decision == null) return null;
+            var action = decision.command.kind == PlayerBattleCommandKind.Climb ? ActionType.Climb :
+                decision.command.kind == PlayerBattleCommandKind.Interact ? ActionType.Interact : ActionType.Move;
+            if (battle.Training?.AllowsAction(actor, action) == false || !CanPay(actor, action)) return null;
+            if (action == ActionType.Move && (!Allowed(actor, action) || actor.unitAttrCenter.GetBuffStacks(BuffType.Bind) > 0)) return null;
+            return decision;
         }
 
         private void ConsiderAttack(BattleManager battle, PieceController actor, SkillPack skill, PlayerBattleCommandKind kind,
             List<PieceController> enemies, ref PlayerAutoBattleDecision best)
         {
             var action = kind == PlayerBattleCommandKind.Skill ? ActionType.Skill : kind == PlayerBattleCommandKind.Ranged ? ActionType.RangedAttack : ActionType.MeleeAttack;
-            if (skill == null || !EnemyBehaviorRules.IsOffensive(skill) || !Allowed(actor, action) || !CanPay(actor, action)) return;
+            if (skill == null || !EnemyBehaviorRules.IsOffensive(skill) || !Allowed(actor, action) || !CanPay(actor, action, kind == PlayerBattleCommandKind.Skill ? skill : null) ||
+                battle.Training?.AllowsAction(actor, action) == false) return;
             var aims = enemies.Select(p => p.transform.position).ToList();
             if (EnemyAttackPosition.IsAOE(skill))
             {
@@ -84,6 +113,8 @@ namespace Lunatic.BattleTesting
             {
                 Vector3 position = SkillTargeting.ClampPosition(actor.transform.position, aim, skill.rangeValue);
                 var hits = SkillTargeting.Query(actor, skill, position);
+                if (battle.Training?.AllowsAttack(actor, action, hits) == false || currentObjective != null &&
+                    hits.Any(p => currentObjective.protectedTargets.Contains(p) || currentObjective.forbidFriendlyFire && p.isPlayerPiece == actor.isPlayerPiece)) continue;
                 float score = 0f;
                 int hostileHits = 0, kills = 0;
                 foreach (var target in hits)
@@ -102,7 +133,7 @@ namespace Lunatic.BattleTesting
                     if (settings.style == PlayerAutoBattleStyle.ConserveResources && hostileHits < 2 && kills == 0) continue;
                     score -= actor.unitAttrCenter.GetSkillManaCost(skill) * 0.5f;
                 }
-                score /= Mathf.Max(1, GM.Ins.DM.gameConstSO.GetActionPointCost(action));
+                score /= Mathf.Max(1, ActionResourceCost.Query(actor, action, kind == PlayerBattleCommandKind.Skill ? skill : null).AP);
                 if (score <= 0f || best != null && best.score >= score) continue;
                 best = Decision(kind, position, $"预估命中{hostileHits}个目标，预估击杀{kills}个", kind == PlayerBattleCommandKind.Skill ? skill : null, score);
             }
@@ -110,7 +141,7 @@ namespace Lunatic.BattleTesting
 
         private void ConsiderHealing(BattleManager battle, PieceController actor, SkillPack skill, ref PlayerAutoBattleDecision best)
         {
-            if (!Allowed(actor, ActionType.Skill) || !CanPay(actor, ActionType.Skill)) return;
+            if (!Allowed(actor, ActionType.Skill) || !CanPay(actor, ActionType.Skill, skill) || battle.Training?.AllowsAction(actor, ActionType.Skill) == false) return;
             foreach (var ally in battle.PlayerController.pieces)
             {
                 if (ally == null || !ally.gameObject.activeInHierarchy || !EnemyBehaviorRules.BelowHealth(ally, settings.healBelow)) continue;
@@ -128,13 +159,14 @@ namespace Lunatic.BattleTesting
         {
             var goals = new List<(Vector3 point, string reason)>();
             var map = battle.AIController.mapController;
-            if (map != null && map.ladderAreas != null && enemies.Any(e => Mathf.Abs(e.transform.position.y - actor.transform.position.y) > 1f))
-                foreach (var ladder in map.ladderAreas)
+            var ladders = currentObjective != null ? currentObjective.knownLadders : map?.ladderAreas;
+            if (ladders != null && enemies.Any(e => Mathf.Abs(e.transform.position.y - actor.transform.position.y) > 1f))
+                foreach (var ladder in ladders)
                 {
                     if (ladder == null || ladder.upPos == null || ladder.downPos == null) continue;
                     Vector3 near = Vector3.Distance(actor.transform.position, ladder.upPos.position) < Vector3.Distance(actor.transform.position, ladder.downPos.position)
                         ? ladder.upPos.position : ladder.downPos.position;
-                    if (Vector3.Distance(actor.transform.position, near) <= 2f && CanPay(actor, ActionType.Climb))
+                    if (CanPay(actor, ActionType.Climb) && actor.CanInteract(ladder, out _))
                         return new PlayerAutoBattleDecision { command = new PlayerBattleCommand { kind = PlayerBattleCommandKind.Climb, ladder = ladder }, reason = "通过梯子接近其他层敌人" };
                     goals.Add((near, "接近梯子"));
                 }
@@ -151,7 +183,7 @@ namespace Lunatic.BattleTesting
                         goals.Add((enemy.transform.position + Quaternion.Euler(0, angle, 0) * Vector3.forward * attack.rangeValue * 0.8f, "接近可攻击位置"));
                     }
                 }
-            if (enemies.Count == 0 && settings.exploreInactiveEnemies)
+            if (currentObjective == null && enemies.Count == 0 && settings.exploreInactiveEnemies)
                 foreach (var enemy in battle.AIController.pieces)
                     if (enemy != null && !enemy.isDead) goals.Add((enemy.transform.position + Vector3.forward, "探索未唤醒敌人附近"));
             PlayerAutoBattleDecision best = null;
@@ -176,7 +208,12 @@ namespace Lunatic.BattleTesting
 
         private bool CanPaySkill(PieceController actor, SkillPack skill) => actor.SkillAvailable(skill) &&
             (settings.useConsumableSkills || skill.consumeItems == null || skill.consumeItems.Count == 0);
-        private static bool CanPay(PieceController actor, ActionType action) => actor.unitAttrCenter.CurMovePoint >= GM.Ins.DM.gameConstSO.GetActionPointCost(action);
+        private bool CanPay(PieceController actor, ActionType action, SkillPack skill = null)
+        {
+            var cost = ActionResourceCost.Query(actor, action, skill);
+            return cost.CanPay(actor.unitAttrCenter) && (currentObjective == null ||
+                actor.unitAttrCenter.CurMovePoint - cost.AP >= currentObjective.reserveAP && actor.unitAttrCenter.ManaPoint - cost.Mana >= currentObjective.reserveMana);
+        }
         private static bool Allowed(PieceController actor, ActionType action) => actor.availableActions != null && actor.availableActions.Contains(action);
         private static bool IsHealing(SkillPack skill) => skill.enemySkillRole == EnemySkillRole.Healing ||
             skill.enemySkillRole == EnemySkillRole.Auto && ((skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.buffType == BuffType.AutoHeal)) ||

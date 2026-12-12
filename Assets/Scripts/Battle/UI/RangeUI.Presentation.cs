@@ -203,7 +203,8 @@ public partial class RangeUI
         var outline = outlines[outlineCount++];
         outline.gameObject.SetActive(true);
         // 范围线会在技能瞄准与普通范围间复用，每次绘制按当前用途恢复宽度。
-        outline.widthMultiplier = _curSkillPack != null ? GameConst.SkillAimLineWidth : 0.045f;
+        outline.widthMultiplier = Mathf.Max(0.01f,
+            circle.activeSelf ? moveRangeLineWidth : skillRangeLineWidth);
         outline.startColor = outline.endColor = color;
         outline.positionCount = outlinePoints.Count;
         for (int i = 0; i < outlinePoints.Count; i++) outline.SetPosition(i, outlinePoints[i]);
@@ -220,10 +221,27 @@ public partial class RangeUI
             BattleRangeStyle.Configure(destinationMarker, rangeMaterial, BattleRangeStyle.Move);
         }
         destinationMarker.gameObject.SetActive(_isShowMoveIcon);
-        destinationMarker.positionCount = 5;
-        for (int i = 0; i < 5; i++)
-            destinationMarker.SetPosition(i, position + Vector3.up * SurfaceOffset +
-                Quaternion.AngleAxis(i * 90, Vector3.up) * Vector3.forward * 0.35f);
+        destinationMarker.startColor = destinationMarker.endColor =
+            moveDestinationHasCover ? BattleRangeStyle.Support : BattleRangeStyle.Move;
+        if (moveDestinationHasCover)
+        {
+            // 掩体落点改画盾形轮廓，避免与普通菱形落点混淆。
+            destinationMarker.positionCount = 6;
+            var center = position + Vector3.up * SurfaceOffset;
+            destinationMarker.SetPosition(0, center + new Vector3(-0.3f, 0, 0.25f));
+            destinationMarker.SetPosition(1, center + new Vector3(0.3f, 0, 0.25f));
+            destinationMarker.SetPosition(2, center + new Vector3(0.25f, 0, -0.16f));
+            destinationMarker.SetPosition(3, center + new Vector3(0, 0, -0.4f));
+            destinationMarker.SetPosition(4, center + new Vector3(-0.25f, 0, -0.16f));
+            destinationMarker.SetPosition(5, center + new Vector3(-0.3f, 0, 0.25f));
+        }
+        else
+        {
+            destinationMarker.positionCount = 5;
+            for (int i = 0; i < 5; i++)
+                destinationMarker.SetPosition(i, position + Vector3.up * SurfaceOffset +
+                    Quaternion.AngleAxis(i * 90, Vector3.up) * Vector3.forward * 0.35f);
+        }
     }
 
     private void HideRangePresentation()

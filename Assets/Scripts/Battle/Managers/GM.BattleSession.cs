@@ -25,6 +25,9 @@ public partial class GM
     private BattleSession battleSession; // 随 GM 常驻，跨重载保留最初战前快照。
     /// <summary>战斗会话包含部署、结算和重载空档；整个期间禁止写入存档。</summary>
     public bool HasBattleSession => battleSession != null;
+    /// <summary>当前战斗会话在初始化前已使用禁写档案副本，允许完整表现和结算在副本中执行。</summary>
+    public bool IsTransientBattleSession => battleSession != null && battleSession.Transient &&
+        ReferenceEquals(battleSession.Owner, PLAYERPROFILE) && DataManager.IsTransientProfile(PLAYERPROFILE);
     public int BattleSeed => battleSession?.Seed ?? 0;
     public int BattleAttempt => battleSession?.Attempts ?? 0;
     public bool IsRestartedBattle => BattleAttempt > 1;

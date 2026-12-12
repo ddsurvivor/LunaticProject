@@ -20,6 +20,7 @@ public class MoveManager : MonoBehaviour
     private GameObject previewPawn;
     private bool hasValidMovePreview;
     private Material pathMaterial; // 路径独占的运行时深度材质。
+    private LineRenderer enemyMovePath; // 普通敌人执行中的独立路径，不占用玩家预览线。
 
     public bool TryGetPreviewPosition(GameObject pawnObject, out Vector3 position)
     {
@@ -30,9 +31,9 @@ public class MoveManager : MonoBehaviour
     private void Awake()
     {
         tempPath = new NavMeshPath();
+        pathMaterial = BattleRangeStyle.CreateMaterial();
         if (pathRenderer != null)
         {
-            pathMaterial = BattleRangeStyle.CreateMaterial();
             BattleRangeStyle.Configure(pathRenderer, pathMaterial, BattleRangeStyle.Move);
         }
     }
@@ -54,6 +55,7 @@ public class MoveManager : MonoBehaviour
             FinishMovement(true);
             return;
         }
+        UpdateEnemyMovePath();
         movementAudioPiece?.UpdateMovementAudio(Time.deltaTime > 0 && !agent.isStopped && agent.hasPath &&
             agent.velocity.sqrMagnitude > .0001f && BattleScene.Ins?.BM?.IsBattleRunning == true);
     }
@@ -65,6 +67,7 @@ public class MoveManager : MonoBehaviour
         var callback = onReachDestination;
         isTracking = false;
         onReachDestination = null;
+        HideEnemyMovePath();
         if (pathRenderer != null) pathRenderer.gameObject.SetActive(false);
         ResetPreviewState();
         if (finishedPiece != null) BattleScene.Ins.BM.orderManager.OnUnityMoveEnd(finishedPiece);
@@ -461,6 +464,9 @@ public class MoveManager : MonoBehaviour
         movementAudioPiece = pawnObject.GetComponent<PieceController>();
         onReachDestination = onMoveComplete;
         isTracking = true;
+        if (movementAudioPiece is EnemyController enemy && enemy.isActived)
+            DrawEnemyMovePath(tempPath, movingAgent.transform.position);
+        else HideEnemyMovePath();
         BattleScene.Ins.BM.StartUndoableMove(pawnObject.GetComponent<PieceController>(), target);
         movementDeadline = Time.time + Mathf.Max(3f, length / Mathf.Max(0.1f, agent.speed) * 3f + 2f);
         BattleScene.Ins.BM.orderManager.OnUnitMoveStart(pawnObject.GetComponent<PieceController>());
@@ -536,7 +542,51 @@ public class MoveManager : MonoBehaviour
         if (pathMaterial != null) Destroy(pathMaterial);
     }
 
-    private void OnDisable() => StopMovementAudio();
+    private void OnDisable()
+    {
+        StopMovementAudio();
+        HideEnemyMovePath();
+    }
+
+    private void UpdateEnemyMovePath()
+    {
+        if (!(movementAudioPiece is EnemyController enemy) || enemy.isDead || !enemy.isActived ||
+            agent.isStopped || !agent.hasPath)
+        {
+            HideEnemyMovePath();
+            return;
+        }
+        if (agent.pathPending) return;
+        DrawEnemyMovePath(agent.path, agent.transform.position);
+    }
+
+    private void DrawEnemyMovePath(NavMeshPath path, Vector3 origin)
+    {
+        if (path.status != NavMeshPathStatus.PathComplete || path.corners.Length < 2)
+        {
+            HideEnemyMovePath();
+            return;
+        }
+        if (enemyMovePath == null)
+        {
+            var node = new GameObject("EnemyMovePath");
+            node.transform.SetParent(transform, false);
+            enemyMovePath = node.AddComponent<LineRenderer>();
+            BattleRangeStyle.Configure(enemyMovePath, pathMaterial, BattleRangeStyle.Attack);
+        }
+        enemyMovePath.gameObject.SetActive(true);
+        enemyMovePath.positionCount = path.corners.Length;
+        enemyMovePath.SetPosition(0, origin + Vector3.up * 0.08f);
+        for (int i = 1; i < path.corners.Length; i++)
+            enemyMovePath.SetPosition(i, path.corners[i] + Vector3.up * 0.08f);
+    }
+
+    private void HideEnemyMovePath()
+    {
+        if (enemyMovePath == null) return;
+        enemyMovePath.positionCount = 0;
+        enemyMovePath.gameObject.SetActive(false);
+    }
 
     private void StopMovementAudio()
     {
