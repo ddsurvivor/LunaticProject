@@ -137,11 +137,11 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
         {
             var captured = area;
             var chargedAction = area is LadderArea ? ActionType.Climb : ActionType.Interact;
-            entry.available = () => CanExecute(chargedAction) && captured != null && captured.ableToTrigger;
+            entry.available = () => CanExecute(chargedAction) && pc.CanInteract(captured, out _);
             entry.cost = () => ActionResourceCost.Query(pc, chargedAction);
             entry.execute = () =>
             {
-                if (captured != null && captured.ableToTrigger && pc.unitAttrCenter.CostMP(chargedAction)) captured.TriggerAction(pc);
+                pc.TryInteract(captured);
             };
         }
         else if (action != ActionType.Move && action != ActionType.Reload && action != ActionType.Scan

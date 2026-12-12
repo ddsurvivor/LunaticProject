@@ -66,6 +66,10 @@ public partial class 剧本System : MonoBehaviour
     public string CurrentStoryName => curPartName;
     /// <summary>下一条待执行行的零基索引；正文已生成时可能指向其后一行。</summary>
     public int NextStoryLineIndex => 已阅读;
+    /// <summary>当前剧本加载版本；重复播放同名资源也分配新的显示身份。</summary>
+    public int StoryRunVersion { get; private set; }
+    /// <summary>最近生成正文的源行；控制行不冒充已显示正文。</summary>
+    public int PresentedLineIndex { get; private set; } = -1;
 
     public CheckDicePanel checkDicePanel;
 
@@ -82,6 +86,7 @@ public partial class 剧本System : MonoBehaviour
         RestoreReaderVisibility();
         刷新();
         curPartName = t;
+        StoryRunVersion++;
         已储存剧本 = 读取表格数据(t, Center.Languageint);
         记录上段剧情 = 已储存剧本;
         RecordReadingStory(t);
@@ -102,6 +107,7 @@ public partial class 剧本System : MonoBehaviour
     public void 刷新()
     {
         已阅读 = 0;
+        PresentedLineIndex = -1;
         isWaitingForChoice = false;
         currentTypewriter = null;
         ResetCGLogMode();
@@ -224,7 +230,10 @@ public partial class 剧本System : MonoBehaviour
         if (isCGLogMode && !isWaitingForChoice)
         {
             if (!当前说话内容.Contains(Center.Tag_notspawn))
+            {
                 ShowCGLogText(当前说话内容.Contains(Center.Tag_checkview) ? 储存的检定结果 : 当前说话内容);
+                PresentedLineIndex = 已阅读;
+            }
             return null;
         }
         //   Debug.Log("调用生成");
@@ -255,6 +264,7 @@ public partial class 剧本System : MonoBehaviour
             .SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Yoffset);
 
         已生成文本.Add(go);
+        PresentedLineIndex = 已阅读;
         return go;
     }
 

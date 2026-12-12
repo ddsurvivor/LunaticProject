@@ -23,6 +23,8 @@ public partial class 剧本System
     public bool IsAutoPlay => isAutoPlay;
     public bool IsFastForward => isFastForward;
     public bool IsWaitingForChoice => isWaitingForChoice;
+    /// <summary>当前正文仍在逐字呈现；观察者应等待结束后再按正常入口推进。</summary>
+    public bool IsTextTyping => currentTypewriter != null && currentTypewriter.IsTyping;
 
     [Header("自动播放")] [Tooltip("自动按钮；留空时查找子物体中已绑定 ToggleAutoPlay 的按钮")] [SerializeField]
     private CustomAdvancedButton autoPlayButton;

@@ -21,6 +21,18 @@ public class TutorialUI : MonoBehaviour
     private bool transientImageEnabled;
     private bool _isBattleStart = false; // 是否在战斗开始时显示教程
 
+    /// <summary>只读教程显示身份；同一教程再次打开时产生新版本，不能复用旧页覆盖。</summary>
+    public int PresentationVersion { get; private set; }
+    public string TutorialId => _currentLevelName;
+    public int CurrentPageIndex => _currentIndex;
+    public int PageCount => _pages?.Count ?? 0;
+    public bool IsTransient => transientCompletion != null;
+    /// <summary>当前页的文本和必需图片已绑定；实际画面呈现仍须由渲染帧或截图验证。</summary>
+    public bool IsPageReady => isActiveAndEnabled && _pages != null && _currentIndex >= 0 && _currentIndex < _pages.Count &&
+        displayText != null && inforText != null && displayText.text == _pages[_currentIndex].title &&
+        inforText.text == _pages[_currentIndex].description &&
+        (_pages[_currentIndex].image == null || displayImage != null && displayImage.sprite == _pages[_currentIndex].image);
+
     private void Awake()
     {
         //prevBtn.onClick.AddListener(PrevPage);
@@ -51,6 +63,7 @@ public class TutorialUI : MonoBehaviour
         _currentLevelName = levelName;
         _pages = data.pages;
         _currentIndex = 0;
+        PresentationVersion++;
         gameObject.SetActive(true);
         UpdatePage();
         _isBattleStart = battleStart;

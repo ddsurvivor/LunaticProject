@@ -26,6 +26,16 @@ public sealed class BattleFlowSnapshot
     public BattleOutcome Outcome { get; internal set; }
     public bool ResultVisible { get; internal set; }
     public bool RewardsCommitted { get; internal set; }
+    public string[] PauseOwners { get; internal set; }
+    public int StoryRunVersion { get; internal set; }
+    public int PresentedStoryLine { get; internal set; }
+    public bool StoryTyping { get; internal set; }
+    public bool TutorialVisible { get; internal set; }
+    public int TutorialVersion { get; internal set; }
+    public int TutorialPage { get; internal set; }
+    public int TutorialPageCount { get; internal set; }
+    public bool PendingReactions { get; internal set; }
+    public int PendingBurstEvents { get; internal set; }
 }
 
 public partial class BattleManager
@@ -72,7 +82,17 @@ public partial class BattleManager
             ActivePieceInstanceId = ActivePiece != null ? ActivePiece.GetInstanceID() : 0,
             Outcome = LastOutcome,
             ResultVisible = scene != null && scene.BM == this && scene.UM != null && scene.UM.IsResultVisible,
-            RewardsCommitted = rewardsCommitted
+            RewardsCommitted = rewardsCommitted,
+            PauseOwners = scene != null && scene.BM == this && scene.TM != null ? scene.TM.CapturePauseOwners() : Array.Empty<string>(),
+            StoryRunVersion = reader != null ? reader.StoryRunVersion : 0,
+            PresentedStoryLine = reader != null ? reader.PresentedLineIndex : -1,
+            StoryTyping = reader != null && reader.IsTextTyping,
+            TutorialVisible = tutorialManager?.tutorialPanel != null && tutorialManager.tutorialPanel.isActiveAndEnabled,
+            TutorialVersion = tutorialManager?.tutorialPanel != null ? tutorialManager.tutorialPanel.PresentationVersion : 0,
+            TutorialPage = tutorialManager?.tutorialPanel != null ? tutorialManager.tutorialPanel.CurrentPageIndex : -1,
+            TutorialPageCount = tutorialManager?.tutorialPanel != null ? tutorialManager.tutorialPanel.PageCount : 0,
+            PendingReactions = HasPendingBattleReactions || HasPendingRecognitionSettlement,
+            PendingBurstEvents = this.PendingBurstEvents
         };
     }
 
