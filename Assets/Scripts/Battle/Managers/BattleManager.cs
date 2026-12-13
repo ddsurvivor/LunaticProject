@@ -431,7 +431,14 @@ public partial class BattleManager : MonoBehaviour
     public void ApplySKillEffectOnce(SkillPack skillPack, PieceController caster = null
         , Vector3 targetPos = default)
     {
-        //Debug.Log("处理一次性效果");
+        // 纯区域增益在命中时重新查询，避免攻击检定、聚能击退或治疗区重复加层。
+        if (SkillTargeting.IsSupportArea(skillPack) && !skillPack.skillEffects.Contains(SkillEffect.HealArea))
+        {
+            foreach (var ally in SkillTargeting.QueryAreaAllies(caster, targetPos, skillPack.explodeRadius, skillPack.layerSkill))
+                foreach (var pack in skillPack.buffPacks)
+                    if (pack != null && pack.target == SkillTarget.Ally && GameConst.CheckRate(pack.rate))
+                        buffManager.AddBuff(ally.unitAttrCenter, pack.buffType, pack.stacks, pack.barrierHealth, pack.retaliationTurns);
+        }
         foreach (var effect in skillPack.skillEffects)
         {
             switch (effect)
@@ -452,7 +459,7 @@ public partial class BattleManager : MonoBehaviour
                     HealArea healArea = ObjectPool.Ins.GenerateObject(ItemType.HEAL_AREA,
                         targetPos,
                         Quaternion.identity).GetComponent<HealArea>();
-                    healArea.SetData(skillPack.buffPacks[0], 1, skillPack.explodeRadius);
+                    healArea.SetData(caster, skillPack.buffPacks[0], 1, skillPack.explodeRadius, skillPack.layerSkill);
                     break;
                 case SkillEffect.Summon:
                     foreach (var effectBase in skillPack.additionalEffects)

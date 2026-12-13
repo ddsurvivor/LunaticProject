@@ -79,10 +79,13 @@ namespace BattleDialogue
             StartLog(logName, onComplete);
         }
         
+        /// <summary>在标准轮开始时唤醒该轮装置并播放对应剧本。</summary>
         public void TriggerTurnNumStart(int turnNum, Action onComplete = null)
         {
-            string logName = GetLogName(ETriggerType.TurnNumStart, turnNum);
-            StartLog(logName, onComplete);
+            var trigger = triggerList.Find(data => data.TriggerType == ETriggerType.TurnNumStart && data.turnNum == turnNum);
+            // 先结算装置，再播放对白，跳过剧情也不会漏掉支援。
+            trigger?.WakeDevices();
+            StartLog(trigger?.LogName, onComplete);
         }
 
         private bool hasBursted = false; // 每场只播放一次聚能就绪提示。
@@ -118,16 +121,6 @@ namespace BattleDialogue
             var target = triggerList.Find(data => 
                 data.TriggerType == type && 
                 (type != ETriggerType.CharacterDeath || data.CharacterId == characterId)
-            );
-
-            return target != null ? target.LogName : string.Empty;
-        }
-        private string GetLogName(ETriggerType type, int turnNum)
-        {
-            // 直接在本本地列表 (triggerList) 中进行快捷搜寻
-            var target = triggerList.Find(data => 
-                data.TriggerType == type && 
-                (type != ETriggerType.TurnNumStart || data.turnNum == turnNum)
             );
 
             return target != null ? target.LogName : string.Empty;

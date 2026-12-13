@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 public class HealArea : MonoBehaviour
@@ -6,8 +5,14 @@ public class HealArea : MonoBehaviour
     public BuffPack buffPack;
     public float range;
     public int turnsDuration;
-    public void SetData(BuffPack buffPack, int turnsDuration, float range)
+    private PieceController caster; // 每次从对象池取出时重设施法者。
+    private bool layerOnly;
+
+    /// <summary>创建治疗区并立即治疗一次，后续刷新只施加自动治疗。</summary>
+    public void SetData(PieceController caster, BuffPack buffPack, int turnsDuration, float range, bool layerOnly)
     {
+        this.caster = caster;
+        this.layerOnly = layerOnly;
         this.buffPack = buffPack;
         this.turnsDuration = turnsDuration;
         BattleScene.Ins.BM.areaList.Add(this);
@@ -15,51 +20,32 @@ public class HealArea : MonoBehaviour
         transform.localScale = Vector3.one * range;
         Heal();
     }
-    public void AddBuff()
-    {
-        // 给范围内的友方单位添加治疗buff
-        Collider[] colliders = Physics.OverlapSphere(transform.position, range);
-        foreach (var collider in colliders)
-        {
-            PieceController pc = collider.GetComponent<PieceController>();
-            if (pc != null && pc.isPlayerPiece && !pc.isDead)
-            {
-                if (GameConst.CheckRate(buffPack.rate))
-                {
-                    BattleScene.Ins.BM.buffManager.AddBuff(pc.unitAttrCenter, buffPack.buffType
-                        , buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
-                }
-            }
-        }
-    }
+
+    /// <summary>回合刷新时只为范围内的有效友方追加状态。</summary>
+    public void AddBuff() => ApplyArea(false);
+
+    /// <summary>移动进入治疗区时沿用施法者的支援关系。</summary>
     public void AddBuffToUnit(PieceController pc)
     {
-        if (pc != null && pc.isPlayerPiece && !pc.isDead)
-        {
-            if (GameConst.CheckRate(buffPack.rate))
-            {
-                BattleScene.Ins.BM.buffManager.AddBuff(pc.unitAttrCenter, buffPack.buffType
-                    , buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
-            }
-        }
+        if (SkillTargeting.IsAreaAlly(caster, pc, layerOnly)) ApplyBuff(pc);
     }
 
-    public void Heal()
+    private void ApplyBuff(PieceController pc)
     {
-        // 治疗范围内的所有友军
-        Collider[] colliders = Physics.OverlapSphere(transform.position, range);
-        foreach (var collider in colliders)
+        if (GameConst.CheckRate(buffPack.rate))
+            BattleScene.Ins.BM.buffManager.AddBuff(pc.unitAttrCenter, buffPack.buffType,
+                buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
+    }
+
+    /// <summary>为范围内每名友方恢复10点生命并施加配置的状态。</summary>
+    public void Heal() => ApplyArea(true);
+
+    private void ApplyArea(bool heal)
+    {
+        foreach (var pc in SkillTargeting.QueryAreaAllies(caster, transform.position, range, layerOnly))
         {
-            PieceController pc = collider.GetComponent<PieceController>();
-            if (pc != null && pc.isPlayerPiece && !pc.isDead)
-            {
-                pc.unitAttrCenter.Heal(10);// 治疗10点生命值
-                if (GameConst.CheckRate(buffPack.rate))// 给范围内的友方单位添加治疗buff
-                {
-                    BattleScene.Ins.BM.buffManager.AddBuff(pc.unitAttrCenter, buffPack.buffType
-                        , buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
-                }
-            }
+            if (heal) pc.unitAttrCenter.Heal(10);
+            ApplyBuff(pc);
         }
     }
 

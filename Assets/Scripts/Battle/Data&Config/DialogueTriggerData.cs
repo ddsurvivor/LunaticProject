@@ -27,6 +27,20 @@ namespace BattleDialogue
         [SerializeField] private string logName;     // 对应的对话剧本名称
         
         public int turnNum; // 仅在回合开始时使用，表示第N回合
+        [SerializeField] private SceneBattleDevice[] wakeDevices; // 本轮对白开始时同步唤醒的场景装置。
+
+        /// <summary>唤醒本批预置装置，已初始化或被摧毁的装置不重复投放。</summary>
+        public void WakeDevices()
+        {
+            if (wakeDevices == null) return;
+            foreach (var device in wakeDevices)
+            {
+                // 预置装置初始化前生命值为零，不能用 isDead 判断是否已经投放。
+                if (device == null || device.IsInitialized) continue;
+                device.gameObject.SetActive(true);
+                device.InitializeDevice();
+            }
+        }
 
         public ETriggerType TriggerType => triggerType;
         public string CharacterId => characterId;

@@ -95,7 +95,9 @@ public partial class PieceController
         if (battle.Training?.AllowsAttack(this, action, targets) == false) return BattleCommandResult.Rejected;
         if (!(special ? unitAttrCenter.TryCostSkill(skill) : unitAttrCenter.CostMP(action))) return PaidFailure();
         // 付费自伤可能解除行为状态，提交后再次校验当前关系，避免按旧敌我关系出手。
-        if (targets.Count > 0 && !targets.Exists(t => SkillTargeting.IsValid(this, t, skill))) return BattleCommandResult.Interrupted;
+        // 地面技能的预览名单只用于提示，实际受益者在落点重新查询。
+        if (skill.target != SkillTarget.Area && targets.Count > 0 &&
+            !targets.Exists(t => SkillTargeting.IsValid(this, t, skill))) return BattleCommandResult.Interrupted;
         if (ranged) unitAttrCenter.CostAmmo();
         _isAttacking = _isUsingSkill = isUsingOrder = false;
         rangeUI?.CloseRange();

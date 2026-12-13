@@ -1,6 +1,6 @@
 # 开发分支
 
-新功能开发统一在 `dev_feature` 分支推进。
+后续改动统一在 `dev` 分支推进。
 
 # Unity Tools 菜单
 

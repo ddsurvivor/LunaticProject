@@ -19,7 +19,8 @@ public static class BattleRangeStyle
     /// <summary>按技能的支援和进攻语义选择颜色，不改写目标关系。</summary>
     public static Color ForSkill(SkillPack skill)
     {
-        if (skill.target == SkillTarget.Ally || skill.target == SkillTarget.AllyBody || skill.target == SkillTarget.Self)
+        if (skill.target == SkillTarget.Ally || skill.target == SkillTarget.AllyBody || skill.target == SkillTarget.Self ||
+            SkillTargeting.IsSupportArea(skill))
             return Support;
         return BattleRelations.IsOffensive(skill) ? Attack : Skill;
     }
@@ -147,6 +148,7 @@ public partial class RangeUI
                     Sector(origin, forward, Mathf.Min(1f, skill.rangeValue), skill.rangeValue, skill.rangeAgle / 2f, color);
                     break;
                 case RangeType.Arc:
+                    forward = SkillTargeting.GetArcForward(_selectionPosition - origin, forward, skill);
                     float radius = SkillTargeting.GetArcRadius(skill);
                     Sector(SkillTargeting.GetArcCenter(origin, forward, skill), Vector3.Cross(Vector3.up, forward),
                         Mathf.Max(0, radius - skill.arcWeight / 2f), Mathf.Max(0, radius + skill.arcWeight / 2f),

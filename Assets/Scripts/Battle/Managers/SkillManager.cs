@@ -60,6 +60,8 @@ public static class SkillTargeting
         var candidates = new List<PieceController>();
         Vector3 origin = caster.transform.position;
         Vector3 selection = BattleRangeRules.ClampPosition(caster, skill, targetPosition);
+        if (IsSupportArea(skill))
+            return QueryAreaAllies(caster, selection, skill.explodeRadius, skill.layerSkill);
         if (skill.rangeType == RangeType.Circle && BattleRelations.IsOffensive(skill) && !BattleRangeRules.IsRanged(caster, skill))
         {
             // 单体近战按水平实体查询，不能用脚底三维小球先剔除高大胶囊或抬高的碰撞体。
@@ -86,6 +88,7 @@ public static class SkillTargeting
                 radius = skill.explodeRadius > 0 ? skill.explodeRadius : skill.rangeValue;
                 break;
             case RangeType.Arc:
+                forward = GetArcForward(selection - origin, forward, skill);
                 arcRadius = GetArcRadius(skill);
                 center = GetArcCenter(origin, forward, skill);
                 radius = arcRadius + Mathf.Max(0f, skill.arcWeight) / 2f;
@@ -113,7 +116,7 @@ public static class SkillTargeting
                 float halfAngle = GetArcHalfAngle(skill);
                 Vector3 arcForward = Vector3.Cross(Vector3.up, forward);
                 if (dir.sqrMagnitude < innerRadius * innerRadius || dir.sqrMagnitude > radius * radius ||
-                    Vector3.Angle(arcForward, dir) > halfAngle) continue;
+                    Vector3.Angle(arcForward, dir) > halfAngle + 0.0001f) continue;
             }
             candidates.Add(piece);
         }
@@ -125,6 +128,42 @@ public static class SkillTargeting
         Vector3 direction = position - origin;
         direction.y = 0;
         return origin + Vector3.ClampMagnitude(direction, Mathf.Max(0f, range));
+    }
+
+    /// <summary>地面友方状态在落点统一结算，治疗区另由 HealArea 管理持续效果。</summary>
+    public static bool IsSupportArea(SkillPack skill) =>
+        skill.target == SkillTarget.Area && skill.rangeType == RangeType.Grenade &&
+        skill.buffPacks.Exists(pack => pack != null && pack.target == SkillTarget.Ally);
+
+    /// <summary>预览、落点及治疗区刷新共用友方筛选，每个棋子只返回一次。</summary>
+    public static List<PieceController> QueryAreaAllies(PieceController caster, Vector3 center, float radius, bool layerOnly)
+    {
+        var result = new List<PieceController>();
+        var seen = new HashSet<PieceController>();
+        foreach (var collider in Physics.OverlapSphere(center, Mathf.Max(0f, radius)))
+        {
+            var piece = collider.GetComponentInParent<PieceController>();
+            if (!seen.Add(piece) || !IsAreaAlly(caster, piece, layerOnly)) continue;
+            result.Add(piece);
+        }
+        return result;
+    }
+
+    /// <summary>治疗区可在施法者倒地后继续生效，排除屏障和失效目标。</summary>
+    public static bool IsAreaAlly(PieceController caster, PieceController piece, bool layerOnly) =>
+        !(piece is RangeBarrier) && IsValid(caster, piece, SkillTarget.Ally, allowDeadCaster: true) &&
+        (!layerOnly || Mathf.Abs(caster.transform.position.y - piece.transform.position.y) <= BattleRangeRules.SameLayerTolerance);
+
+    /// <summary>保持弧线长度和曲率，旋转整段弧使其穿过射程内的瞄准点。</summary>
+    public static Vector3 GetArcForward(Vector3 aim, Vector3 fallback, SkillPack skill)
+    {
+        aim.y = 0f;
+        float radius = GetArcRadius(skill);
+        if (aim.sqrMagnitude < 0.0001f || radius <= 0f) return fallback;
+        // 从弧起点到瞄准点的弦与整段弦之间的夹角等于两者半圆心角之差。
+        float angle = Mathf.Asin(Mathf.Clamp01(Mathf.Min(aim.magnitude, skill.rangeValue) / (2f * radius))) *
+            Mathf.Rad2Deg - GetArcHalfAngle(skill);
+        return Quaternion.AngleAxis(angle, Vector3.up) * aim.normalized;
     }
 
     public static float GetArcRadius(SkillPack skill) =>
@@ -180,7 +219,7 @@ public static class SkillTargeting
             case SkillTarget.Ally: return ally;
             case SkillTarget.Self: return caster == target;
             case SkillTarget.All: return true;
-            // Area 只提供地面位置，效果由 ApplySkillEffectOnce 负责。
+            // Area 的预览对象不参加逐个攻击判定，落点效果由 ApplySKillEffectOnce 负责。
             default: return false;
         }
     }
