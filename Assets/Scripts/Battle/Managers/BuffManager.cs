@@ -10,6 +10,23 @@ public class BuffManager : MonoBehaviour
     [Min(1)] public int defaultBarrierHealth = 100;
     [Min(1)] public int defaultRetaliationTurns = 3;
 
+    [Header("状态数值（开战前配置，百分比填整数）")]
+    [Range(0, 100)] public int chargeBonus = 30;
+    [Range(0, 100)] public int shieldReduction = 30;
+    [Range(0, 100)] public int disruptPenalty = 30;
+    [Range(0, 100)] public int overloadPenalty = 50;
+    [Range(0, 100)] public int concealBonus = 30;
+    [Range(0, 100)] public int frailArmorPenalty = 30;
+    [Range(0, 100)] public int frailDamagePenalty = 20;
+    [Range(0, 100)] public int autoHealPercent = 15;
+    [Range(0, 100)] public int retaliationDamagePercent = 20;
+    [Range(0, 100)] public int actionDamagePercent = 15;
+    [Range(0, 100)] public int actionDebuffChance = 30;
+    [Min(1)] public int burnDecay = 3;
+
+    private static int PercentOfHealth(UnitAttrCenter unit, int percent) =>
+        (int)(((long)unit.MaxHealth * Mathf.Clamp(percent, 0, 100) + 99) / 100);
+
     public static bool CanTarget(PieceController attacker, PieceController target)
     {
         return attacker != null && target != null && (!BattleRelations.CanAttack(attacker, target) ||
@@ -24,13 +41,8 @@ public class BuffManager : MonoBehaviour
             b => b.buffType == BuffType.OffensiveCognitiveProtection);
         if (protection == null || attacker.isDead) return;
         int turns = Mathf.Max(1, protection.retaliationTurns);
-        var existing = attacker.unitAttrCenter.buffStates.Find(b => b.buffType == BuffType.MemeticRetaliation);
-        if (existing == null) AddBuff(attacker.unitAttrCenter, BuffType.MemeticRetaliation, turns);
-        else if (existing.stacks != -1)
-        {
-            existing.stacks = Mathf.Max(existing.stacks, turns);
-            RefreshEnemyBuffs(attacker.unitAttrCenter);
-        }
+        ApplyState(attacker.unitAttrCenter, BuffType.MemeticRetaliation, turns, 0, 0,
+            target, null, "进攻性认知防护", BuffStackMode.Refresh, 0);
     }
 
     // 破盾的这一段攻击仍被完全吸收，不将溢出伤害传给生命值。
@@ -49,51 +61,120 @@ public class BuffManager : MonoBehaviour
         if (unit.pc.isDead || unit.GetBuffStacks(BuffType.Stun) != 0) return false;
         if (unit.GetBuffStacks(BuffType.SpontaneousMemeticAttack) != 0)
         {
-            unit.TakeDamage(new AttackPack(Mathf.CeilToInt(unit.MaxHealth * 0.15f), DamageType.Electric),
+            unit.TakeDamage(new AttackPack(PercentOfHealth(unit, actionDamagePercent), DamageType.Electric),
                 new BattleDamageSource(BattleDamageKind.ActionEffect, unit.pc));
             if (unit.pc.isDead) return false;
-            if (BattleRandom.Range(0, 100) < 30)
+            if (BattleRandom.Range(0, 100) < actionDebuffChance)
             {
                 BuffType[] states = { BuffType.Disrupt, BuffType.Bind, BuffType.Stun };
-                AddBuff(unit, states[BattleRandom.Range(0, states.Length)]);
+                AddBuff(unit, states[BattleRandom.Range(0, states.Length)], caster: unit.pc, source: "自发模因攻击");
             }
         }
         return !unit.pc.isDead && unit.GetBuffStacks(BuffType.Stun) == 0;
     }
 
-    //======= buff =======//
-    // 添加buff
-    public void AddBuff(UnitAttrCenter unit, BuffType buff, int stack = 1,
-        int barrierHealth = 0, int retaliationTurns = 0)
+    internal static bool MatchesTarget(SkillTarget filter, PieceController actor, PieceController target) =>
+        filter switch
+        {
+            SkillTarget.All => true,
+            SkillTarget.Ally or SkillTarget.AllyBody => BattleRelations.CanSupport(actor, target),
+            SkillTarget.Enemy or SkillTarget.EnemyAll or SkillTarget.FarthestEnemy => BattleRelations.CanAttack(actor, target),
+            _ => false
+        };
+
+    /// <summary>对已筛选的单个目标执行技能状态条目，每个条目仅判定一次配置概率。</summary>
+    public void ResolvePack(UnitAttrCenter unit, BuffPack pack, PieceController caster, SkillPack skill)
+    {
+        if (unit == null || unit.pc == null || unit.pc.isDead || pack == null ||
+            pack.ValidationError() != null || !GameConst.CheckRate(pack.rate)) return;
+        if (pack.operation != BuffOperation.Apply)
+        {
+            Dispel(unit, pack.operation, pack.buffType);
+            return;
+        }
+        ApplyState(unit, pack.buffType, pack.stacks, pack.barrierHealth, pack.retaliationTurns,
+            caster, skill, null, pack.stackMode, pack.maxStacks);
+    }
+
+    /// <summary>清除匹配的普通状态和永久技能层，保留独立环境来源及强制停机。</summary>
+    public void Dispel(UnitAttrCenter unit, BuffOperation operation, BuffType specific = default)
+    {
+        if (unit == null) return;
+        foreach (var state in unit.buffStates.ToArray())
+        {
+            bool matches = operation switch
+            {
+                BuffOperation.CleanseDebuffs => (int)state.buffType >= 100,
+                BuffOperation.DispelBuffs => (int)state.buffType < 100,
+                BuffOperation.RemoveSpecific => state.buffType == specific,
+                _ => false
+            };
+            if (!matches || state.stacks == 0) continue;
+            if (state.buffType == BuffType.Stun && unit.pc.GetComponent<BarrierEmitter>()?.ShutdownTurns > 0) continue;
+            RemoveBuff(unit, state.buffType, -1);
+        }
+    }
+
+    /// <summary>非技能入口按原有规则延长层数，技能或被动可显式传入来源。</summary>
+    public void AddBuff(UnitAttrCenter unit, BuffType buff, int stack = 1, int barrierHealth = 0,
+        int retaliationTurns = 0, PieceController caster = null, SkillPack skill = null, string source = null)
+    {
+        ApplyState(unit, buff, stack, barrierHealth, retaliationTurns, caster, skill, source, BuffStackMode.Extend, 0);
+    }
+
+    /// <summary>破盾停机属于装置规则，不能被普通异常抗性阻止。</summary>
+    public void ApplyShutdown(UnitAttrCenter unit) =>
+        ApplyState(unit, BuffType.Stun, 2, 0, 0, unit.pc, null, "破盾停机", BuffStackMode.Extend, 0, true);
+
+    private void ApplyState(UnitAttrCenter unit, BuffType buff, int stack, int barrierHealth, int retaliationTurns,
+        PieceController caster, SkillPack skill, string source, BuffStackMode mode, int limit, bool forced = false)
     {
         if (unit == null || unit.pc == null || unit.pc.isDead || stack == 0 || stack < -1 ||
             !Enum.IsDefined(typeof(BuffType), buff)) return;
+        // 默认零抗性不消耗随机序列。免疫只阻止新施加，不撤销已有状态。
+        var data = unit.pc.pieceData;
+        if (!forced && data != null && (data.buffImmunities?.Contains(buff) == true ||
+            (int)buff >= 100 && data.debuffResistance > 0 && GameConst.CheckRate(data.debuffResistance))) return;
         BattleScene.Ins.BM.ClearMoveUndo();
-        var existingBuff = unit.buffStates.Find(b => b.buffType == buff);
-        if (existingBuff != null)
+        var state = unit.buffStates.Find(b => b.buffType == buff);
+        int previous = state?.intensity ?? 0;
+        if (state == null)
         {
-            existingBuff.stacks = existingBuff.stacks == -1 || stack == -1
-                ? -1 : existingBuff.stacks + stack;
-        }
-        else
-        {
-            unit.buffStates.Add(new BuffState(buff, stack));
-            ApplyBuff(buff, unit, true);
+            state = new BuffState(buff, 0);
+            unit.buffStates.Add(state);
         }
 
-        var state = unit.buffStates.Find(b => b.buffType == buff);
+        // 强化共用一份持续时间。其他来源的较低上限不能截短已有状态。
+        int old = state.stacks;
+        if (mode == BuffStackMode.Intensify && old != 0 && state.intensity < limit) state.intensity++;
+        if (old == -1 || stack == -1) state.stacks = -1;
+        else
+        {
+            int duration = mode == BuffStackMode.Extend ? SaturatingAdd(old, stack) : Mathf.Max(old, stack);
+            state.stacks = mode != BuffStackMode.Intensify && limit > 0
+                ? Mathf.Max(old, Mathf.Min(duration, limit)) : duration;
+        }
+        if (mode != BuffStackMode.Extend && state.stacks > 0 && stack >= old)
+            state.durationPending = false; // 回合内刷新后，从下次自身回合开始计时。
+        if (state.intensity != previous) ApplyMagnitude(buff, unit, state.intensity - previous);
+        state.caster = caster;
+        state.sourceName = caster == null ? source : caster.pieceData?.pieceName ?? caster.name;
+        state.skillId = skill?.skillId;
+        state.skillName = skill?.skillName ?? (caster != null ? source : null);
         if (buff == BuffType.SlowingField)
         {
-            state.stacks = -1; // 仅按耐久消耗，不随回合消失
-            state.barrierHealth += Mathf.Max(1, barrierHealth > 0 ? barrierHealth : defaultBarrierHealth);
+            state.stacks = -1;
+            state.barrierHealth = SaturatingAdd(state.barrierHealth, Mathf.Max(1, barrierHealth > 0 ? barrierHealth : defaultBarrierHealth));
         }
         if (buff == BuffType.OffensiveCognitiveProtection)
             state.retaliationTurns = Mathf.Max(1, retaliationTurns > 0 ? retaliationTurns : defaultRetaliationTurns);
         if (buff == BuffType.Stun) unit.SetMovePoint(0);
-
-        BattleScene.Ins.BM.tipTextManager.ShowBuffAdded(unit.transform, buff.ToChinese(), stack);
+        int added = state.stacks > 0 ? state.stacks - old : 0;
+        BattleScene.Ins.BM.tipTextManager.ShowBuffAdded(unit.transform, buff.ToChinese(), added);
         RefreshEnemyBuffs(unit);
     }
+
+    private static int SaturatingAdd(int a, int b) => (int)Math.Min(int.MaxValue, (long)a + b);
 
     // 移除buff
     public void RemoveBuff(UnitAttrCenter unit, BuffType buff, int stack = 1)
@@ -113,7 +194,15 @@ public class BuffManager : MonoBehaviour
             if (existingBuff.stacks == 0 && existingBuff.sources.Count == 0)
             {
                 unit.buffStates.Remove(existingBuff);
-                ApplyBuff(buff, unit, false);
+                ApplyMagnitude(buff, unit, -existingBuff.intensity);
+            }
+            else if (existingBuff.stacks == 0)
+            {
+                // 仅余掩体来源时恢复基础倍率，移除已失效的技能归属。
+                ApplyMagnitude(buff, unit, 1 - existingBuff.intensity);
+                existingBuff.intensity = 1;
+                existingBuff.caster = null;
+                existingBuff.sourceName = existingBuff.skillId = existingBuff.skillName = null;
             }
             RefreshEnemyBuffs(unit);
         }
@@ -150,39 +239,36 @@ public class BuffManager : MonoBehaviour
             enemy.enemyCanvas.UpdateBuffs(unit.buffStates);
     }
 
-    public void ApplyBuff(BuffType buff, UnitAttrCenter unit, bool add = true)
+    /// <summary>仅增减一份基础属性，不改变状态列表。</summary>
+    public void ApplyBuff(BuffType buff, UnitAttrCenter unit, bool add = true) =>
+        ApplyMagnitude(buff, unit, add ? 1 : -1);
+
+    private void ApplyMagnitude(BuffType buff, UnitAttrCenter unit, float value)
     {
-        float value = add ? 1 : -1;
         switch (buff)
         {
             case BuffType.Charge:
-                // 伤害增加30%
-                unit.AddBuffAttr(BuffAttrType.DamageIncrease, value * 30);
+                unit.AddBuffAttr(BuffAttrType.DamageIncrease, value * chargeBonus);
                 break;
             case BuffType.Shield:
-                // 伤害减免30%
-                unit.AddBuffAttr(BuffAttrType.DamageReduction, value * 30);
+                unit.AddBuffAttr(BuffAttrType.DamageReduction, value * shieldReduction);
                 break;
             case BuffType.Disrupt:
-                // 命中率减少30%
-                unit.AddBuffAttr(BuffAttrType.HitRate, value * -30);
+                unit.AddBuffAttr(BuffAttrType.HitRate, value * -disruptPenalty);
                 break;
             case BuffType.Overload:
-                // 移动范围减少50%
-                unit.AddBuffAttr(BuffAttrType.MoveRangePercent, value * -50);
+                unit.AddBuffAttr(BuffAttrType.MoveRangePercent, value * -overloadPenalty);
                 break;
             case BuffType.Bind:
                 // 移动范围减少100%
                 unit.AddBuffAttr(BuffAttrType.MoveRangePercent, value * -100);
                 break;
             case BuffType.Conceal:
-                // 闪避率增加30%
-                unit.AddBuffAttr(BuffAttrType.EvasionRate, value * 30);
+                unit.AddBuffAttr(BuffAttrType.EvasionRate, value * concealBonus);
                 break;
             case BuffType.Frail:
-                unit.AddBuffAttr(BuffAttrType.MeleeArmorPercent, value * -30);
-                // 伤害减少
-                unit.AddBuffAttr(BuffAttrType.DamageIncrease, value * -20);
+                unit.AddBuffAttr(BuffAttrType.MeleeArmorPercent, value * -frailArmorPenalty);
+                unit.AddBuffAttr(BuffAttrType.DamageIncrease, value * -frailDamagePenalty);
                 break;
             default:
                 break;
@@ -209,12 +295,11 @@ public class BuffManager : MonoBehaviour
                     unit.SetMovePoint(0);
                     break;
                 case BuffType.MemeticRetaliation:
-                    unit.TakeDamage(new AttackPack(Mathf.CeilToInt(unit.MaxHealth * 0.20f), DamageType.Electric),
+                    unit.TakeDamage(new AttackPack(PercentOfHealth(unit, retaliationDamagePercent), DamageType.Electric),
                         new BattleDamageSource(BattleDamageKind.Periodic));
                     break;
                 case BuffType.AutoHeal:
-                    // 恢复15%生命值
-                    int healAmount = Mathf.CeilToInt(unit.MaxHealth * 0.15f);
+                    int healAmount = PercentOfHealth(unit, autoHealPercent);
                     unit.Heal(healAmount);
                     break;
                 case BuffType.Burn:
@@ -222,7 +307,7 @@ public class BuffManager : MonoBehaviour
                     int burnDamage = Mathf.Max(1, unit.GetBuffStacks(BuffType.Burn));
                     unit.TakeDamage(new AttackPack(burnDamage, DamageType.Electric),
                         new BattleDamageSource(BattleDamageKind.Periodic));
-                    RemoveBuff(unit, BuffType.Burn, 3); // 每回合减少3层燃烧效果
+                    RemoveBuff(unit, BuffType.Burn, Mathf.Max(1, burnDecay));
                     continue;
                 default:
                     break;

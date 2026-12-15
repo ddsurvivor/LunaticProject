@@ -59,7 +59,7 @@ public static class EnemyBehaviorRules
         if (skill.skillEffects != null && skill.skillEffects.Contains(SkillEffect.HealArea)) return true;
         if (skill.buffPacks != null)
             foreach (var buff in skill.buffPacks)
-                if (buff != null && buff.buffType == BuffType.AutoHeal) return true;
+                if (buff != null && buff.operation == BuffOperation.Apply && buff.buffType == BuffType.AutoHeal) return true;
         return false;
     }
 

@@ -57,7 +57,7 @@ public partial class AIController
                 bool cure = (skill.memeCureTags & battle.timedMemeStatuses.NeededCures(target)) != 0;
                 bool heal = target.unitAttrCenter.CurHealth < target.unitAttrCenter.MaxHealth &&
                     (skill.enemySkillRole == EnemySkillRole.Healing || skill.skillEffects?.Contains(SkillEffect.HealArea) == true ||
-                     skill.buffPacks?.Exists(p => p != null && p.buffType == BuffType.AutoHeal) == true);
+                     skill.buffPacks?.Exists(p => p != null && p.operation == BuffOperation.Apply && p.buffType == BuffType.AutoHeal) == true);
                 if ((cure || heal) && TryBehaviorCast(actor, target, skill, PlayerBattleCommandKind.Skill)) return true;
             }
         if (!BattleRelations.CanInitiateAttack(actor)) return false;

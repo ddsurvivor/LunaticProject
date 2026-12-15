@@ -145,7 +145,7 @@ namespace Lunatic.BattleTesting
             foreach (var ally in battle.PlayerController.pieces)
             {
                 if (ally == null || !ally.gameObject.activeInHierarchy || !EnemyBehaviorRules.BelowHealth(ally, settings.healBelow)) continue;
-                if (skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.buffType == BuffType.AutoHeal) &&
+                if (skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.operation == BuffOperation.Apply && b.buffType == BuffType.AutoHeal) &&
                     ally.unitAttrCenter.GetBuffStacks(BuffType.AutoHeal) != 0) continue;
                 Vector3 position = SkillTargeting.ClampPosition(actor.transform.position, ally.transform.position, skill.rangeValue);
                 if (skill.target == SkillTarget.Area ? Vector3.Distance(position, ally.transform.position) > Mathf.Max(0.1f, skill.explodeRadius) :
@@ -216,7 +216,7 @@ namespace Lunatic.BattleTesting
         }
         private static bool Allowed(PieceController actor, ActionType action) => actor.availableActions != null && actor.availableActions.Contains(action);
         private static bool IsHealing(SkillPack skill) => skill.enemySkillRole == EnemySkillRole.Healing ||
-            skill.enemySkillRole == EnemySkillRole.Auto && ((skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.buffType == BuffType.AutoHeal)) ||
+            skill.enemySkillRole == EnemySkillRole.Auto && ((skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.operation == BuffOperation.Apply && b.buffType == BuffType.AutoHeal)) ||
             (skill.skillEffects != null && skill.skillEffects.Contains(SkillEffect.HealArea)));
         private static PlayerAutoBattleDecision Decision(PlayerBattleCommandKind kind, Vector3 position, string reason, SkillPack skill = null, float score = 0f) =>
             new PlayerAutoBattleDecision { command = new PlayerBattleCommand { kind = kind, position = position, skill = skill }, reason = reason, score = score };

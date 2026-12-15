@@ -127,7 +127,7 @@ public partial class AIController
                 if (EnemyBehaviorRules.SkillRole(piece, skill) != EnemySkillRole.Healing ||
                     !piece.unitAttrCenter.HasMana(skill.mpCost) || !IsSupportTarget(piece, ally, skill)) continue;
                 // 自动治疗尚在生效时不重复覆盖，优先把回复机会让给其他伤员。
-                if (skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.buffType == BuffType.AutoHeal) &&
+                if (skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.operation == BuffOperation.Apply && b.buffType == BuffType.AutoHeal) &&
                     ally.unitAttrCenter.GetBuffStacks(BuffType.AutoHeal) != 0) continue;
                 var plan = new AttackPlan { Target = ally, Skill = skill, Action = ActionType.Skill,
                     Strategy = strategy, Support = true };

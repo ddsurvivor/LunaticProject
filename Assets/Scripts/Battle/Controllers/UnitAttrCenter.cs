@@ -312,6 +312,7 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         int attackBonus = playerAttackBonus, constitutionBonus = playerConstitutionBonus;
         var attributes = new Dictionary<BuffAttrType, float>(buffAttrDic);
         BuffState Copy(BuffState b) => new BuffState(b.buffType, b.stacks) { barrierHealth = b.barrierHealth,
+            intensity = b.intensity, caster = b.caster, sourceName = b.sourceName, skillId = b.skillId, skillName = b.skillName,
             retaliationTurns = b.retaliationTurns, durationPending = b.durationPending, sources = new HashSet<object>(b.sources) };
         var buffs = buffStates.ConvertAll(Copy);
         return () =>

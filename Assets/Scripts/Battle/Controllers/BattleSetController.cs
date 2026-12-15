@@ -52,7 +52,8 @@ public class BattleSetController : MonoBehaviour
                 if (presetData.buffState != null)
                 {
                     BattleScene.Ins.BM.buffManager.AddBuff(target.unitAttrCenter, presetData.buffState.buffType,
-                        presetData.buffState.stacks);
+                        presetData.buffState.stacks, presetData.buffState.barrierHealth,
+                        presetData.buffState.retaliationTurns, source: $"战斗预设 {presetID}");
                 }
                 // 3.应用buff属性修改
                 if (presetData.buffAttrType != BuffAttrType.None)

@@ -140,7 +140,7 @@ public partial class BattleManager
                     if (definition != null) text.Append('|').Append(definition.id).Append(':').Append(meme.GetResistance(definition.id));
             foreach (var buff in u.buffStates)
                 if (buff != null) text.Append('|').Append(buff.buffType).Append(':').Append(buff.stacks)
-                    .Append(':').Append(buff.barrierHealth).Append(':').Append(buff.retaliationTurns).Append(':').Append(buff.sources.Count);
+                    .Append(':').Append(buff.intensity).Append(':').Append(buff.barrierHealth).Append(':').Append(buff.retaliationTurns).Append(':').Append(buff.sources.Count);
             text.Append(';');
         }
         return text.ToString();

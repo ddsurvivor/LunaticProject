@@ -183,7 +183,7 @@ public sealed class SceneBattleDevice : PieceController
     private void ApplyFrail(PieceController target, BattleManager battle)
     {
         int current = target.unitAttrCenter.GetBuffStacks(BuffType.Frail);
-        if (current >= 0 && current < frailStacks) battle.buffManager.AddBuff(target.unitAttrCenter, BuffType.Frail, frailStacks - current);
+        if (current >= 0 && current < frailStacks) battle.buffManager.AddBuff(target.unitAttrCenter, BuffType.Frail, frailStacks - current, caster: this, source: "场景装置");
     }
 
     /// <summary>仅普通棋子回合调用；同一角色每回合各医疗站共享一次治疗额度，聚能不另算回合。</summary>

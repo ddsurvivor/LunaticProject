@@ -31,9 +31,25 @@ public static class BattleStatusReadModel
                 : shutdown ? $"{buff.stacks}回" : buff.stacks < 0 ? "永久" : $"{buff.stacks}层";
             Sprite icon = null;
             battle.spriteManager?.buffIconDic?.TryGetValue(buff.buffType, out icon);
-            result.Add(new BattleStatusEntry(name, value, shutdown ? "自身普通回合计时；不能行动，治疗光环暂停。" : buff.stacks < 0 ? "永久状态不会随普通回合自然减少。" : "层数按此状态的规则结算。", icon,
-                buff.stacks < 0 ? "∞" : buff.stacks.ToString()));
+            string detail = shutdown ? "自身普通回合计时；不能行动，治疗光环暂停。" :
+                buff.stacks < 0 ? "永久状态不会随普通回合自然减少。" : "层数按此状态的规则结算。";
+            if (buff.sources.Count > 0)
+            {
+                detail += $" 环境来源 {buff.sources.Count} 个。";
+                if (buff.stacks == 0) value = "环境";
+            }
+            if (buff.intensity > 1) value += $" ×{buff.intensity}";
+            if (!string.IsNullOrEmpty(buff.sourceName)) detail += $" 最近施加：{buff.sourceName}。";
+            if (!string.IsNullOrEmpty(buff.skillName)) detail += $" 来源：{buff.skillName}。";
+            result.Add(new BattleStatusEntry(name, value, detail, icon,
+                buff.stacks <= 0 ? "∞" : buff.stacks.ToString()));
         }
+        var data = piece.pieceData;
+        if (data?.debuffResistance > 0)
+            result.Add(new BattleStatusEntry("负面状态抗性", $"{data.debuffResistance}%", "通过施加概率后，再判定是否抵抗普通负面状态。"));
+        if (data?.buffImmunities != null)
+            foreach (var immunity in data.buffImmunities)
+                result.Add(new BattleStatusEntry(immunity.ToChinese(), "免疫", "阻止新增该普通状态，不影响强制停机。"));
         foreach (var status in battle.timedMemeStatuses.GetStatuses(piece))
         {
             var definition = battle.memeService.Catalog?.GetDefinition(status.MemeId);

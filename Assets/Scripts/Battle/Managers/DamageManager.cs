@@ -92,11 +92,9 @@ public sealed class DamageManager
                 result.DeviceInterferenceResolved = true;
                 // 只对实际穿过屏障的命中先施加电子干扰；后续通用效果循环不重复掷骰或叠层。
                 foreach (var buff in skill.buffPacks)
-                    if (buff != null && buff.buffType == BuffType.ElectronicInterference && buff.target != SkillTarget.Self &&
-                        (buff.target == SkillTarget.All ||
-                         (buff.target == SkillTarget.Ally || buff.target == SkillTarget.AllyBody) && BattleRelations.CanSupport(attacker, target) ||
-                         (buff.target == SkillTarget.Enemy || buff.target == SkillTarget.EnemyAll || buff.target == SkillTarget.FarthestEnemy) && BattleRelations.CanAttack(attacker, target)) &&
-                        GameConst.CheckRate(buff.rate)) battle.buffManager.AddBuff(target.unitAttrCenter, buff.buffType, buff.stacks);
+                    if (buff != null && buff.operation == BuffOperation.Apply && buff.buffType == BuffType.ElectronicInterference &&
+                        BuffManager.MatchesTarget(buff.target, attacker, target))
+                        battle.buffManager.ResolvePack(target.unitAttrCenter, buff, attacker, skill);
             }
             result.DamageResults.Add(target.unitAttrCenter.TakeDamage(new AttackPack(damage, pack.damageType, result.IsCritical),
                 new BattleDamageSource(BattleDamageKind.Skill, attacker, skill, action)));
@@ -278,8 +276,8 @@ public sealed class DamageManager
 
         // 2. 统一暗骰/暴击公式，按原顺序应用增减伤、识别修正并取整。
         damage = DamageCalculator.CalculateDamage(damage, armor, isCrit, attacker.critDamageRate, dice);
-        damage = (int)(damage * (100 + attacker.buffAttrDic[BuffAttrType.DamageIncrease]) / 100f
-            * (100 - target.buffAttrDic[BuffAttrType.DamageReduction]) / 100f * context.RecognitionModifier * context.PassiveMultiplier);
+        damage = (int)(damage * Mathf.Max(0f, 100 + attacker.buffAttrDic[BuffAttrType.DamageIncrease]) / 100f
+            * Mathf.Max(0f, 100 - target.buffAttrDic[BuffAttrType.DamageReduction]) / 100f * context.RecognitionModifier * context.PassiveMultiplier);
 
         // 3. 聚能先累计，再应用夹击倍率；预览只修改传入的状态副本。
         if (context.IsBursting) damage = ApplyBurst(context.Target, damage, ref burst);

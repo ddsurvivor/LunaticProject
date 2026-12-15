@@ -11,6 +11,8 @@ using SkillSystem;
 /// </summary>
 public class PieceData
 {
+    [LabelText("免疫的普通状态")] public List<BuffType> buffImmunities = new();
+    [Range(0, 100), LabelText("负面状态抗性（%）")] public int debuffResistance;
     [LabelText("模因身体类型")] public MemeBodyType memeBodyType;
     [LabelText("模因目标标签")] public List<string> memeTargetTags = new();
     [LabelText("固有模因编号")] public List<int> innateMemeIds = new();

@@ -214,7 +214,7 @@ public static class ComponentEquipment
         foreach (var target in affected)
         {
             if (target == null || target.isDead || !BattleRelations.CanAttack(attacker, target)) continue;
-            battle.buffManager.AddBuff(target.unitAttrCenter, BuffType.Stun, 2);
+            battle.buffManager.AddBuff(target.unitAttrCenter, BuffType.Stun, 2, caster: attacker, skill: skill);
             target.unitAttrCenter.TakeDamage(new AttackPack(15, DamageType.Electric),
                 new BattleDamageSource(BattleDamageKind.Component, attacker, skill));
             battle.characterSkillManager.NotifyTakeDamage(target.gameObject, attacker.gameObject);

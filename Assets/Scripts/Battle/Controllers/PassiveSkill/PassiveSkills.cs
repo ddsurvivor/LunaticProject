@@ -92,7 +92,7 @@ namespace SkillSystem
 
                 foreach (var piece in player.pieces)
                 {           
-                    BattleScene.Ins.BM.buffManager.AddBuff(piece.unitAttrCenter, BuffType.Charge, CHARGE_LAYERS);
+                    BattleScene.Ins.BM.buffManager.AddBuff(piece.unitAttrCenter, BuffType.Charge, CHARGE_LAYERS, caster: owner.GetComponent<PieceController>(), source: data.skillName);
                 }
                 Debug.Log($"[被动触发] {owner.name} 击杀了 {victim.name}，成功触发【鼓舞】：为全队施加 {CHARGE_LAYERS} 层 [充能]！");
             }
@@ -141,7 +141,7 @@ namespace SkillSystem
                 ObjectPool.Ins.GenerateObject(ItemType.SPECIALTY_ACTIVATE, instigator.transform.position, Quaternion.identity);
                 Debug.Log($"[被动触发] {owner.name} 遭受 {attacker.name} 攻击，触发【反射性电子对抗】：反向对攻击者施加 {OVERLOAD_LAYERS} 层 [过载]！");
                 BattleScene.Ins.BM.buffManager.AddBuff(targetUnitAttrCenter, BuffType.Overload
-                    , OVERLOAD_LAYERS);
+                    , OVERLOAD_LAYERS, caster: owner.GetComponent<PieceController>(), source: data.skillName);
             }
             else
             {
@@ -335,7 +335,7 @@ namespace SkillSystem
                     , $"{data.skillName}");
                 UnitAttrCenter targetUnitAttrCenter = instigator.GetComponent<UnitAttrCenter>();
                 BattleScene.Ins.BM.buffManager.AddBuff(targetUnitAttrCenter, BuffType.AutoHeal
-                    , HEAL_LAYERS);
+                    , HEAL_LAYERS, caster: owner.GetComponent<PieceController>(), source: data.skillName);
                 Debug.Log($"[被动触发] {owner.name} 遭受攻击，触发【微机械损害管制】：为自身施加 {HEAL_LAYERS} 层 [自动治疗]！");
             }
         }
@@ -363,7 +363,7 @@ namespace SkillSystem
             if (BattleRandom.Value <= TRIGGER_CHANCE)
             {
                 foreach (var piece in targets)
-                    battle.buffManager.AddBuff(piece.unitAttrCenter, BuffType.Shield, PROTECT_LAYERS);
+                    battle.buffManager.AddBuff(piece.unitAttrCenter, BuffType.Shield, PROTECT_LAYERS, caster: owner.GetComponent<PieceController>(), source: data.skillName);
                 battle.tipTextManager.ShowTip(owner.transform, data.skillName);
                 Debug.Log($"[被动触发] {owner.name} 释放了主动技能，触发【维护保障】：成功为全队施加 {PROTECT_LAYERS} 层 [防护]！");
             }

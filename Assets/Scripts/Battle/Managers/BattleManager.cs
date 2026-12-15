@@ -207,39 +207,11 @@ public partial class BattleManager : MonoBehaviour
             // 处理buff
             foreach (var buffPack in skillPack.buffPacks)
             {
-                if (settlement.DeviceInterferenceResolved && buffPack.buffType == BuffType.ElectronicInterference) continue;
-                if (buffPack.target == SkillTarget.Self)
-                {
-                    // 施法者状态在目标循环外只结算一次。
-                    continue;
-                }
-                else if (buffPack.target == SkillTarget.All)
-                {
-                    if (GameConst.CheckRate(buffPack.rate))
-                    {
-                        buffManager.AddBuff(target.unitAttrCenter, buffPack.buffType
-                            , buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
-                    }
-                }
-                else if (buffPack.target == SkillTarget.EnemyAll ||
-                         buffPack.target == SkillTarget.Enemy || buffPack.target == SkillTarget.FarthestEnemy)
-                {
-                    if (!BattleRelations.CanAttack(attacker, target)) continue;
-                    if (GameConst.CheckRate(buffPack.rate))
-                    {
-                        buffManager.AddBuff(target.unitAttrCenter, buffPack.buffType
-                            , buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
-                    }
-                }
-                else if (buffPack.target == SkillTarget.Ally || buffPack.target == SkillTarget.AllyBody)
-                {
-                    if (!BattleRelations.CanSupport(attacker, target)) continue;
-                    if (GameConst.CheckRate(buffPack.rate))
-                    {
-                        buffManager.AddBuff(target.unitAttrCenter, buffPack.buffType
-                            , buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
-                    }
-                }
+                if (buffPack == null || buffPack.target == SkillTarget.Self) continue;
+                if (settlement.DeviceInterferenceResolved && buffPack.operation == BuffOperation.Apply &&
+                    buffPack.buffType == BuffType.ElectronicInterference) continue;
+                if (BuffManager.MatchesTarget(buffPack.target, attacker, target))
+                    buffManager.ResolvePack(target.unitAttrCenter, buffPack, attacker, skillPack);
             }
 
             // 处理附加效果
@@ -271,9 +243,8 @@ public partial class BattleManager : MonoBehaviour
 
         foreach (var buffPack in skillPack.buffPacks)
         {
-            if (buffPack.target == SkillTarget.Self && GameConst.CheckRate(buffPack.rate))
-                buffManager.AddBuff(attacker.unitAttrCenter, buffPack.buffType,
-                    buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
+            if (buffPack?.target == SkillTarget.Self)
+                buffManager.ResolvePack(attacker.unitAttrCenter, buffPack, attacker, skillPack);
         }
 
         ComponentEquipment.OnAttackResolved(attacker, hitTargets, skillPack, actionType, targetPos);
@@ -436,8 +407,8 @@ public partial class BattleManager : MonoBehaviour
         {
             foreach (var ally in SkillTargeting.QueryAreaAllies(caster, targetPos, skillPack.explodeRadius, skillPack.layerSkill))
                 foreach (var pack in skillPack.buffPacks)
-                    if (pack != null && pack.target == SkillTarget.Ally && GameConst.CheckRate(pack.rate))
-                        buffManager.AddBuff(ally.unitAttrCenter, pack.buffType, pack.stacks, pack.barrierHealth, pack.retaliationTurns);
+                    if (pack != null && pack.target == SkillTarget.Ally)
+                        buffManager.ResolvePack(ally.unitAttrCenter, pack, caster, skillPack);
         }
         foreach (var effect in skillPack.skillEffects)
         {
@@ -459,7 +430,7 @@ public partial class BattleManager : MonoBehaviour
                     HealArea healArea = ObjectPool.Ins.GenerateObject(ItemType.HEAL_AREA,
                         targetPos,
                         Quaternion.identity).GetComponent<HealArea>();
-                    healArea.SetData(caster, skillPack.buffPacks[0], 1, skillPack.explodeRadius, skillPack.layerSkill);
+                    healArea.SetData(caster, skillPack.buffPacks.Find(p => p?.target == SkillTarget.Ally), 1, skillPack.explodeRadius, skillPack.layerSkill, skillPack);
                     break;
                 case SkillEffect.Summon:
                     foreach (var effectBase in skillPack.additionalEffects)

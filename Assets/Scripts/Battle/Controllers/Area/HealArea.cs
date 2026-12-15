@@ -7,10 +7,12 @@ public class HealArea : MonoBehaviour
     public int turnsDuration;
     private PieceController caster; // 每次从对象池取出时重设施法者。
     private bool layerOnly;
+    private SkillPack sourceSkill;
 
     /// <summary>创建治疗区并立即治疗一次，后续刷新只施加自动治疗。</summary>
-    public void SetData(PieceController caster, BuffPack buffPack, int turnsDuration, float range, bool layerOnly)
+    public void SetData(PieceController caster, BuffPack buffPack, int turnsDuration, float range, bool layerOnly, SkillPack skill = null)
     {
+        sourceSkill = skill;
         this.caster = caster;
         this.layerOnly = layerOnly;
         this.buffPack = buffPack;
@@ -32,9 +34,11 @@ public class HealArea : MonoBehaviour
 
     private void ApplyBuff(PieceController pc)
     {
-        if (GameConst.CheckRate(buffPack.rate))
-            BattleScene.Ins.BM.buffManager.AddBuff(pc.unitAttrCenter, buffPack.buffType,
-                buffPack.stacks, buffPack.barrierHealth, buffPack.retaliationTurns);
+        var manager = BattleScene.Ins.BM.buffManager;
+        if (sourceSkill == null) manager.ResolvePack(pc.unitAttrCenter, buffPack, caster, null);
+        else
+            foreach (var pack in sourceSkill.buffPacks)
+                if (pack?.target == SkillTarget.Ally) manager.ResolvePack(pc.unitAttrCenter, pack, caster, sourceSkill);
     }
 
     /// <summary>为范围内每名友方恢复10点生命并施加配置的状态。</summary>

@@ -35,7 +35,17 @@ public class SkillPackListSO : SerializedScriptableObject
     private void OnValidate()
     {
         if (skillPacks == null) return;
-        foreach (var skill in skillPacks.ToArray()) Register(skill);
+        foreach (var skill in skillPacks.ToArray())
+        {
+            Register(skill);
+            if (skill?.buffPacks == null) continue;
+            for (int i = 0; i < skill.buffPacks.Count; i++)
+            {
+                var pack = skill.buffPacks[i];
+                string error = pack == null ? "空配置" : pack.ValidationError();
+                if (error != null) Debug.LogWarning($"{skill.skillName} 的 Buff 第 {i + 1} 项：{error}", this);
+            }
+        }
     }
 #endif
 }

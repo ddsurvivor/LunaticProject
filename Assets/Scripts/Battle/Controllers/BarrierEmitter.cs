@@ -28,7 +28,7 @@ public sealed class BarrierEmitter : MonoBehaviour
         current = null;
         var battle = BattleScene.Ins?.BM;
         if (battle == null) return;
-        battle.buffManager.AddBuff(Owner.unitAttrCenter, BuffType.Stun, 2);
+        battle.buffManager.ApplyShutdown(Owner.unitAttrCenter);
         shutdownLife = Owner.BattleLifeVersion;
         shutdownState = Owner.unitAttrCenter.buffStates.Find(state => state.buffType == BuffType.Stun);
         Owner.InterruptForShutdown();

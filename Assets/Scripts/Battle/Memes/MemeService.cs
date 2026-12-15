@@ -171,7 +171,8 @@ public sealed class MemeService
         {
             if (context.Target.isDead) break;
             if (effect.kind == MemeEffectKind.Buff)
-                battle.buffManager.AddBuff(context.Target.unitAttrCenter, effect.buffType, effect.stacks, effect.barrierHealth, effect.retaliationTurns);
+                battle.buffManager.AddBuff(context.Target.unitAttrCenter, effect.buffType, effect.stacks, effect.barrierHealth, effect.retaliationTurns,
+                    context.Actor, context.Action?.Skill, context.Meme.displayName);
             else handlers[effect.handlerId].Apply(context, effect);
         }
     }
