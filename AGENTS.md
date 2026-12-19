@@ -2,6 +2,8 @@
 
 后续改动统一在 `dev` 分支推进。
 
+每次开发或修复开始前和收尾时执行 [GitHub Desktop 提交检查](.agents/skills/github-desktop-check/SKILL.md)。开工先 Fetch，前后均评估并起草提交说明。默认不提交、不推送。
+
 # Unity Tools 菜单
 
 只有用户明确要求将某项功能放入 Unity `Tools` 菜单时，才允许新增相应入口。授权实现编辑器功能不等于授权添加 Tools 菜单；默认使用现有 Inspector 或已明确授权的入口，不自行新建、迁移或改名后重新堆入 Tools。第三方插件原有菜单不属于本规则要求的清理范围。既有自建入口的清理按开发计划 B63 执行。
