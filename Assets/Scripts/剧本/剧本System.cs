@@ -150,7 +150,7 @@ public partial class 剧本System : MonoBehaviour
         if (当前说话内容.Contains(Center.Tag_notspawn) ||
             (!string.IsNullOrEmpty(当前事件) && 当前事件.Contains(Center.Command_Choice)))
         {
-            进行指令(当前事件);
+            RunBranchCommands(当前事件, 已阅读 + 2, false);
             return;
         }
 
@@ -158,8 +158,9 @@ public partial class 剧本System : MonoBehaviour
         当文本更新时?.Invoke();
 
         PlayStorySound("Key");
+        int version = questJumpVersion;
         进行指令(当前事件);
-        if (!isActiveAndEnabled || IsReaderHiding) return;
+        if (version != questJumpVersion || !isActiveAndEnabled || IsReaderHiding) return;
         生成剧本预制体();
         已阅读++;
         进度条.normalizedPosition = new Vector2(0, -1f);
@@ -271,7 +272,9 @@ public partial class 剧本System : MonoBehaviour
     /// <summary>
     /// 从 Story 资源读取 Excel，并提取当前语言的剧情内容。
     /// </summary>
-    public string[][] 读取表格数据(string 文件名, int 语言偏移)
+    public string[][] 读取表格数据(string 文件名, int 语言偏移) => ReadStoryRows(文件名, 语言偏移, true);
+
+    private static string[][] ReadStoryRows(string 文件名, int 语言偏移, bool recordChapter)
     {
         string resourcePath = "Story/" + 文件名;
         TextAsset 剧本资源 = Resources.Load<TextAsset>(resourcePath);
@@ -289,6 +292,8 @@ public partial class 剧本System : MonoBehaviour
             try
             {
                 ExcelWorksheet 工作表 = 包.Workbook.Worksheets[1];
+                // 空白模板没有 Dimension，校验时按零条指令处理。
+                if (工作表?.Dimension == null) return Array.Empty<string[]>();
                 总行数 = 工作表.Dimension.End.Row;
 
                 // 获取工作表的总行数
@@ -319,7 +324,7 @@ public partial class 剧本System : MonoBehaviour
                         数据[i - 2][2] = 合并内容;
                     }
                 }
-                if (GM.Ins != null && GM.Ins.PLAYERPROFILE != null)
+                if (recordChapter && GM.Ins != null && GM.Ins.PLAYERPROFILE != null)
                     GM.Ins.PLAYERPROFILE.RecordScriptChapter(文件名);
                 return 数据;
             }

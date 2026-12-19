@@ -9,7 +9,7 @@ using UnityEngine;
 /// 玩家存档文件
 /// </summary>
 [System.Serializable]
-public class PLAYERPROFILE
+public partial class PLAYERPROFILE
 {
     //public static PLAYERPROFILE instance;
     [OdinSerialize] public Dictionary<string, int> finishNodeDic = new Dictionary<string, int>();
@@ -119,6 +119,7 @@ public class PLAYERPROFILE
     public void 新游戏初始化数值()
     {
         Debug.Log("检测为新游戏,初始化数值");
+        sideQuestStates = new Dictionary<string, int>();
         coins = GameConst.initialCoins;
         powerSpineProgress = new PowerSpineProgress();
 

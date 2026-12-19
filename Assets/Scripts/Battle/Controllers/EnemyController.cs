@@ -9,6 +9,8 @@ public partial class EnemyController : PieceController
 {
     [Sirenix.OdinInspector.LabelText("敌人等级"), Range(1, 100)]
     public int level = 1;
+    [Sirenix.OdinInspector.LabelText("剧情标识（留空用对象名）")]
+    public string storyId;
     public int Level => Mathf.Clamp(level, EnemyLevelGrowth.MinLevel, EnemyLevelGrowth.MaxLevel);
 
     [Sirenix.OdinInspector.LabelText("基础行动策略")]
@@ -115,6 +117,7 @@ public partial class EnemyController : PieceController
     {
         var revive = GetComponent<SelfRevive>();
         if (revive != null && (revive.isFakeDead || revive.IsCompletingTrueDeath)) return;
+        BattleScene.Ins.BM.ResolveStoryKill(this);
         CheckDrop();
         if (!deadNotDelete) BattleScene.Ins.BM.FadeDeadPiece(this);
         else BattleScene.Ins.BM.PlayerCheckWin();
@@ -223,6 +226,7 @@ public partial class EnemyController : PieceController
     {
         if (isDead || !gameObject.activeInHierarchy) return;
         unitAttrCenter.SetHealth(0);
+        BattleScene.Ins.BM.ResolveStoryKill(this);
         CheckDrop();
         gameObject.SetActive(false);
         BattleScene.Ins.BM.PlayerCheckWin();

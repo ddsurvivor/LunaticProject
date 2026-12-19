@@ -57,9 +57,11 @@ public class SelfRevive : MonoBehaviour
             isFakeDead = false;
             reviveCount--;
             // 沿正式目录重建属性，不能回退到预制体里的旧生命、移动和速度数值。
+            int previousLife = piece.BattleLifeVersion;
             reviving = true;
             try { piece.Init(piece.player, piece.pieceData); }
             finally { reviving = false; }
+            BattleScene.Ins?.BM?.ContinueStoryKills(piece, previousLife);
             piece.isActived = true;
             piece.enemyCanvas?.gameObject.SetActive(true);
             piece.unitAttrCenter.SetHealth(revivePercent);

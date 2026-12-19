@@ -77,6 +77,7 @@ public partial class BattleManager : MonoBehaviour
         try
         {
             GM.Ins.BeginBattleSession(this);
+            questKills.Clear();
             inBattle = true;
             LastOutcome = BattleOutcome.None;
             pendingCurrencyReward = 0;

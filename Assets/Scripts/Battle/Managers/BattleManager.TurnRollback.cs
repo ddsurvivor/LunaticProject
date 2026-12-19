@@ -30,6 +30,7 @@ public partial class BattleManager
             restores.Add(piece.CaptureTurnState());
             if (piece is SceneBattleDevice device) restores.Add(device.CaptureDeviceTurnState());
         }
+        restores.Add(CaptureStoryKills());
         restores.Add(speedQueue.CaptureTurnState());
         restores.Add(timedMemeStatuses.CaptureTurnState());
         restores.Add(characterSkillManager.CaptureTurnState());

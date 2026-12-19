@@ -72,7 +72,9 @@ public partial class 剧本System
     }
 
     /// <summary>依次解析并执行当前剧情行的指令。</summary>
-    public void 进行指令(string tar)
+    public void 进行指令(string tar) => ExecuteStoryCommands(tar, 已阅读 + 2);
+
+    private void ExecuteStoryCommands(string tar, int row)
     {
         if(tar == null || tar.Length <= 0) return;
         Debug.Log($"进行指令{tar}");
@@ -80,6 +82,14 @@ public partial class 剧本System
         foreach (var key in face)
         {
             string command = GetCommand(key.Trim());
+            if (StoryQuestCommand.Parse(command, key.Trim(), row, (已储存剧本?.Length ?? 0) + 1,
+                out var quest, out var questError))
+            {
+                int version = questJumpVersion;
+                RunQuestCommand(quest, questError, key, row);
+                if (version != questJumpVersion) return;
+                continue;
+            }
             // CGLOG 单独分派，避免落入下方包含 CG/LOGS 的旧指令判断。
             if (command == Center.Command_CGLog)
             {
@@ -309,6 +319,7 @@ public partial class 剧本System
                         choiceList.Contains(curChoiceId) ? choiceSelectedColor : choiceColor;
                     text.GetComponent<Text>().raycastTarget = true;
                     string 事件 = 当前事件;
+                    int choiceRow = 已阅读 + 2;
                     text.GetComponent<Button>().onClick.AddListener(() =>
                     {
                         if (!isWaitingForChoice) return;
@@ -331,7 +342,7 @@ public partial class 剧本System
                         isWaitingForChoice = false;
                         SetCGLogChoiceVisibility(false);
                         autoPlayElapsed = 0f;
-                        if (事件 != null) 进行指令(事件);
+                        if (事件 != null) RunBranchCommands(事件, choiceRow, true);
                     });
                     选项按钮.Add(text);
                 }
