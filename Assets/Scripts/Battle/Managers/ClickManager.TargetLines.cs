@@ -23,6 +23,7 @@ public partial class ClickManager
         ClearEnemyTargetLines();
         if (enemy == null || enemy.isDead || !enemy.isActived || !enemy.gameObject.activeInHierarchy) return;
         pinnedTargetLineEnemy = enemy;
+        enemy.SetPinnedOutline(true);
         suppressedHoveredEnemy = null;
         UpdateTargetLinePresentation();
     }
@@ -38,6 +39,7 @@ public partial class ClickManager
     public void ClearEnemyTargetLines(bool suppressCurrentHover = false)
     {
         if (suppressCurrentHover) suppressedHoveredEnemy = lastHoveredPiece as EnemyController;
+        if (pinnedTargetLineEnemy != null) pinnedTargetLineEnemy.SetPinnedOutline(false);
         pinnedTargetLineEnemy = null;
         if (enemyAttackRangeUI != null) enemyAttackRangeUI.gameObject.SetActive(false);
         foreach (var enemy in displayedTargetLineEnemies)

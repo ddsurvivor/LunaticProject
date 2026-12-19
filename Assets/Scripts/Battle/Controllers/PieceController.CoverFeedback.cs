@@ -15,7 +15,7 @@ public partial class PieceController
         if (coverEntryIcon != null) coverEntryIcon.gameObject.SetActive(false);
     }
 
-    private void LateUpdate()
+    private void RefreshCoverFeedback()
     {
         var scene = BattleScene.Ins;
         if (scene?.BM == null || !scene.BM.IsBattleRunning || scene.TM?.IsPaused == true ||

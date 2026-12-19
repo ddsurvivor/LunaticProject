@@ -147,6 +147,7 @@ public partial class PieceController : MonoBehaviour
 
     protected virtual void OnDisable()
     {
+        ResetOutline();
         ResetCoverFeedback();
         StopMovementAudio();
         ReleaseSummonRegistration();
@@ -176,6 +177,7 @@ public partial class PieceController : MonoBehaviour
 
     public void Init(PlayerController player, PieceData pieceData = null)
     {
+        ResetOutline();
         ResetCoverFeedback();
         StopMovementAudio();
         ReleaseSummonRegistration();
@@ -405,13 +407,17 @@ public partial class PieceController : MonoBehaviour
         BattleScene.Ins.UM.pieceInfoPanel.UpdateDisplay();
     }
 
+    /// <summary>选中棋子，在收起范围预览后仍保留选中描边。</summary>
     public void OnSelect()
     {
+        outlineSelected = true;
         rangeUI?.ShowSelect(true);
     }
 
+    /// <summary>解除选中描边并退出当前操作，保留独立的悬停和目标提示。</summary>
     public void CancelSelect()
     {
+        outlineSelected = false;
         Debug.Log("取消选择棋子");
         _isAttacking = false;
         pendingAttackItem = null;
@@ -868,6 +874,7 @@ public partial class PieceController : MonoBehaviour
 
     public virtual void ShowHighlight(bool option)
     {
+        outlineTargeted = option;
         rangeUI?.ShowHighlight(option);
         if (hightlightEffect != null) hightlightEffect.SetActive(option);
         //if(!option) hitInfoPanel?.gameObject.SetActive(false);
@@ -1141,23 +1148,11 @@ public partial class PieceController : MonoBehaviour
     }
 
 
-    // ===== 描边效果 ======//
+    [HideInInspector] public GameObject outlineEffect; // 兼容旧预制体的描边子物体，复用时保持关闭。
 
-    public GameObject outlineEffect;
-
-    // 鼠标进入时显示
-    /*private void OnMouseEnter()
+    private void LateUpdate()
     {
-        if (outlineEffect != null) outlineEffect.SetActive(true);
-    }
-    // 鼠标离开时隐藏
-    private void OnMouseExit()
-    {
-        if (outlineEffect != null) outlineEffect.SetActive(false);
-    }*/
-    public virtual void ShowOutline(bool option)
-    {
-        if (outlineEffect != null) outlineEffect.SetActive(option);
-        //ShowHighlight(option);
+        RefreshOutline();
+        RefreshCoverFeedback();
     }
 }
