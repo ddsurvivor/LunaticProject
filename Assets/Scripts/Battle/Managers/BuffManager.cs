@@ -15,6 +15,7 @@ public class BuffManager : MonoBehaviour
     [Range(0, 100)] public int shieldReduction = 30;
     [Range(0, 100)] public int disruptPenalty = 30;
     [Range(0, 100)] public int overloadPenalty = 50;
+    [Range(0, 99)] public int moveSlowPercent = 50; // 只降低导航速度，避免零速阻塞。
     [Range(0, 100)] public int concealBonus = 30;
     [Range(0, 100)] public int frailArmorPenalty = 30;
     [Range(0, 100)] public int frailDamagePenalty = 20;

@@ -59,6 +59,7 @@ public static partial class EnumExtensions
             case BuffType.MemeticRetaliation: return "认知反噬";
             case BuffType.Stun: return "眩晕";
             case BuffType.ElectronicInterference: return "电子干扰";
+            case BuffType.MoveSlow: return "减速";
             default: return type.ToString();
         }
     }
@@ -172,6 +173,7 @@ public enum BuffType
     [LabelText("认知反噬")] MemeticRetaliation = 107,
     [LabelText("眩晕")] Stun = 108,
     [LabelText("电子干扰")] ElectronicInterference = 109,
+    [LabelText("减速")] MoveSlow = 110,
 }
 
 /// <summary>

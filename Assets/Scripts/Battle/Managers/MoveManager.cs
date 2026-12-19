@@ -15,6 +15,7 @@ public class MoveManager : MonoBehaviour
     private bool isTracking = false;
     private PieceController movementAudioPiece; // 当前导航的音效所有者，Agent失效后仍可清理。
     private float movementDeadline;
+    private float? speedBeforeSlow; // 单次移动结束或中断后归还导航速度。
     public bool IsMoving => isTracking;
     public PieceController MovingPiece => isTracking && agent != null ? agent.GetComponent<PieceController>() : null;
     private GameObject previewPawn;
@@ -60,8 +61,15 @@ public class MoveManager : MonoBehaviour
             agent.velocity.sqrMagnitude > .0001f && BattleScene.Ins?.BM?.IsBattleRunning == true);
     }
 
+    private void RestoreMoveSpeed()
+    {
+        if (speedBeforeSlow.HasValue && agent != null) agent.speed = speedBeforeSlow.Value;
+        speedBeforeSlow = null;
+    }
+
     private void FinishMovement(bool reached = false)
     {
+        RestoreMoveSpeed();
         StopMovementAudio();
         var finishedPiece = agent != null ? agent.GetComponent<PieceController>() : null;
         var callback = onReachDestination;
@@ -461,7 +469,13 @@ public class MoveManager : MonoBehaviour
             return 0f;
         }
         agent = movingAgent;
-        movementAudioPiece = pawnObject.GetComponent<PieceController>();
+        movementAudioPiece = movingPiece;
+        if (movingPiece != null && movingPiece.unitAttrCenter.GetBuffStacks(BuffType.MoveSlow) != 0)
+        {
+            speedBeforeSlow = agent.speed;
+            int penalty = Mathf.Clamp(BattleScene.Ins.BM.buffManager.moveSlowPercent, 0, 99);
+            agent.speed *= (100 - penalty) / 100f;
+        }
         onReachDestination = onMoveComplete;
         isTracking = true;
         if (movementAudioPiece is EnemyController enemy && enemy.isActived)
@@ -544,6 +558,7 @@ public class MoveManager : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreMoveSpeed();
         StopMovementAudio();
         HideEnemyMovePath();
     }
