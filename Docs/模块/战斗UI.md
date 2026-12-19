@@ -36,7 +36,7 @@ B54/B55通过双程序集编译和51项隔离Unity检查，实际渲染截图与
 
 ## 模板与手调
 
-B77装置影响范围由`ClickManager.DeviceRange`接入既有悬停入口，独立复用`BattleRangeStyle`世界圆环，不占用`RangeUI`的技能/移动状态。显示规则、颜色及水平截面边界见[场景装置](场景装置.md)。
+B77装置影响范围由`ClickManager.DeviceRange`接入既有悬停入口，独立复用`BattleRangeStyle`世界圆环，不占用`RangeUI`的技能/移动状态。显示规则、颜色及水平截面边界见[场景装置](../规范/战斗场景搭建与验收规范.md#guide-03-05)。
 
 ### 战前布置模板（B81 / U22）
 
