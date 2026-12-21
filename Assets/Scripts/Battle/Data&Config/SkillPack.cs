@@ -49,9 +49,14 @@ public class SkillPack
     [ShowIf("@this.skillVFXType != ItemType.NONE")] 
     public bool isRotate = false; // 是否旋转子弹特效
     public ItemType bulletVFXType;// 子弹特效类型
-    [LabelText("子弹速度（0=默认20米/秒）"), MinValue(0f)]
+    public const float DefaultProjectileSpeed = 20f;
+    public const float ProjectileSpeedMultiplier = 5f;
+    [LabelText("子弹基础速度（0=20，实速×5）"), MinValue(0f)]
     public float projectileSpeed; // 0兼容尚未序列化此字段的旧资源，其他值显式覆盖。
-    public float ProjectileSpeed => projectileSpeed == 0f ? 20f : projectileSpeed;
+    /// <summary>读取旧资源或显式配置的基础速度，供调节器编辑。</summary>
+    public float BaseProjectileSpeed => projectileSpeed == 0f ? DefaultProjectileSpeed : projectileSpeed;
+    /// <summary>实际飞行速度，按游戏秒计算，倍率只应用一次。</summary>
+    public float ProjectileSpeed => BaseProjectileSpeed * ProjectileSpeedMultiplier;
     public List<AttackPack> attackPacks = new();// 伤害列表
     public int atkTimes = 1; // 攻击次数
     public List<BuffPack> buffPacks = new();    // 附加效果列表

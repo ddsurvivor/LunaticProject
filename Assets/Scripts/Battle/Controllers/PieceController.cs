@@ -888,7 +888,7 @@ public partial class PieceController : MonoBehaviour
     }
     
     /// <summary>出手时发射，有弹道按距离和速度飞行，到达才回调；取消或缺资源不补发命中。</summary>
-    protected Tween ShootBolt(Vector3 tagetPos, ItemType itemType, Action arrived = null, float speed = 20f)
+    protected Tween ShootBolt(Vector3 tagetPos, ItemType itemType, Action arrived = null, float speed = SkillPack.DefaultProjectileSpeed * SkillPack.ProjectileSpeedMultiplier)
     {
         if (itemType == ItemType.NONE)
         {

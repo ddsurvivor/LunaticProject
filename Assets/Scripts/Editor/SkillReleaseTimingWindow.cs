@@ -16,6 +16,8 @@ public class SkillReleaseTimingWindow : EditorWindow
     [SerializeField] private string skillId = "";
     [SerializeField] private bool skillOverride;
     private ActionReleaseTiming draft; // 仅保存按钮提交草稿，预览不会改动源资产。
+    private PieceDisplayState? previewGroup; // 只读预览与出手草稿分别保留选择。
+    private int previewIndex;
     private PieceDisplay preview;
     private PieceDisplay.Playback playback;
     private bool playing, dirty, loop = true;
@@ -29,7 +31,7 @@ public class SkillReleaseTimingWindow : EditorWindow
     private FloatField secondsField;
     private Button saveButton;
     private List<SkillPack> choices = new();
-    private float projectileSpeedDraft = 20f, targetDistance = 5f;
+    private float projectileSpeedDraft = SkillPack.DefaultProjectileSpeed, targetDistance = 5f;
 
     /// <summary>从菜单打开调节器，并尝试定位当前选中的棋子。</summary>
     [MenuItem("Tools/角色动画/技能出手调节")]
@@ -79,6 +81,7 @@ public class SkillReleaseTimingWindow : EditorWindow
         if (!CanDiscard()) return;
         DestroyPreview();
         targetDisplay = next;
+        previewGroup = null;
         skillId = ""; skillOverride = false;
         var data = ActorData();
         if (data?.skillLibrary != null) library = data.skillLibrary;
@@ -98,6 +101,85 @@ public class SkillReleaseTimingWindow : EditorWindow
         var target = new ObjectField("角色 PieceDisplay") { objectType = typeof(PieceDisplay), allowSceneObjects = true, value = targetDisplay };
         target.RegisterValueChangedCallback(e => { ChangeTarget(e.newValue as PieceDisplay); target.SetValueWithoutNotify(targetDisplay); });
         root.Add(target);
+        DrawGroupPicker(root);
+        if (!previewGroup.HasValue) DrawReleaseSettings(root);
+        else root.Add(new HelpBox("只读预览。切回「当前出手设置」可继续编辑原草稿。", HelpBoxMessageType.Info));
+        timeline = new Slider("时间轴（秒）", 0f, Mathf.Max(BattleAnimationSettings.FrameDuration(action), Duration));
+        timeline.RegisterValueChangedCallback(e => Seek(e.newValue));
+        root.Add(timeline);
+        positionLabel = new Label(); root.Add(positionLabel);
+        var controls = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+        AddButton(controls, "播放/暂停", TogglePlayback);
+        AddButton(controls, "重播", () => { Seek(0); playing = preview != null; lastTick = EditorApplication.timeSinceStartup; });
+        AddButton(controls, "上一帧", () => Seek(Timeline.GetFrameStart(Timeline.GetFrame(elapsed) - 1)));
+        AddButton(controls, "下一帧", () => Seek(Timeline.GetFrameStart(Timeline.GetFrame(elapsed) + 1)));
+        root.Add(controls);
+        if (!previewGroup.HasValue) AddButton(root, "将当前帧设为出手帧", () =>
+        {
+            draft.mode = ActionReleaseMode.Frame;
+            draft.frame = Timeline.GetFrame(elapsed) + 1;
+            Changed();
+        });
+        var repeat = new Toggle("循环播放") { value = loop };
+        repeat.RegisterValueChangedCallback(e => loop = e.newValue); root.Add(repeat);
+        var rate = new Slider("预览速度", 0.1f, 2f) { value = speed, showInputField = true };
+        rate.RegisterValueChangedCallback(e => speed = Mathf.Clamp(e.newValue, 0.1f, 2f)); root.Add(rate);
+        var gap = new FloatField("循环间隔（秒）") { value = interval };
+        gap.RegisterValueChangedCallback(e => { interval = float.IsNaN(e.newValue) || float.IsInfinity(e.newValue) ? 0f : Mathf.Max(0, e.newValue); gap.SetValueWithoutNotify(interval); }); root.Add(gap);
+        AddButton(root, "在场景中定位预览", () =>
+        {
+            if (!EnsurePreview()) return;
+            SceneView.lastActiveSceneView?.Frame(new Bounds(preview.transform.position, Vector3.one * 4), false);
+        });
+        saveButton = null;
+        if (!previewGroup.HasValue)
+        {
+            saveButton = AddButton(root, "保存当前出手设置", () => Save(false));
+            saveButton.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
+            AddButton(root, "删除当前覆盖，使用回退配置", () => Save(true));
+            AddButton(root, "还原未保存调整", () => { LoadDraft(); CreateGUI(); });
+        }
+        status = new Label { style = { whiteSpace = WhiteSpace.Normal, marginTop = 8 } }; root.Add(status);
+        RefreshFields();
+    }
+
+    private void DrawGroupPicker(VisualElement root)
+    {
+        var groups = new List<PieceDisplayState> { PieceDisplayState.Idle, PieceDisplayState.Move,
+            PieceDisplayState.Attack, PieceDisplayState.Shoot, PieceDisplayState.Dodge,
+            PieceDisplayState.Hit, PieceDisplayState.Death };
+        var names = new List<string> { "当前出手设置", "待机", "移动", "近战", "射击", "闪避", "受击", "死亡" };
+        int skillStart = groups.Count;
+        for (int i = 0; i < (targetDisplay?.skillSpriteList?.Count ?? 0); i++)
+        {
+            groups.Add(PieceDisplayState.Skill);
+            names.Add($"技能 [{i}]");
+        }
+        int selected = 0;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            int index = Mathf.Max(0, i - skillStart);
+            var frames = targetDisplay?.GetFrames(groups[i], index);
+            bool fallback = groups[i] == PieceDisplayState.Dodge && frames != null && frames == targetDisplay.idleSprite;
+            names[i + 1] += $" · {frames?.Count ?? 0} 帧" + (fallback ? "（待机回退）" : "");
+            if (previewGroup == groups[i] && previewIndex == index) selected = i + 1;
+        }
+        var picker = new PopupField<string>("动画组预览", names, selected);
+        picker.RegisterValueChangedCallback(_ =>
+        {
+            DestroyPreview();
+            elapsed = 0;
+            int i = picker.index - 1;
+            previewGroup = i < 0 ? (PieceDisplayState?)null : groups[i];
+            previewIndex = Mathf.Max(0, i - skillStart);
+            CreateGUI();
+            Seek(0);
+        });
+        root.Add(picker);
+    }
+
+    private void DrawReleaseSettings(VisualElement root)
+    {
         if (library == null) library = AssetDatabase.LoadAssetAtPath<SkillPackListSO>("Assets/ScriptableObjects/SkillPackListSO.asset");
         var source = new ObjectField("技能库") { objectType = typeof(SkillPackListSO), value = library, allowSceneObjects = false };
         source.RegisterValueChangedCallback(e =>
@@ -196,54 +278,23 @@ public class SkillReleaseTimingWindow : EditorWindow
             root.Add(new HelpBox(projectile ? "有弹道：发射帧生成子弹，到达目标才命中。速度保存到共享技能库，会影响使用该技能的角色。" : "无弹道：出手点直接命中，不附加飞行等待。", HelpBoxMessageType.Info));
             if (projectile)
             {
-                var velocity = new FloatField("子弹速度（世界单位/秒）") { value = projectileSpeedDraft };
+                var velocity = new FloatField("基础速度（实速×5）") { value = projectileSpeedDraft };
                 velocity.RegisterValueChangedCallback(e => { projectileSpeedDraft = e.newValue; dirty = true; RefreshFields(); }); root.Add(velocity);
                 var distance = new FloatField("预览目标距离") { value = targetDistance };
                 distance.RegisterValueChangedCallback(e => { targetDistance = float.IsNaN(e.newValue) || float.IsInfinity(e.newValue) ? 0 : Mathf.Max(0, e.newValue); distance.SetValueWithoutNotify(targetDistance); RefreshFields(); }); root.Add(distance);
             }
         }
-        timeline = new Slider("时间轴（秒）", 0f, Mathf.Max(BattleAnimationSettings.FrameDuration(action), Duration));
-        timeline.RegisterValueChangedCallback(e => Seek(e.newValue));
-        root.Add(timeline);
-        positionLabel = new Label(); root.Add(positionLabel);
-        var controls = new VisualElement { style = { flexDirection = FlexDirection.Row } };
-        AddButton(controls, "播放/暂停", TogglePlayback);
-        AddButton(controls, "重播", () => { Seek(0); playing = true; lastTick = EditorApplication.timeSinceStartup; });
-        AddButton(controls, "上一帧", () => Seek(Timeline.GetFrameStart(Timeline.GetFrame(elapsed) - 1)));
-        AddButton(controls, "下一帧", () => Seek(Timeline.GetFrameStart(Timeline.GetFrame(elapsed) + 1)));
-        root.Add(controls);
-        AddButton(root, "将当前帧设为出手帧", () =>
-        {
-            draft.mode = ActionReleaseMode.Frame;
-            draft.frame = Timeline.GetFrame(elapsed) + 1;
-            Changed();
-        });
-        var repeat = new Toggle("循环播放") { value = loop };
-        repeat.RegisterValueChangedCallback(e => loop = e.newValue); root.Add(repeat);
-        var rate = new Slider("预览速度", 0.1f, 2f) { value = speed, showInputField = true };
-        rate.RegisterValueChangedCallback(e => speed = Mathf.Clamp(e.newValue, 0.1f, 2f)); root.Add(rate);
-        var gap = new FloatField("循环间隔（秒）") { value = interval };
-        gap.RegisterValueChangedCallback(e => { interval = float.IsNaN(e.newValue) || float.IsInfinity(e.newValue) ? 0f : Mathf.Max(0, e.newValue); gap.SetValueWithoutNotify(interval); }); root.Add(gap);
-        AddButton(root, "在场景中定位预览", () =>
-        {
-            if (!EnsurePreview()) return;
-            SceneView.lastActiveSceneView?.Frame(new Bounds(preview.transform.position, Vector3.one * 4), false);
-        });
-        saveButton = AddButton(root, "保存当前出手设置", () => Save(false));
-        saveButton.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
-        AddButton(root, "删除当前覆盖，使用回退配置", () => Save(true));
-        AddButton(root, "还原未保存调整", () => { LoadDraft(); CreateGUI(); });
-        status = new Label { style = { whiteSpace = WhiteSpace.Normal, marginTop = 8 } }; root.Add(status);
-        RefreshFields();
     }
 
-    private int Count => targetDisplay == null ? 0 : targetDisplay.GetFrames(action, animationIndex)?.Count ?? 0;
-    private PieceAnimationTimeline Timeline => new PieceAnimationTimeline(Count, draft?.frameDurations, action);
+    private int Count => previewGroup.HasValue ? targetDisplay?.GetFrames(previewGroup.Value, previewIndex)?.Count ?? 0 :
+        targetDisplay?.GetFrames(action, animationIndex)?.Count ?? 0;
+    private PieceAnimationTimeline Timeline => previewGroup.HasValue && targetDisplay != null
+        ? targetDisplay.GetTimeline(previewGroup.Value, previewIndex) : new PieceAnimationTimeline(Count, draft?.frameDurations, action);
     private float Duration => Timeline.Duration;
     private float FlightDuration => choices.Find(s => s.skillId == skillId)?.bulletVFXType != ItemType.NONE &&
         choices.Any(s => s.skillId == skillId) && projectileSpeedDraft > 0 && !float.IsInfinity(projectileSpeedDraft)
-        ? targetDistance / projectileSpeedDraft : 0f;
-    private float PreviewDuration => Mathf.Max(Duration, (draft?.GetSeconds(Timeline) ?? 0) + FlightDuration);
+        ? targetDistance / (projectileSpeedDraft * SkillPack.ProjectileSpeedMultiplier) : 0f;
+    private float PreviewDuration => previewGroup.HasValue ? Duration : Mathf.Max(Duration, (draft?.GetSeconds(Timeline) ?? 0) + FlightDuration);
     private string ScopeId => skillOverride ? skillId : "";
 
     private PieceData ActorData()
@@ -256,6 +307,7 @@ public class SkillReleaseTimingWindow : EditorWindow
     private void LoadDraft()
     {
         DestroyPreview(); dirty = false; elapsed = 0;
+        previewGroup = null;
         var existing = targetDisplay == null ? null : targetDisplay.FindReleaseTiming(action, animationIndex, ScopeId);
         float fallback = targetDisplay == null ? 0 : targetDisplay.GetReleaseTime(action, animationIndex, ScopeId);
         existing ??= targetDisplay == null ? null : targetDisplay.FindReleaseTiming(action, animationIndex, null);
@@ -264,7 +316,7 @@ public class SkillReleaseTimingWindow : EditorWindow
             : JsonUtility.FromJson<ActionReleaseTiming>(JsonUtility.ToJson(existing));
         draft.action = action; draft.animationIndex = animationIndex; draft.skillId = ScopeId;
         draft.frameDurations ??= new List<float>();
-        projectileSpeedDraft = library?.skillPacks?.Find(s => s != null && s.skillId == skillId)?.ProjectileSpeed ?? 20f;
+        projectileSpeedDraft = library?.skillPacks?.Find(s => s != null && s.skillId == skillId)?.BaseProjectileSpeed ?? SkillPack.DefaultProjectileSpeed;
     }
 
     private void Changed()
@@ -278,15 +330,21 @@ public class SkillReleaseTimingWindow : EditorWindow
 
     private void RefreshFields()
     {
-        if (frameField == null || draft == null) return;
+        timeline.SetValueWithoutNotify(elapsed);
+        timeline.highValue = Mathf.Max(BattleAnimationSettings.FrameDuration(previewGroup ?? action), PreviewDuration);
+        if (previewGroup.HasValue)
+        {
+            positionLabel.text = Count == 0 ? "没有可播放的序列" :
+                $"{Count} 帧 · 动画 {Duration:F3} 秒 · 当前第 {Timeline.GetFrame(elapsed) + 1} 帧";
+            status.text = dirty ? "已保留未保存的出手草稿。" : "";
+            return;
+        }
         float release = draft.GetSeconds(Timeline);
         frameField.SetValueWithoutNotify(draft.mode == ActionReleaseMode.Frame ? draft.frame : Timeline.GetFrame(release) + 1);
         secondsField.SetValueWithoutNotify(release);
         modeField.SetValueWithoutNotify(draft.mode);
         frameField.SetEnabled(draft.mode == ActionReleaseMode.Frame);
         secondsField.SetEnabled(draft.mode == ActionReleaseMode.Seconds);
-        timeline.SetValueWithoutNotify(elapsed);
-        timeline.highValue = Mathf.Max(BattleAnimationSettings.FrameDuration(action), PreviewDuration);
         positionLabel.text = $"{Count} 帧 · 动画{Duration:F3}秒 · 当前第 {Timeline.GetFrame(elapsed) + 1} 帧 · 出手 {release:F3}秒 · 预计命中 {release + FlightDuration:F3}秒";
         status.text = Count == 0 ? "没有可播放的序列，请检查角色、动作入口和动画索引。" :
             (dirty ? "有未保存的调整。" : "草稿与当前配置一致。") + " 出手时场景显示黄色圆圈及文字；预览不扣费、不结算伤害。";
@@ -324,25 +382,42 @@ public class SkillReleaseTimingWindow : EditorWindow
     private void ConfigurePreview()
     {
         preview.idleSprite = targetDisplay.idleSprite;
+        preview.moveSprite = targetDisplay.moveSprite;
+        preview.dodgeSprite = targetDisplay.dodgeSprite;
+        preview.hitSprite = targetDisplay.hitSprite;
+        preview.deathSprites = targetDisplay.deathSprites;
         preview.meleeSprites = targetDisplay.meleeSprites;
         preview.rangeSprites = targetDisplay.rangeSprites;
         preview.skillSpriteList = targetDisplay.skillSpriteList;
-        preview.releaseTimings = new List<ActionReleaseTiming> { JsonUtility.FromJson<ActionReleaseTiming>(JsonUtility.ToJson(draft)) };
+        preview.releaseTimings = previewGroup.HasValue ? targetDisplay.releaseTimings : new List<ActionReleaseTiming> { JsonUtility.FromJson<ActionReleaseTiming>(JsonUtility.ToJson(draft)) };
     }
 
     private void StartPreview(float time)
     {
         wait = 0;
-        playback = preview.PlayAction(action, () => flashUntil = EditorApplication.timeSinceStartup + 0.25, animationIndex, skillId);
+        if (previewGroup.HasValue)
+        {
+            preview.StopAnimation();
+            preview.ChangeDisplayState(previewGroup.Value, index: previewIndex);
+        }
+        else playback = preview.PlayAction(action, () => flashUntil = EditorApplication.timeSinceStartup + 0.25, animationIndex, skillId);
         elapsed = Mathf.Clamp(time, 0, PreviewDuration);
-        if (elapsed > 0) preview.AdvancePlayback(elapsed);
+        if (elapsed > 0) AdvancePreview(elapsed);
         lastTick = EditorApplication.timeSinceStartup;
+    }
+
+    // 待机和移动在战斗中无限循环，预览按单轮时间轴停在末图。
+    private void AdvancePreview(float delta)
+    {
+        preview.AdvancePlayback(delta);
+        if (previewGroup.HasValue && elapsed >= Duration)
+            preview.pieceSpriteRenderer.sprite = preview.GetFrames(previewGroup.Value, previewIndex)[Count - 1];
     }
 
     private void TogglePlayback()
     {
         if (!EnsurePreview()) return;
-        if (!playing && (playback == null || playback.IsDone)) StartPreview(0);
+        if (!playing && elapsed >= PreviewDuration) StartPreview(0);
         playing = !playing; lastTick = EditorApplication.timeSinceStartup;
     }
 
@@ -358,20 +433,20 @@ public class SkillReleaseTimingWindow : EditorWindow
         if (!playing || preview == null) return;
         double now = EditorApplication.timeSinceStartup;
         float delta = (float)(now - lastTick) * speed; lastTick = now;
-        if (playback.IsDone)
+        if (previewGroup.HasValue ? elapsed >= Duration : playback.IsDone)
         {
-            if (elapsed < PreviewDuration) { elapsed += delta; RefreshFields(); SceneView.RepaintAll(); return; }
+            if (elapsed < PreviewDuration) { elapsed = Mathf.Min(PreviewDuration, elapsed + delta); RefreshFields(); SceneView.RepaintAll(); return; }
             if (!loop) { playing = false; RefreshFields(); return; }
             wait += delta;
             if (wait >= interval) StartPreview(0);
         }
-        else { elapsed = Mathf.Min(PreviewDuration, elapsed + delta); preview.AdvancePlayback(delta); }
+        else { elapsed = Mathf.Min(PreviewDuration, elapsed + delta); AdvancePreview(delta); }
         RefreshFields(); SceneView.RepaintAll();
     }
 
     private void DrawSceneMarker(SceneView view)
     {
-        if (preview == null) return;
+        if (preview == null || previewGroup.HasValue) return;
         Vector3 point = preview.transform.position;
         bool released = EditorApplication.timeSinceStartup < flashUntil;
         Handles.color = released ? Color.yellow : Color.gray;
@@ -395,11 +470,11 @@ public class SkillReleaseTimingWindow : EditorWindow
 
     private void Save(bool remove)
     {
-        if (targetDisplay == null || Count == 0 || EditorApplication.isPlayingOrWillChangePlaymode) return;
+        if (previewGroup.HasValue || targetDisplay == null || Count == 0 || EditorApplication.isPlayingOrWillChangePlaymode) return;
         if (skillOverride && string.IsNullOrEmpty(skillId)) return;
         var selectedSkill = library?.skillPacks?.Find(s => s != null && s.skillId == skillId);
         if (selectedSkill != null && selectedSkill.bulletVFXType != ItemType.NONE &&
-            (projectileSpeedDraft <= 0 || float.IsNaN(projectileSpeedDraft) || float.IsInfinity(projectileSpeedDraft)))
+            (projectileSpeedDraft <= 0 || float.IsNaN(projectileSpeedDraft) || float.IsInfinity(projectileSpeedDraft * SkillPack.ProjectileSpeedMultiplier)))
         { status.text = "子弹速度必须为有限正数，未保存。"; return; }
         if (!remove && draft.mode == ActionReleaseMode.Seconds && draft.seconds > Timeline.GetFrameStart(Count - 1))
         { status.text = "旧秒数超出末帧开始，请先选择出手帧或修正秒数，再保存。"; return; }
@@ -415,7 +490,8 @@ public class SkillReleaseTimingWindow : EditorWindow
             list.Add(JsonUtility.FromJson<ActionReleaseTiming>(JsonUtility.ToJson(draft)));
         }
         targetDisplay.releaseTimings = list;
-        if (!remove && selectedSkill != null && selectedSkill.projectileSpeed != projectileSpeedDraft)
+        if (!remove && selectedSkill != null && selectedSkill.bulletVFXType != ItemType.NONE &&
+            selectedSkill.BaseProjectileSpeed != projectileSpeedDraft)
         {
             Undo.RecordObject(library, "调整技能子弹速度");
             selectedSkill.projectileSpeed = projectileSpeedDraft;
@@ -437,7 +513,7 @@ public class SkillReleaseTimingWindow : EditorWindow
 
     private void DestroyPreview()
     {
-        playing = false; playback = null;
+        playing = false; playback = null; flashUntil = 0;
         if (preview != null) DestroyImmediate(preview.gameObject);
         preview = null;
     }
