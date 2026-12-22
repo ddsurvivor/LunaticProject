@@ -29,7 +29,6 @@ public partial class 剧本System
             if (readerCanvasGroup == null)
             {
                 readerCanvasGroup = GetComponent<CanvasGroup>();
-                if (readerCanvasGroup == null) readerCanvasGroup = gameObject.AddComponent<CanvasGroup>();
                 readerDefaultInteractable = readerCanvasGroup.interactable;
                 readerDefaultBlocksRaycasts = readerCanvasGroup.blocksRaycasts;
             }

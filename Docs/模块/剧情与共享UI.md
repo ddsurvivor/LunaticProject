@@ -6,6 +6,27 @@ B99[关卡流程测试设计](关卡流程测试.md)拟定通过正式推进入�
 
 剧本编辑入口见 [剧本编辑器](../策划配置/剧本编辑器.docx)。阅读器和宿主的调用约定见 [剧本系统接口](剧本系统接口.md)。
 
+<a name="b117"></a>
+## B117 UI 切图对应关系
+
+[设计稿与切图](../../Assets/A美术/ui-slices/README.md)以 1920×1080 为基准。14 张预览仅供对照。实有 57 个组件、22 个图标、9 张纹理。货币目录只有 `currency_a.png`，第二种货币保留原显示，待核实素材。
+
+| 预览 | 对照入口 | 切图与动态内容 |
+| --- | --- | --- |
+| 01 主页 | StartScene / StartMenu / StartButton | title_logo_evernight、tile_grid_line、btn_home 三态。保留通关 CG 切换。继续旅程和读取存档均打开选档面板，退出英文用 EXIT GAME。 |
+| 02 地图节点与时间栏 | 大地图System、任务节点 | [任务节点预制体](../../Assets/Prefab/大地图/任务节点.prefab)使用 map_node_normal、map_node_selected、panel_map_detail_bg 和 btn_map_confirm/cancel。索引 0、1 共享常态图，保留索引 2 和自定义图。移入展开，刷新进度保留选中，取消恢复常态，确认沿用原剧情入口。左下角日期和时段预置在 `Playing/大地图Canvas/DownUI/timePanel`，复用 btn_home_pressed 切角底图，DaytimeSystem 更新文字，所有图文关闭射线检测。 |
+| 03 对话框 | 剧本System、BattleDialogueView | [剧本阅读器新](../../Assets/Prefab/UI/剧本阅读器新.prefab)预置对话底框、姓名、滚动条及五个功能按钮，正文与分支实例化 [AVG正文](../../Assets/Prefab/剧本/AVG正文.prefab)。新旧预制体预置所需按钮、排版和 CanvasGroup，新版打字机也已预置。Playing 与 AVG 的“记录”沿用存档页入口，战斗中禁用，记录页按 09 核对。 |
+| 04 设置 | SettingPanel | [SettingPanel 预制体](../../Assets/Prefab/UI/SettingPanel.prefab)共用中型底框、三态分页按钮、开关和右侧轨道。语言与分辨率的遮罩及选项按钮全部预置，按数组顺序读写存档索引，分辨率顺序与 DataManager.resolutionPresets 一致。保留一个粒子特效开关。 |
+| 05 存档 | SavePanel、SaveCell | [SavePanel](../../Assets/Prefab/UI/SavePanel.prefab) 内预置 [SaveCell](../../Assets/Prefab/UI/SaveCell.prefab)，首屏 6 行。与[发行存档配置](发行构建.md)一致，启用 01–10，停用旧的第 11 行。按 index 绑定进度，空槽隐藏载入。StartScene 的 loadOnly 开启，仅可读取。队伍面板保留保存与载入。 |
+| 06 HUD | 战斗 UIManager | hud 面板与姓名板，绑定回合、行动顺序和角色数据。 |
+| 07 战斗指示 | [战斗UI](战斗UI.md) | 核对现有范围、线路、阵营颜色与纹理。切图包未单列路径组件。 |
+| 08 教学 | TutorialUI | panel_modal_medium_bg 和翻页按钮，保留教程分页。 |
+| 09 剧情记录 | 剧本System、记录面板 | log 条目与分割线，保留历史文本和滚动。 |
+| 10 随身物资 | 角色配置、物品格 | panel_modal_large_bg、shop_and_item、btn_subtab，绑定分类、数量与详情。 |
+| 11 属性加点 | SkillPointPanel | roster_and_meme 队员卡、属性进度和加减操作。 |
+| 12 买入、13 售出 | MarketSystem、InventoryPanel、MarketItemCell | shop_and_item、btn_subtab、currency。分别验证双方库存和结算。 |
+| 14 模因装配 | MemeLoadoutPanel | roster_and_meme、icons/meme，保留槽位与装配状态。 |
+
 ## 剧情跳过与音频清理
 
 批量跳过先通过 `AudioManager.StopAll()` 停止全部音效并取消待加载音效；跳过过程中正文、选项提示及章节音效统一经 `PlayStorySound` 抑制，包括递归 NEXT 跳转。变量、奖励、分支与音乐指令继续执行；跳过在选项或控制行停止后，正常显示内容恢复音效。异常或提前离开都会释放跳过状态。

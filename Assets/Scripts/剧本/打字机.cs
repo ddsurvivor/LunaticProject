@@ -6,9 +6,10 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 /// <summary>逐字显示剧情文本，并控制选项的显示状态。</summary>
-public class 打字机 : MonoBehaviour
+public class 打字机 : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     public bool IsTesting;
     [FormerlySerializedAs("textComponent")] public Text _textComponent;
@@ -31,6 +32,7 @@ public class 打字机 : MonoBehaviour
     [SerializeField]
     private RectTransform fill;
     [SerializeField] private bool avgUI;
+    [SerializeField] private Button optionButton; // 仅正文预制体需要，前景字幕不接受选择。
     private bool textInsetCaptured;
     private float defaultTextLeft;
 
@@ -54,12 +56,19 @@ public class 打字机 : MonoBehaviour
         visibleCharactersShown = 0;
         Canvas.ForceUpdateCanvases();
         if (chineseLayout != null) chineseLayout.LayoutChanged -= OnChineseLayoutChanged;
-        chineseLayout = ChineseTextLayout.Ensure(_textComponent);
+        chineseLayout = _textComponent.GetComponent<ChineseTextLayout>();
         chineseLayout.LayoutChanged += OnChineseLayoutChanged;
         完整文本 = chineseLayout.PrepareText(文本 ?? "", true);
         _textComponent.text = 完整文本;
         Canvas.ForceUpdateCanvases();
         float height = _textComponent.rectTransform.rect.height;
+        if (avgUI && isOption)
+        {
+            // 按完整文案固定选项底板高度，避免逐字显示时点击范围收缩。
+            height = Mathf.Max(54f, height + 18f);
+            fill.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            ((RectTransform)outline.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        }
         if (fill != null) fill.gameObject.SetActive(false);
         if (outline != null) outline.SetActive(false);
         StartCoroutine(TypeText(完整文本));
@@ -266,44 +275,39 @@ public class 打字机 : MonoBehaviour
         return input;
     }
 
-    /// <summary>
-    /// 隐藏选项边框，并显示选中填充。
-    /// </summary>
+    /// <summary>标记已选分支，保留高亮底板。</summary>
     public void ShowSelect()
     {
-        if (avgUI)
-        {
-            if (outline != null) outline.SetActive(false);
-            if (fill != null) fill.gameObject.SetActive(true);
-            return;
-        }
-        _textComponent.GetComponent<Text>().color = Color.white;
+        _textComponent.color = Color.white;
+        if (avgUI) outline.SetActive(false);
         fill.gameObject.SetActive(true);
     }
+
     private Color DefaultTextColor => avgUI
         ? new Color(0.937255f, 0.913725f, 0.819608f)
         : Color.white;
 
-    /// <summary>显示选项边框，并设置鼠标悬停颜色。</summary>
-    public void ShowOption()
+    /// <summary>启用预置选项按钮，供剧本系统绑定本行的分支命令。</summary>
+    public Button ShowOption()
     {
-        if (!avgUI) return;
-        SetOptionTextInset(true);
-        if (fill != null) fill.gameObject.SetActive(false);
-        outline.SetActive(true);
-        var background = outline.GetComponent<UnityEngine.UI.Image>();
-        background.color = Color.white;
-        var button = _textComponent.GetComponent<UnityEngine.UI.Button>();
-        if (button != null)
-        {
-            // 鼠标移入时只为 outline 着色；选中后由 ShowSelect 切换为 fill。
-            button.targetGraphic = background;
-            var colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(0.91f, 0.65f, 0.17f);
-            colors.selectedColor = colors.highlightedColor;
-            button.colors = colors;
-        }
+        optionButton.enabled = true;
+        if (avgUI)
+            outline.SetActive(true);
+        else
+            _textComponent.raycastTarget = true;
+        return optionButton;
+    }
+
+    /// <summary>移入可选分支时显示琥珀边框和条纹。</summary>
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (avgUI && optionButton.enabled) fill.gameObject.SetActive(true);
+    }
+
+    /// <summary>移出时恢复常态，已经选中的分支保持高亮。</summary>
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (avgUI && optionButton.enabled) fill.gameObject.SetActive(false);
     }
 
     /// <summary>设置选项缩进；普通正文恢复初始值。</summary>
@@ -326,7 +330,13 @@ public class 打字机 : MonoBehaviour
     /// </summary>
     public void EndOption()
     {
-        _textComponent.GetComponent<Button>().enabled = false;
-        _textComponent.GetComponent<Text>().color = Color.gray;
+        optionButton.enabled = false;
+        _textComponent.raycastTarget = false;
+        _textComponent.color = Color.gray;
+        if (avgUI)
+        {
+            outline.GetComponent<Image>().raycastTarget = false;
+            fill.gameObject.SetActive(false);
+        }
     }
 }

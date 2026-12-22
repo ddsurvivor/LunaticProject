@@ -147,8 +147,6 @@ public partial class 剧本System
     private void OnEnable()
     {
         readerAudioStopped = false;
-        foreach (var text in GetComponentsInChildren<UnityEngine.UI.Text>(true))
-            ChineseTextLayout.Ensure(text);
         RestoreReaderVisibility();
         autoPlayElapsed = 0f;
         SyncPlaybackButtons();

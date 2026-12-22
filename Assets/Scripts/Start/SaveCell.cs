@@ -1,57 +1,32 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class SaveCell : SavePanel
+public class SaveCell : UIPanel
 {
     public Text timeText;
     public Text chapterText;
-    public Text storyIdText;
     public int index;
     public Text slotText;
     public GameObject loadButton;
 
-    public void SetData(PLAYERPROFILE profile)
+    [SerializeField] private GameObject saveButton;
+
+    /// <summary>绑定预置的槽位内容，空槽不显示载入按钮。</summary>
+    public void SetData(PLAYERPROFILE profile, bool loadOnly = false)
     {
-        if (slotText != null)
-        {
-            slotText.text = (index + 1).ToString("D2");
-            slotText.color = profile == null
-                ? new Color(0.45f, 0.45f, 0.42f)
-                : new Color(0.937255f, 0.913725f, 0.819608f);
-        }
-        if (loadButton != null)
-            loadButton.SetActive(profile != null);
-
-        timeText.text = profile == null ? "空存档" : profile.lastSaveTime.ToString("yyyy-MM-dd HH:mm:ss");
-
-        if (chapterText != null)
-            chapterText.text = profile == null ? "" : profile.GetSaveChapterTitle();
-
-        if (slotText != null)
-        {
-            // The new artwork places the empty-slot label on the title line.
-            timeText.text = profile == null ? "" : timeText.text;
-            if (chapterText != null)
-            {
-                chapterText.text = profile == null ? "空存档位" : chapterText.text;
-                chapterText.color = slotText.color;
-            }
-        }
-
-        if (storyIdText != null)
-            storyIdText.text = profile == null || string.IsNullOrWhiteSpace(profile.currentStoryId)
-                ? ""
-                : $"{profile.currentStoryId}";
-
-        if (slotText != null && chapterText != null && storyIdText != null && profile != null)
-        {
-            if (!string.IsNullOrWhiteSpace(storyIdText.text))
-                chapterText.text += "　" + storyIdText.text;
-            storyIdText.text = "";
-        }
+        bool occupied = profile != null;
+        slotText.text = (index + 1).ToString("D2");
+        slotText.color = occupied ? new Color(0.66f, 0.64f, 0.58f) : new Color(0.32f, 0.32f, 0.30f);
+        loadButton.SetActive(occupied);
+        saveButton.SetActive(!loadOnly);
+        timeText.text = occupied ? profile.lastSaveTime.ToString("yyyy-MM-dd   HH:mm:ss") : "";
+        chapterText.color = occupied ? new Color(0.94f, 0.91f, 0.82f) : new Color(0.53f, 0.53f, 0.49f);
+        chapterText.text = occupied ? profile.GetSaveChapterTitle() : "空存档位";
+        if (occupied && !string.IsNullOrWhiteSpace(profile.currentStoryId))
+            chapterText.text += "　" + profile.currentStoryId;
     }
+
+    /// <summary>读取本槽存档，在确认场景可进入后切换进度。</summary>
     public void OnClickLoad()
     {
         // if (GM.Ins.DM.playerprofiles.ContainsKey(index))
@@ -61,7 +36,7 @@ public class SaveCell : SavePanel
         //     GM.Ins.LoadPlayingScene();
         // }
         PLAYERPROFILE playerprofile = GM.Ins.DM.LoadData(index);
-        if(playerprofile == null)
+        if (playerprofile == null)
         {
             Debug.Log("存档不存在");
             return;
@@ -72,19 +47,12 @@ public class SaveCell : SavePanel
         GM.Ins.LoadPlayingScene(playerprofile.currentScene);
     }
 
+    /// <summary>写入本槽并刷新，保存被游戏状态拦截时保留原显示。</summary>
     public void OnClickSave()
     {
-        // // 保存当前玩家数据到当前存档
-        // if (GM.Ins.DM.playerprofiles.ContainsKey(index))
-        // {
-        //     GM.Ins.DM.playerprofiles[index] = GM.Ins.PLAYERPROFILE;
-        // }
-        // else
-        // {
-        //     GM.Ins.DM.playerprofiles.Add(index, GM.Ins.PLAYERPROFILE);
-        // }
-        // 同步保存到磁盘
+        if (!saveButton.activeSelf) return;
         GM.Ins.DM.SaveData(index);
-        SetData(GM.Ins.DM.playerprofiles[index]);
+        if (GM.Ins.DM.playerprofiles.TryGetValue(index, out var saved))
+            SetData(saved);
     }
 }
