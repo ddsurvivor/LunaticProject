@@ -11,6 +11,7 @@ public partial class GM
         internal PLAYERPROFILE Original; // 战前引用不参与本场消费和拾取，离场前不可被战斗改写。
         internal PLAYERPROFILE Owner; // 仅操作本会话拥有的存档，外部测试或换档后不覆盖新对象。
         internal int Setting; // 首次入场的战斗预设。
+        internal List<(StoryQuestCommand Command, string Source)> EntryBuffs; // 重开时在新棋子上重新施加。
         internal int Seed; // 当前尝试的规则种子，重掷配置关闭时保持。
         internal int Attempts = 1; // 同一战前快照下的尝试次数。
         internal bool Transient; // 隔离存档的禁写标记必须跨恢复保留。
@@ -23,6 +24,27 @@ public partial class GM
     }
 
     private BattleSession battleSession; // 随 GM 常驻，跨重载保留最初战前快照。
+    private List<(StoryQuestCommand Command, string Source)> pendingEntryBuffs;
+
+    /// <summary>仅暂存本次剧情转场同行指定的敌人状态，等新场景建立敌人名单。</summary>
+    internal void QueueStoryEntryBuff(StoryQuestCommand command, string source)
+    {
+        pendingEntryBuffs ??= new();
+        pendingEntryBuffs.Add((command, source));
+    }
+
+    /// <summary>战斗初始化应用预设后调用一次，沿用战斗内的目标校验和状态规则。</summary>
+    internal void ApplyStoryEntryBuffs(BattleManager manager)
+    {
+        var session = battleSession;
+        if (session?.EntryBuffs == null || !ReferenceEquals(session.Owner, PLAYERPROFILE) ||
+            session.Scene != manager.gameObject.scene.name) return;
+        foreach (var entry in session.EntryBuffs)
+        {
+            string error = manager.ApplyStoryCommand(entry.Command, PLAYERPROFILE, entry.Source);
+            if (error != null) Debug.LogError($"[剧本] {entry.Source} ENEMY_BUFF({entry.Command.Enemy})：{error}");
+        }
+    }
     /// <summary>战斗会话包含部署、结算和重载空档；整个期间禁止写入存档。</summary>
     public bool HasBattleSession => battleSession != null;
     /// <summary>当前战斗会话在初始化前已使用禁写档案副本，允许完整表现和结算在副本中执行。</summary>
@@ -97,8 +119,10 @@ public partial class GM
             PLAYERPROFILE = working;
             battleSession = new BattleSession { ProfileJson = snapshot, Original = original,
                 Owner = working, Scene = scene, EndLog = endLog, Setting = battleSetting,
+                EntryBuffs = scene == battleScene ? pendingEntryBuffs : null,
                 Seed = UnityEngine.Random.Range(0, int.MaxValue), Transient = transient,
                 OutsideRandom = outside };
+            pendingEntryBuffs = null;
             // 自动战斗宿主已设置种子，保留其完整状态；正式会话使用可重开的独立种子。
             if (transient) UnityEngine.Random.state = outside;
             else UnityEngine.Random.InitState(battleSession.Seed);
@@ -175,6 +199,7 @@ public partial class GM
 
     private void FinishBattleSession(bool commit)
     {
+        pendingEntryBuffs = null;
         var session = battleSession;
         if (session == null) return;
         if (!ReferenceEquals(session.Owner, PLAYERPROFILE)) { battleSession = null; return; }

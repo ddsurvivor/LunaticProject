@@ -93,6 +93,7 @@ public partial class BattleManager : MonoBehaviour
             AIController.Init();
             Training?.InitializeBattle();
             ApplySetting(GM.Ins.battleSetting); // 在完成所有棋子初始化以后，更新预设
+            GM.Ins.ApplyStoryEntryBuffs(this);
             _delaySkillPack = null;
             delayAction = null;
             if(pieceActionManager!=null) pieceActionManager.ApplySettingsToPieces(PlayerController.pieces);

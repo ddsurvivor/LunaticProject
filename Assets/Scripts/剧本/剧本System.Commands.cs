@@ -79,12 +79,22 @@ public partial class 剧本System
         if(tar == null || tar.Length <= 0) return;
         Debug.Log($"进行指令{tar}");
         var face = tar.Split(Center.Plot指令分隔符);
+        // 只限制返回原选项组的经验，普通剧情奖励和战斗日志各自独立。
+        var choiceProfile = 大地图System.instance?.剧情 == this ? GM.Ins?.PLAYERPROFILE : null;
+        string returningChoice = choiceProfile?.choiceReturnCommand != null &&
+            Array.IndexOf(face, choiceProfile.choiceReturnCommand) >= 0 ? choiceProfile.selectedChoiceId : null;
+        bool startedBattle = false; // 仅同格 BATTLE 之后的敌人状态随本次转场交接。
         foreach (var key in face)
         {
             string command = GetCommand(key.Trim());
             if (StoryQuestCommand.Parse(command, key.Trim(), row, (已储存剧本?.Length ?? 0) + 1,
                 out var quest, out var questError))
             {
+                if (startedBattle && questError == null && quest.Name == StoryQuestCommand.EnemyBuff)
+                {
+                    GM.Ins.QueueStoryEntryBuff(quest, $"{curPartName} 第 {row} 行");
+                    continue;
+                }
                 int version = questJumpVersion;
                 RunQuestCommand(quest, questError, key, row);
                 if (version != questJumpVersion) return;
@@ -152,7 +162,11 @@ public partial class 剧本System
                     int.TryParse(prams[1], out int attr);
                     int.TryParse(prams[2], out int opIndex);
                     int.TryParse(prams[3], out int value);
-                    GM.Ins.PLAYERPROFILE.ModPlayer(index, attr, opIndex, value);
+                    if (returningChoice != null && attr == 22 && opIndex == (int)AttrOp.Add && value > 0)
+                    {
+                        if (!GM.Ins.PLAYERPROFILE.TryGrantChoiceExperience(returningChoice, index, value)) continue;
+                    }
+                    else GM.Ins.PLAYERPROFILE.ModPlayer(index, attr, opIndex, value);
                     // 消息系统
                     //大地图System.instance.messagePanel.ShowModifyMessage(index, attr, opIndex, value);
                     大地图System.instance.notificationManager.ShowModifyMessage(index, attr, opIndex, value);
@@ -260,6 +274,7 @@ public partial class 剧本System
                 选项按钮.Clear();
                 int choiceStartLine = 已阅读;// 【新增】记录当前 CHOICE 指令的行号，作为相对索引计算的基准
                 curBranchName = curPartName;// 遇到分支则存储一次
+                string returnCommand = $"NEXT({curBranchName},{choiceStartLine + 2})";
                 var prams = 指令切割(key);
                 int 选项长度 = Convert.ToInt32(prams[0]);
                 for (int i = 0; i < 选项长度; i++)
@@ -329,6 +344,11 @@ public partial class 剧本System
                         writer.ShowSelect();
                         // 记录选项id
                         choiceList.Add(curChoiceId);
+                        if (choiceProfile != null)
+                        {
+                            choiceProfile.selectedChoiceId = curChoiceId;
+                            choiceProfile.choiceReturnCommand = returnCommand;
+                        }
                         Debug.Log($"<color=green>已选择选项</color>>>{curChoiceId}  当前选项总数：{choiceList.Count}");
 
                         // 先完成旧选项的清理，再执行分支，避免覆盖分支中新生成的选项状态。
@@ -538,6 +558,7 @@ public partial class 剧本System
 
             if (command.Equals(Center.Command_Battle)) // 进入战斗
             {
+                bool transitioning = GM.Ins.IsTransitioning;
                 var prams = 指令切割(key);
                 if (prams.Length >= 3)
                 {
@@ -558,6 +579,7 @@ public partial class 剧本System
                     string endLog = "";
                     GM.Ins.StartBattle(battleScene, endLog);
                 }
+                startedBattle = !transitioning && GM.Ins.IsTransitioning;
             }
 
             if (key.Contains(Center.Command_Daytime)) //时间推进
@@ -716,7 +738,7 @@ public partial class 剧本System
                     }
                     //int.TryParse(prams[0], out int result);
                     float.TryParse(prams[1], out float fadeTime);
-                    float.TryParse(prams[1], out float duration);
+                    float.TryParse(prams[2], out float duration);
                     大地图System.instance.chapterPanel.ShowChapter(title, fadeTime, duration);
                     PlayStorySound("chapter-change",1);
                 }
@@ -731,7 +753,7 @@ public partial class 剧本System
                     string[] title = prams[0].Split(";");
                     //int.TryParse(prams[0], out int result);
                     float.TryParse(prams[1], out float fadeTime);
-                    float.TryParse(prams[1], out float duration);
+                    float.TryParse(prams[2], out float duration);
                     大地图System.instance.chapterPanel.ShowChapters(title, fadeTime, duration);
                     PlayStorySound("day-change",1);
                 }
