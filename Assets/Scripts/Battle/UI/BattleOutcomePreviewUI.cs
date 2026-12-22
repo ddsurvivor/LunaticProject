@@ -51,8 +51,7 @@ public sealed class BattleOutcomePreviewUI : MonoBehaviour
     {
         if (landingLine == null)
         {
-            var node = new GameObject("ConditionalLanding"); node.transform.SetParent(transform, false);
-            landingLine = node.AddComponent<LineRenderer>(); landingLine.useWorldSpace = true;
+            landingLine = BattleRangeStyle.CreateLine(transform, "ConditionalLanding");
             landingMaterial = new Material(Shader.Find("Sprites/Default")); landingLine.sharedMaterial = landingMaterial;
             landingLine.startWidth = landingLine.endWidth = .04f;
             landingLine.startColor = landingLine.endColor = new Color(.25f, .85f, 1f, .8f);

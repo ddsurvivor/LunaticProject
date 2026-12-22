@@ -3,6 +3,7 @@ using UnityEngine;
 
 public partial class UIManager
 {
+    private readonly Dictionary<Transform, Vector3> openingHudScales = new();
     private bool openingDialogueHudHidden; // 从场景启用到开场剧情关闭，不影响战中剧情或其他暂停来源。
     private readonly Dictionary<CanvasGroup, (float alpha, bool interactable, bool blocks, bool enabled)> openingHudGroups = new(); // 首次遮罩前的状态，重复刷新不覆盖。
 
@@ -22,6 +23,9 @@ public partial class UIManager
                 item.Key.enabled = item.Value.enabled;
             }
             openingHudGroups.Clear();
+            foreach (var item in openingHudScales)
+                if (item.Key != null) item.Key.localScale = item.Value;
+            openingHudScales.Clear();
         }
     }
 
@@ -47,7 +51,12 @@ public partial class UIManager
     private void HideOpeningHudRoot(Transform root)
     {
         if (root == null || logSystem != null && logSystem.transform.IsChildOf(root)) return;
-        if (root.GetComponent<CanvasGroup>() == null) root.gameObject.AddComponent<CanvasGroup>();
+        // 场景附加的未分组界面也要遮蔽，保留原缩放，不临时补建组件。
+        if (root.GetComponent<CanvasGroup>() == null && root.localScale != Vector3.zero)
+        {
+            openingHudScales[root] = root.localScale;
+            root.localScale = Vector3.zero;
+        }
         // 子级可能忽略父CanvasGroup，逐一遮蔽，且保留其原有透明度与射线状态。
         foreach (var group in root.GetComponentsInChildren<CanvasGroup>(true))
         {

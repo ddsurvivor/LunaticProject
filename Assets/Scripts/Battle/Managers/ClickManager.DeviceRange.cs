@@ -3,7 +3,7 @@ using UnityEngine;
 public partial class ClickManager
 {
     private LineRenderer deviceRangeOutline;
-    private Material deviceRangeMaterial; // 检查用圆环独占，随输入管理器销毁。
+    private MeshRenderer deviceDisc;
     private const int DeviceRangeSegments = 90; // 与现有范围线相同的4度采样间隔。
 
     private void UpdateDeviceRangeInspection()
@@ -22,11 +22,7 @@ public partial class ClickManager
         }
         if (deviceRangeOutline == null)
         {
-            deviceRangeMaterial = BattleRangeStyle.CreateMaterial();
-            var node = new GameObject("DeviceRangeInspection");
-            node.transform.SetParent(transform, false);
-            deviceRangeOutline = node.AddComponent<LineRenderer>();
-            BattleRangeStyle.Configure(deviceRangeOutline, deviceRangeMaterial, BattleRangeStyle.Unavailable);
+            deviceRangeOutline = BattleRangeStyle.CreateLine(transform, "DeviceRangeInspection", true);
             deviceRangeOutline.positionCount = DeviceRangeSegments + 1;
         }
         deviceRangeOutline.gameObject.SetActive(true);
@@ -35,6 +31,7 @@ public partial class ClickManager
         deviceRangeOutline.startColor = deviceRangeOutline.endColor = color;
         // 直接读取装置判定半径，显示同高度截面；不占用技能范围或改变目标/效果。
         var center = device.transform.position + Vector3.up * .08f;
+        BattleRangeStyle.ShowDisc(ref deviceDisc, transform, center, device.radius, color, true);
         for (int i = 0; i <= DeviceRangeSegments; i++)
         {
             float angle = i * Mathf.PI * 2 / DeviceRangeSegments;
@@ -45,10 +42,6 @@ public partial class ClickManager
     private void HideDeviceRangeInspection()
     {
         if (deviceRangeOutline != null) deviceRangeOutline.gameObject.SetActive(false);
-    }
-
-    private void OnDestroy()
-    {
-        if (deviceRangeMaterial != null) Destroy(deviceRangeMaterial);
+        if (deviceDisc != null) deviceDisc.gameObject.SetActive(false);
     }
 }

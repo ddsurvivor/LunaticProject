@@ -34,7 +34,8 @@ public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSyst
     private Rect cachedContentRect;
     private float cachedZoom, cachedFraction;
     private Vector2 cachedOffset;
-    private UnityEngine.UI.Text overflowText; // 满条后的额外进度，避免挤压布局隐藏真实数值。
+    [SerializeField] private GameObject overflowRoot;
+    [SerializeField] private UnityEngine.UI.Text overflowText; // 满条后的额外进度，避免挤压布局隐藏真实数值。
     private static readonly System.Collections.Generic.Dictionary<Sprite, Rect> boundsCache = new();
 
     /// <summary>绑定头像点击目标；根背景接收射线，裁切头像及装饰保持原显示规则。</summary>
@@ -157,31 +158,13 @@ public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSyst
     /// <summary>显示超过满条的真实进度；当前行动者按调度器提供的显示进度处理。</summary>
     public void SetOverflow(float progress)
     {
+        if (overflowText == null || overflowRoot == null) return;
         if (progress <= 100f)
         {
-            if (overflowText != null) overflowText.gameObject.SetActive(false);
+            overflowRoot.SetActive(false);
             return;
         }
-        if (overflowText == null)
-        {
-            var label = new GameObject("OverflowProgress", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Text));
-            label.transform.SetParent(transform, false);
-            overflowText = label.GetComponent<UnityEngine.UI.Text>();
-            overflowText.font = missingPortrait != null ? missingPortrait.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
-            overflowText.fontSize = 14;
-            overflowText.fontStyle = FontStyle.Bold;
-            overflowText.alignment = TextAnchor.MiddleCenter;
-            overflowText.color = Color.white;
-            overflowText.raycastTarget = false;
-            var rect = overflowText.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(64, 20);
-            rect.anchoredPosition = new Vector2(0, 22);
-            var shadow = label.AddComponent<UnityEngine.UI.Shadow>();
-            shadow.effectColor = Color.black;
-            shadow.effectDistance = new Vector2(1, -1);
-        }
-        overflowText.gameObject.SetActive(true);
+        overflowRoot.SetActive(true);
         overflowText.text = progress.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     }
 }

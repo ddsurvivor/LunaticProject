@@ -18,9 +18,9 @@ B99[关卡流程测试设计](关卡流程测试.md)拟定通过正式推进入�
 | 03 对话框 | 剧本System、BattleDialogueView | [剧本阅读器新](../../Assets/Prefab/UI/剧本阅读器新.prefab)预置对话底框、姓名、滚动条及五个功能按钮，正文与分支实例化 [AVG正文](../../Assets/Prefab/剧本/AVG正文.prefab)。新旧预制体预置所需按钮、排版和 CanvasGroup，新版打字机也已预置。Playing 与 AVG 的“记录”沿用存档页入口，战斗中禁用，记录页按 09 核对。 |
 | 04 设置 | SettingPanel | [SettingPanel 预制体](../../Assets/Prefab/UI/SettingPanel.prefab)共用中型底框、三态分页按钮、开关和右侧轨道。语言与分辨率的遮罩及选项按钮全部预置，按数组顺序读写存档索引，分辨率顺序与 DataManager.resolutionPresets 一致。保留一个粒子特效开关。 |
 | 05 存档 | SavePanel、SaveCell | [SavePanel](../../Assets/Prefab/UI/SavePanel.prefab) 内预置 [SaveCell](../../Assets/Prefab/UI/SaveCell.prefab)，首屏 6 行。与[发行存档配置](发行构建.md)一致，启用 01–10，停用旧的第 11 行。按 index 绑定进度，空槽隐藏载入。StartScene 的 loadOnly 开启，仅可读取。队伍面板保留保存与载入。 |
-| 06 HUD | 战斗 UIManager | hud 面板与姓名板，绑定回合、行动顺序和角色数据。 |
-| 07 战斗指示 | [战斗UI](战斗UI.md) | 核对现有范围、线路、阵营颜色与纹理。切图包未单列路径组件。 |
-| 08 教学 | TutorialUI | panel_modal_medium_bg 和翻页按钮，保留教程分页。 |
+| 06 HUD | 战斗 UIManager | [战斗 HUD](战斗UI.md#b117-hud) 预置回合和队列、快进与设置、姓名板、角色与聚能、行动菜单、技能提示、状态详情和日志。 |
+| 07 战斗指示 | [战斗UI](战斗UI.md) | 已用线条、圆盘和描边预制体替换，复用场景路径及仇恨线。完整关卡待验收。 |
+| 08 教学 | TutorialUI | 战斗、Playing、AVG 共用 [TutorialPanel](../../Assets/Prefab/UI/TutorialPanel.prefab)。1448×822 中型弹窗预置插图、无图正文、翻页与完成按钮。截图按原比例显示，超过三页只显示数字页码。训练目标条实例化 [SpaceStationTrainingHint](../../Assets/Resources/UI/SpaceStationTrainingHint.prefab)，不拦截点击。 |
 | 09 剧情记录 | 剧本System、记录面板 | log 条目与分割线，保留历史文本和滚动。 |
 | 10 随身物资 | 角色配置、物品格 | panel_modal_large_bg、shop_and_item、btn_subtab，绑定分类、数量与详情。 |
 | 11 属性加点 | SkillPointPanel | roster_and_meme 队员卡、属性进度和加减操作。 |

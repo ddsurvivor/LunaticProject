@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 public partial class PieceController
 {
@@ -7,6 +6,7 @@ public partial class PieceController
     private bool outlineSelected; // 出手会关闭范围圈，选中状态持续到取消选择。
     private bool outlinePinned; // 敌方目标线的锁定独立于行动者选择和范围预览。
     private MeshRenderer outlineRenderer;
+    private MeshRenderer factionDisc;
     private MaterialPropertyBlock outlineProperties;
 
     /// <summary>更新鼠标悬停提示，移开后仍保留技能目标和行动提示。</summary>
@@ -19,6 +19,7 @@ public partial class PieceController
     {
         outlineHovered = outlineTargeted = outlineSelected = outlinePinned = false;
         if (outlineRenderer != null) outlineRenderer.enabled = false;
+        if (factionDisc != null) factionDisc.gameObject.SetActive(false);
         if (outlineEffect != null) outlineEffect.SetActive(false);
     }
 
@@ -28,6 +29,24 @@ public partial class PieceController
             rangeUI.selectCircle.activeInHierarchy);
         bool frozen = pieceDisplay != null && pieceDisplay.BurstFrozen;
         var source = pieceDisplay != null ? pieceDisplay.pieceSpriteRenderer : null;
+        // 底圈跟随真实棋子，预览或隐藏的棋子不单独露出位置。
+        bool visible = !(this is RangeBarrier) && source != null && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy &&
+            source.sprite != null && source.color.a > 0 && unitAttrCenter != null && !isDead;
+        Color faction = isPlayerPiece ? BattleRangeStyle.Ally : BattleRangeStyle.Attack;
+        if (visible)
+        {
+            if (factionDisc == null && this is EnemyController)
+            {
+                // 旧敌人使用三种命名的脚下标记，避免和新底圈叠加。
+                var marker = transform.Find("mark") ?? transform.Find("posUI") ?? transform.Find("CardGameUI_13");
+                if (marker != null && marker.TryGetComponent<SpriteRenderer>(out var legacy)) legacy.enabled = false;
+            }
+            Color discColor = acting && isPlayerPiece ? BattleRangeStyle.Move : faction;
+            discColor.a = source.color.a;
+            BattleRangeStyle.ShowDisc(ref factionDisc, transform, transform.position + Vector3.up * .08f,
+                .55f, discColor);
+        }
+        else if (factionDisc != null) factionDisc.gameObject.SetActive(false);
         if (!(outlineHovered || outlineTargeted || outlinePinned || acting || frozen) || source == null ||
             (this is EnemyController enemy && !enemy.isActived && !frozen) ||
             !source.enabled || source.forceRenderingOff || !source.gameObject.activeInHierarchy ||
@@ -48,13 +67,7 @@ public partial class PieceController
 
         if (outlineRenderer == null)
         {
-            var layer = new GameObject("PieceOutline");
-            layer.transform.SetParent(source.transform, false);
-            layer.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
-            outlineRenderer = layer.AddComponent<MeshRenderer>();
-            outlineRenderer.sharedMaterial = Resources.Load<Material>("Battle/PieceOutline");
-            outlineRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            outlineRenderer.receiveShadows = false;
+            outlineRenderer = Instantiate(Resources.Load<MeshRenderer>("Battle/PieceOutline"), source.transform, false);
             outlineProperties = new MaterialPropertyBlock();
         }
 
@@ -73,8 +86,8 @@ public partial class PieceController
         var texture = sprite.texture;
         var uv = new Vector4(rect.xMin / texture.width, rect.yMin / texture.height,
             rect.xMax / texture.width, rect.yMax / texture.height);
-        Color color = isPlayerPiece ? new Color32(84, 213, 255, 255) : new Color32(255, 99, 77, 255);
-        if (acting && !outlineTargeted && !frozen) color = new Color32(255, 182, 50, 255);
+        Color color = faction;
+        if (acting && !outlineTargeted && !frozen) color = BattleRangeStyle.Move;
         color.a = source.color.a;
         float width = frozen ? 2.5f : outlineTargeted || outlinePinned || acting ? 2f : 1.5f;
         outlineProperties.SetTexture("_MainTex", texture);

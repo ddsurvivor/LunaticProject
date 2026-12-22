@@ -14,9 +14,10 @@ public sealed class BattleOverheadStatusLayer : MonoBehaviour
     private readonly HashSet<PieceController> pieces = new();
     private readonly List<PieceController> staleViews = new();
     private readonly Dictionary<CanvasGroup, (float alpha, bool blocks, bool interactable)> legacyGroups = new();
-    private readonly List<CanvasGroup> ownedGroups = new();
-    private RectTransform details;
-    private UnityEngine.UI.Text detailsText, pageText;
+    private readonly Dictionary<Transform, Vector3> hiddenRoots = new();
+    [SerializeField] private RectTransform details;
+    [SerializeField] private UnityEngine.UI.Text detailsText, pageText;
+    [SerializeField] private UnityEngine.UI.Button previousButton, nextButton, closeButton;
     private PieceOverheadStatusUI detailOwner;
     private int page;
     public IReadOnlyDictionary<PieceController, PieceOverheadStatusUI> Views => views;
@@ -41,22 +42,26 @@ public sealed class BattleOverheadStatusLayer : MonoBehaviour
         if (existing != null) return existing;
         var rootCanvas = ui.pieceInfoPanel != null ? ui.pieceInfoPanel.GetComponentInParent<Canvas>()?.rootCanvas : null;
         if (rootCanvas == null) return null;
-        var go = new GameObject("BattleOverheadStatus", typeof(RectTransform));
-        go.transform.SetParent(rootCanvas.transform, false);
-        go.transform.SetAsFirstSibling();
-        var rect = go.GetComponent<RectTransform>();
-        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero;
-        var layer = go.AddComponent<BattleOverheadStatusLayer>();
+        var prefab = Resources.Load<BattleOverheadStatusLayer>("UI/BattleOverheadStatus");
+        if (prefab == null)
+        {
+            Debug.LogError("缺少战斗头顶状态层预制体", ui);
+            return null;
+        }
+        var layer = Instantiate(prefab, rootCanvas.transform, false);
+        layer.transform.SetAsFirstSibling();
         layer.ui = ui; layer.canvas = rootCanvas; layer.battle = BattleScene.Ins.BM;
         layer.viewTemplate = ui.OverheadStatusPrefab != null ? ui.OverheadStatusPrefab : Resources.Load<PieceOverheadStatusUI>("UI/PieceOverheadStatus");
         if (layer.viewTemplate == null || !layer.viewTemplate.HasTemplateBindings)
         {
             Debug.LogError("缺少有效的 Resources/UI/PieceOverheadStatus prefab，无法显示头顶状态。", ui);
-            Destroy(go);
+            Destroy(layer.gameObject);
             return null;
         }
         layer.font = ui.pieceInfoPanel.pieceName.font;
-        layer.BuildDetails();
+        layer.previousButton.onClick.AddListener(() => { layer.page--; layer.RefreshDetails(); });
+        layer.nextButton.onClick.AddListener(() => { layer.page++; layer.RefreshDetails(); });
+        layer.closeButton.onClick.AddListener(() => layer.CloseDetails(layer.detailOwner));
         return layer;
     }
 
@@ -143,7 +148,13 @@ public sealed class BattleOverheadStatusLayer : MonoBehaviour
     private void Conceal(GameObject go)
     {
         var group = go.GetComponent<CanvasGroup>();
-        if (group == null) { group = go.AddComponent<CanvasGroup>(); ownedGroups.Add(group); }
+        if (group == null)
+        {
+            // 隐藏旧面板时保留子控件的启用状态，伤害预览仍需复用原模板。
+            if (!hiddenRoots.ContainsKey(go.transform)) hiddenRoots.Add(go.transform, go.transform.localScale);
+            go.transform.localScale = Vector3.zero;
+            return;
+        }
         if (!legacyGroups.ContainsKey(group)) legacyGroups.Add(group, (group.alpha, group.blocksRaycasts, group.interactable));
         group.alpha = 0; group.blocksRaycasts = false; group.interactable = false;
     }
@@ -167,17 +178,6 @@ public sealed class BattleOverheadStatusLayer : MonoBehaviour
         detailOwner = null;
         if (details != null) details.gameObject.SetActive(false);
     }
-    private void BuildDetails()
-    {
-        details = PieceOverheadStatusUI.Box("StateDetails", transform, 0, 0, 360, 310);
-        details.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(.035f, .055f, .085f, .98f);
-        detailsText = MakeText(details, "Details", 12, 12, 336, 245, 13);
-        pageText = MakeText(details, "Page", 125, 270, 110, 26, 13);
-        Button("上一页", 12, () => { page--; RefreshDetails(); });
-        Button("下一页", 245, () => { page++; RefreshDetails(); });
-        Button("关闭", 285, () => CloseDetails(detailOwner), 0);
-        details.gameObject.SetActive(false);
-    }
     private void RefreshDetails()
     {
         if (detailOwner == null || !detailOwner.gameObject.activeInHierarchy) { if (details != null) details.gameObject.SetActive(false); return; }
@@ -198,27 +198,13 @@ public sealed class BattleOverheadStatusLayer : MonoBehaviour
         }
         detailsText.text = text.ToString(); pageText.text = $"{page + 1} / {pages}";
     }
-    private UnityEngine.UI.Text MakeText(Transform parent, string name, float x, float y, float w, float h, int size)
-    {
-        var text = PieceOverheadStatusUI.Box(name, parent, x, y, w, h).gameObject.AddComponent<UnityEngine.UI.Text>();
-        text.font = font; text.fontSize = size; text.color = Color.white; text.raycastTarget = false; text.lineSpacing = 1.3f; return text;
-    }
-    private void Button(string label, float x, UnityEngine.Events.UnityAction action, float y = 270)
-    {
-        float width = label == "关闭" ? 55 : 100;
-        var rect = PieceOverheadStatusUI.Box(label, details, x, y, width, 26);
-        rect.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(.17f, .25f, .32f);
-        rect.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(action);
-        var text = MakeText(rect, "Label", 0, 0, width, 26, 13); text.text = label; text.alignment = TextAnchor.MiddleCenter;
-    }
     private void OnDisable()
     {
         foreach (var view in views.Values) if (view != null) view.Hide();
         foreach (var pair in legacyGroups) if (pair.Key != null) { pair.Key.alpha = pair.Value.alpha; pair.Key.blocksRaycasts = pair.Value.blocks; pair.Key.interactable = pair.Value.interactable; }
         legacyGroups.Clear();
-    }
-    private void OnDestroy()
-    {
-        foreach (var group in ownedGroups) if (group != null) Destroy(group);
+        foreach (var pair in hiddenRoots)
+            if (pair.Key != null) pair.Key.localScale = pair.Value;
+        hiddenRoots.Clear();
     }
 }

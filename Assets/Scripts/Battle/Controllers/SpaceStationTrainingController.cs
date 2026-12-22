@@ -57,6 +57,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     private BattleActionContext teachingAttack; // 仅保存首次有效普攻的身份，弹道到达后仍有效。
     private bool teachingImpact; // 真实命中结算后才允许完成首攻教学。
     private bool presentingReady; // 满槽剧情与教程交接期间阻止新指令。
+    private LineRenderer trainingLine;
     private Material markerMaterial;
     private Transform deviceIcon;
     private Renderer deviceBody;
@@ -380,8 +381,8 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
             Debug.LogWarning("训练移动标记没有有效导航落点，请检查邱悟、首个无人机和教学距离的场景配置。", this);
             return;
         }
-        var line = movementTarget.GetComponent<LineRenderer>();
-        if (line == null) line = movementTarget.gameObject.AddComponent<LineRenderer>();
+        var line = movementTarget.GetComponent<LineRenderer>() ?? trainingLine;
+        if (line == null) line = trainingLine = BattleRangeStyle.CreateLine(movementTarget, "TrainingDestination");
         markerMaterial = new Material(Shader.Find("Sprites/Default"));
         line.sharedMaterial = markerMaterial;
         line.useWorldSpace = false;

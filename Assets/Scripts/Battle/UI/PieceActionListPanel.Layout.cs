@@ -30,64 +30,34 @@ public partial class PieceActionListPanel
         root.localScale = Vector3.one;
         root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
         root.pivot = new Vector2(0, 1);
-        primaryRoot = NewRect("ActionViewport", root);
-        primaryScroll = BuildScroll(primaryRoot, out primaryContent);
-        secondaryRoot = NewRect("SecondaryViewport", root);
-        secondaryScroll = BuildScroll(secondaryRoot, out secondaryContent);
+        var prefab = Resources.Load<UnityEngine.UI.ScrollRect>("UI/BattleActionMenu");
+        if (prefab == null)
+        {
+            Debug.LogError("缺少战斗行动菜单预制体", this);
+            gameObject.SetActive(false);
+            return;
+        }
+        primaryScroll = BindScroll(prefab, "ActionViewport");
+        secondaryScroll = BindScroll(prefab, "SecondaryViewport");
+        primaryRoot = (RectTransform)primaryScroll.transform;
+        secondaryRoot = (RectTransform)secondaryScroll.transform;
+        primaryContent = primaryScroll.content;
+        secondaryContent = secondaryScroll.content;
         skillListPanel = secondaryRoot.gameObject;
-        emptyLabel = Instantiate(actionButtonPrefab.actionNameText, secondaryContent, false);
-        emptyLabel.name = "EmptyState";
-        emptyLabel.alignment = TextAnchor.MiddleCenter;
-        var emptySize = emptyLabel.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-        emptySize.preferredHeight = ButtonHeight;
-        emptyLabel.gameObject.SetActive(false);
+        emptyLabel = secondaryContent.GetComponentInChildren<UnityEngine.UI.Text>(true);
         secondaryRoot.gameObject.SetActive(false);
         menuReady = true;
         gameObject.SetActive(false);
     }
 
-    private static RectTransform NewRect(string title, Transform parent)
+    private UnityEngine.UI.ScrollRect BindScroll(UnityEngine.UI.ScrollRect prefab, string title)
     {
-        var rect = new GameObject(title, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.gameObject.layer = parent.gameObject.layer;
-        return rect;
-    }
-
-    private UnityEngine.UI.ScrollRect BuildScroll(RectTransform root, out RectTransform content)
-    {
-        var background = root.gameObject.AddComponent<UnityEngine.UI.Image>();
-        // 保留透明命中区域防止菜单空隙误点棋盘，不再绘制整块菜单底板。
-        background.color = Color.clear;
-        background.raycastTarget = true;
-        var viewport = NewRect("Viewport", root);
-        viewport.anchorMin = Vector2.zero;
-        viewport.anchorMax = Vector2.one;
-        viewport.offsetMin = viewport.offsetMax = Vector2.zero;
-        var maskImage = viewport.gameObject.AddComponent<UnityEngine.UI.Image>();
-        maskImage.color = Color.white;
-        var mask = viewport.gameObject.AddComponent<UnityEngine.UI.Mask>();
-        mask.showMaskGraphic = false;
-        content = NewRect("Content", viewport);
-        content.anchorMin = new Vector2(0, 1);
-        content.anchorMax = Vector2.one;
-        content.pivot = new Vector2(0.5f, 1);
-        content.sizeDelta = Vector2.zero;
-        var group = content.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
-        group.childControlWidth = group.childControlHeight = true;
-        group.childForceExpandWidth = true;
-        group.childForceExpandHeight = false;
+        var scroll = Instantiate(prefab, transform, false);
+        scroll.name = title;
+        var group = scroll.content.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
         // 为相邻按钮同时缩放的过渡帧留间距，并在裁剪区域内预留放大余量。
         group.spacing = RowSpacing;
         group.padding = new RectOffset(4, Mathf.CeilToInt(RightPadding), Mathf.CeilToInt(VerticalPadding), Mathf.CeilToInt(VerticalPadding));
-        var fit = content.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
-        fit.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
-        var scroll = root.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();
-        scroll.viewport = viewport;
-        scroll.content = content;
-        scroll.horizontal = false;
-        scroll.vertical = true;
-        scroll.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
         scroll.scrollSensitivity = RowHeight;
         return scroll;
     }

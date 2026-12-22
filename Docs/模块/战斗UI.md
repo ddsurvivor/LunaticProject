@@ -1,5 +1,22 @@
 # 战斗 UI
 
+<a name="b117-hud"></a>
+## B117 战斗指示
+
+- [IndicatorLine](../../Assets/Resources/Battle/IndicatorLine.prefab) 用于范围、移动落点、敌方路径、击退预览、装置、部署和训练标记。玩家路径和敌人仇恨线沿用原有 LineRenderer。金色虚线表示移动，菱形表示目的地，绿色盾形表示掩体。红色仇恨线的白色亮段从敌人移向目标，保留移动预览时的呼吸效果。
+- [IndicatorDisc](../../Assets/Resources/Battle/IndicatorDisc.prefab) 承载底圈和区域填色。[PieceOutline](../../Assets/Resources/Battle/PieceOutline.prefab) 随原棋子帧描边。友方蓝、敌方红、当前我方行动者金色。技能范围按施法者使用白色或红色虚线，目标圈按目标阵营着色，无效准星置灰。投掷弧线只连接施法位置和既有选点，保持原有范围采样、宽度配置与目标判定。
+- 切图包没有独立路径组件。[RangeOutline](../../Assets/Resources/Battle/RangeOutline.shader) 处理虚线、淡光、填色和遮挡淡显。运行时只实例化预制体或更新既有渲染器，检查本页时同时核对切换技能、关闭预览、角色隐藏后的残留。
+
+## B117 战斗 HUD
+
+以 1920×1080 为布局基准。以下为当前模板，旧版 120 宽姓名板及运行时补建控件的描述由本节更新。
+
+- 左上 [SpeedTimeline](../../Assets/Resources/UI/SpeedTimeline.prefab) 读取战斗回合和行动顺序，当前头像预留强调框空间，溢出数值使用模板内文本。右上 [BattleTimeControls](../../Assets/Resources/UI/BattleTimeControls.prefab) 绑定快进、设置及隐藏挂点。共享设置预制体的 ActivePause 默认禁用，战斗入口启用。
+- [PieceOverheadStatus](../../Assets/Resources/UI/PieceOverheadStatus.prefab) 采用 173 宽姓名板，玩家保留行动点，敌人和护盾使用短底图。状态行最多显示 6 格，更多条目在 [BattleOverheadStatus](../../Assets/Resources/UI/BattleOverheadStatus.prefab) 中每页显示 3 条。保留头顶投影、屏幕偏移和伤害预览。
+- [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 PieceInfo 与 burstPanel 共同组成左下角色信息区，保留聚能按钮及原有进度绑定。SkillNameDisplay 预置提示框。右下 LogPanel 使用预置滚动区，点击标题可折叠或展开，折叠期间继续记录。
+- 行动主菜单和二级菜单实例化 [BattleActionMenu](../../Assets/Resources/UI/BattleActionMenu.prefab)，列表行复用 ActionButton 预制体。开场遮罩优先使用预置 CanvasGroup，附加界面缺少该组件时暂时缩放隐藏，开场结束恢复。
+
+
 骰子检定使用共用的 `DicePanel.prefab`。战斗和两版剧本阅读器让根节点、`blur` 和成败遮罩四边拉伸，偏移为零。骰子、按数量变宽的底板和结果文字各自保留四分之一缩放。调整内容大小时保持根节点缩放为 1，避免整屏背景跟着缩小。
 
 B85第一部分（2026-11-28）：苹果树报警确认复用`Resources/UI/BattleResultWindow`及`BattleFinishPanel`，独立实例显示“触发警报”，隐藏重开按钮，仅保留“确认”。独立`ActivePause`暂停，世界输入及Esc菜单在报警期间阻塞；确认回调成功才关闭，连点只消费一次，普通胜败窗口保留原两按钮及业务绑定。报警窗口不触发胜负、奖励或自动整场重开；实际画面及边界见结果页。

@@ -4,25 +4,64 @@ using UnityEngine;
 /// <summary>范围与路径共用的颜色和深度材质；运行时实例由调用者释放。</summary>
 public static class BattleRangeStyle
 {
-    public static readonly Color Move = new Color(0.18f, 0.82f, 1f, 0.9f);
-    public static readonly Color Attack = new Color(1f, 0.43f, 0.18f, 0.95f);
-    public static readonly Color Skill = new Color(0.75f, 0.46f, 1f, 0.95f);
-    public static readonly Color Support = new Color(0.3f, 1f, 0.55f, 0.95f);
-    public static readonly Color Unavailable = new Color(0.65f, 0.69f, 0.73f, 0.65f);
+    public static readonly Color Move = new Color32(255, 182, 50, 255);
+    public static readonly Color Ally = new Color32(84, 213, 255, 255);
+    public static readonly Color Attack = new Color32(255, 99, 77, 255);
+    public static readonly Color Support = new Color32(86, 223, 175, 255);
+    public static readonly Color Unavailable = new Color32(166, 176, 186, 166);
+    private static readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
+
+    /// <summary>实例化已配置的战场线，路径和范围使用世界单位平铺虚线。</summary>
+    public static LineRenderer CreateLine(Transform parent, string name, bool dashed = false)
+    {
+        var line = Object.Instantiate(Resources.Load<LineRenderer>("Battle/IndicatorLine"), parent, false);
+        line.name = name;
+        if (dashed) SetDashed(line);
+        return line;
+    }
+
+    /// <summary>切换复用线段的虚线、柔边和实心准星样式。</summary>
+    public static void SetDashed(LineRenderer line, bool soft = false, bool solid = false)
+    {
+        line.textureMode = LineTextureMode.Tile;
+        properties.Clear();
+        properties.SetFloat("_Dash", solid ? 0 : 2f);
+        properties.SetFloat("_Soft", soft ? 1 : 0);
+        line.SetPropertyBlock(properties);
+    }
+
+    /// <summary>复用场景中的敌人目标线，保留每条线各自的呼吸动画。</summary>
+    public static void SetThreat(LineRenderer line)
+    {
+        line.sharedMaterial = Resources.Load<Material>("Battle/Indicator");
+        line.textureMode = LineTextureMode.Stretch;
+        line.startColor = line.endColor = Attack;
+        line.widthMultiplier = 0.09f;
+        properties.Clear();
+        properties.SetFloat("_Flow", 1);
+        line.SetPropertyBlock(properties);
+    }
+
+    /// <summary>圆盘只负责填色，位置和半径取自战斗规则。</summary>
+    public static void ShowDisc(ref MeshRenderer disc, Transform parent, Vector3 center, float radius, Color color, bool fillOnly = false)
+    {
+        if (disc == null)
+            disc = Object.Instantiate(Resources.Load<MeshRenderer>("Battle/IndicatorDisc"), parent, false);
+        disc.transform.SetPositionAndRotation(center, Quaternion.Euler(90, 0, 0));
+        var scale = parent.lossyScale;
+        disc.transform.localScale = new Vector3(2 * radius / Mathf.Max(.001f, Mathf.Abs(scale.x)),
+            2 * radius / Mathf.Max(.001f, Mathf.Abs(scale.z)), 1);
+        properties.Clear();
+        properties.SetColor("_DiscColor", color);
+        properties.SetFloat("_FillOnly", fillOnly ? 1 : 0);
+        disc.SetPropertyBlock(properties);
+        disc.gameObject.SetActive(true);
+    }
 
     /// <summary>创建范围与路径共用样式的独占材质，由调用者在销毁时释放。</summary>
     public static Material CreateMaterial()
     {
         return new Material(Resources.Load<Shader>("Battle/RangeOutline")) { name = "BattleRangeRuntime" };
-    }
-
-    /// <summary>按技能的支援和进攻语义选择颜色，不改写目标关系。</summary>
-    public static Color ForSkill(SkillPack skill)
-    {
-        if (skill.target == SkillTarget.Ally || skill.target == SkillTarget.AllyBody || skill.target == SkillTarget.Self ||
-            SkillTargeting.IsSupportArea(skill))
-            return Support;
-        return BattleRelations.IsOffensive(skill) ? Attack : Skill;
     }
 
     /// <summary>为世界坐标范围线、路径和标记设置相同宽度及深度材质。</summary>
@@ -47,6 +86,7 @@ public partial class RangeUI
     private Material rangeMaterial; // 此范围实例独占，销毁时释放。
     private readonly List<LineRenderer> outlines = new List<LineRenderer>();
     private int outlineCount;
+    private MeshRenderer areaDisc;
     private LineRenderer destinationMarker;
     private readonly List<Vector3> outlinePoints = new List<Vector3>(100);
     private const float SurfaceOffset = 0.08f; // 米；与路径、准星使用相同离地高度。
@@ -58,6 +98,8 @@ public partial class RangeUI
         // 运行时复制模板时不继承模板的绘线实例。
         foreach (var line in GetComponentsInChildren<LineRenderer>(true))
             if (line.name.StartsWith("RangeOutline") || line.name == "MoveDestination") { line.gameObject.SetActive(false); Destroy(line.gameObject); }
+        foreach (var mesh in GetComponentsInChildren<MeshRenderer>(true))
+            if (mesh.name == "IndicatorDisc(Clone)") { mesh.gameObject.SetActive(false); Destroy(mesh.gameObject); }
         // 保留旧节点供警戒方向与落点接口使用，关闭旧填充，避免图片尺寸改变实际几何。
         foreach (var root in new[] { circle, attackCircle, skillCircle, grenadeCircle, fanRoot, arcRoot, moveIcon, attackIcon, skillIcon })
         {
@@ -114,7 +156,7 @@ public partial class RangeUI
         else
         {
             var skill = _curSkillPack;
-            Color color = BattleRangeStyle.ForSkill(skill);
+            Color color = isPlayerRange ? Color.white : BattleRangeStyle.Attack;
             bool valid = _curTargets.Count > 0 || skill.target == SkillTarget.Area;
             Color aimColor = valid ? color : BattleRangeStyle.Unavailable;
             Tint(skillIcon, aimColor);
@@ -139,10 +181,15 @@ public partial class RangeUI
                     break;
                 case RangeType.Grenade:
                     Ring(origin, _curRange, boundary);
+                    BattleRangeStyle.ShowDisc(ref areaDisc, transform, _selectionPosition + Vector3.up * SurfaceOffset,
+                        skill.explodeRadius, aimColor, true);
                     Ring(_selectionPosition, skill.explodeRadius, aimColor);
                     break;
                 case RangeType.Nova:
-                    Ring(origin, skill.explodeRadius > 0 ? skill.explodeRadius : skill.rangeValue, aimColor);
+                    float novaRadius = skill.explodeRadius > 0 ? skill.explodeRadius : skill.rangeValue;
+                    BattleRangeStyle.ShowDisc(ref areaDisc, transform, origin + Vector3.up * SurfaceOffset,
+                        novaRadius, aimColor, true);
+                    Ring(origin, novaRadius, aimColor);
                     break;
                 case RangeType.Fan:
                     Sector(origin, forward, Mathf.Min(1f, skill.rangeValue), skill.rangeValue, skill.rangeAgle / 2f, color);
@@ -156,9 +203,27 @@ public partial class RangeUI
                     break;
             }
             if (skill.target != SkillTarget.Self && skill.rangeType != RangeType.Nova)
-                Ring(_selectionPosition, 0.18f, aimColor);
+            {
+                outlinePoints.Clear();
+                for (int i = 0; i <= 4; i++)
+                    outlinePoints.Add(_selectionPosition + Vector3.up * SurfaceOffset +
+                        Quaternion.AngleAxis(i * 90, Vector3.up) * Vector3.forward * .18f);
+                DrawOutline(aimColor, .09f, true);
+                if (skill.rangeType == RangeType.Grenade)
+                {
+                    outlinePoints.Clear();
+                    for (int i = 0; i <= 24; i++)
+                    {
+                        float t = i / 24f;
+                        outlinePoints.Add(Vector3.Lerp(origin, _selectionPosition, t) +
+                            Vector3.up * (SurfaceOffset + 8 * t * (1 - t)));
+                    }
+                    DrawOutline(aimColor, .09f);
+                }
+            }
             foreach (var target in _curTargets)
-                if (target != null) Ring(target.transform.position, 0.55f, color);
+                if (target != null) Ring(target.transform.position, 0.55f,
+                    target.isPlayerPiece ? BattleRangeStyle.Ally : BattleRangeStyle.Attack);
         }
         for (int i = outlineCount; i < outlines.Count; i++) outlines[i].gameObject.SetActive(false);
     }
@@ -192,21 +257,19 @@ public partial class RangeUI
         DrawOutline(color);
     }
 
-    private void DrawOutline(Color color)
+    private void DrawOutline(Color color, float? width = null, bool solid = false)
     {
         if (outlineCount == outlines.Count)
         {
-            var node = new GameObject("RangeOutline" + outlineCount);
-            node.transform.SetParent(transform, false);
-            var line = node.AddComponent<LineRenderer>();
-            BattleRangeStyle.Configure(line, rangeMaterial, color);
+            var line = BattleRangeStyle.CreateLine(transform, "RangeOutline" + outlineCount);
             outlines.Add(line);
         }
         var outline = outlines[outlineCount++];
         outline.gameObject.SetActive(true);
         // 范围线会在技能瞄准与普通范围间复用，每次绘制按当前用途恢复宽度。
-        outline.widthMultiplier = Mathf.Max(0.01f,
+        outline.widthMultiplier = width ?? Mathf.Max(0.01f,
             circle.activeSelf ? moveRangeLineWidth : skillRangeLineWidth);
+        BattleRangeStyle.SetDashed(outline, !width.HasValue, solid);
         outline.startColor = outline.endColor = color;
         outline.positionCount = outlinePoints.Count;
         for (int i = 0; i < outlinePoints.Count; i++) outline.SetPosition(i, outlinePoints[i]);
@@ -217,10 +280,7 @@ public partial class RangeUI
         PreparePresentation();
         if (destinationMarker == null)
         {
-            var node = new GameObject("MoveDestination");
-            node.transform.SetParent(transform, false);
-            destinationMarker = node.AddComponent<LineRenderer>();
-            BattleRangeStyle.Configure(destinationMarker, rangeMaterial, BattleRangeStyle.Move);
+            destinationMarker = BattleRangeStyle.CreateLine(transform, "MoveDestination");
         }
         destinationMarker.gameObject.SetActive(_isShowMoveIcon);
         destinationMarker.startColor = destinationMarker.endColor =
@@ -248,6 +308,7 @@ public partial class RangeUI
 
     private void HideRangePresentation()
     {
+        if (areaDisc != null) areaDisc.gameObject.SetActive(false);
         foreach (var line in outlines) if (line != null) line.gameObject.SetActive(false);
         if (destinationMarker != null) destinationMarker.gameObject.SetActive(false);
     }

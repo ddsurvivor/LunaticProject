@@ -172,6 +172,7 @@ public partial class RangeUI : MonoBehaviour
     {
         _owner = owner;
         isPlayerRange = owner != null && owner.isPlayerPiece;
+        Tint(selectCircle, isPlayerRange ? BattleRangeStyle.Move : BattleRangeStyle.Attack);
     }
 
     public void Update()

@@ -76,9 +76,11 @@ public class HitInfoPanel : MonoBehaviour
         rect.pivot = new Vector2(.5f, 0);
         rect.anchoredPosition3D = new Vector3(0, 6, 0);
         var group = copy.GetComponent<CanvasGroup>();
-        if (group == null) group = copy.gameObject.AddComponent<CanvasGroup>();
-        group.alpha = 1;
-        group.blocksRaycasts = group.interactable = false;
+        if (group != null)
+        {
+            group.alpha = 1;
+            group.blocksRaycasts = group.interactable = false;
+        }
         foreach (var graphic in copy.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) graphic.raycastTarget = false;
         if (copy.critRateText != null) copy.critRateText.gameObject.SetActive(false);
         return copy;

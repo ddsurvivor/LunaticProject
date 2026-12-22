@@ -36,6 +36,7 @@ public class MoveManager : MonoBehaviour
         if (pathRenderer != null)
         {
             BattleRangeStyle.Configure(pathRenderer, pathMaterial, BattleRangeStyle.Move);
+            BattleRangeStyle.SetDashed(pathRenderer);
         }
     }
 
@@ -584,10 +585,8 @@ public class MoveManager : MonoBehaviour
         }
         if (enemyMovePath == null)
         {
-            var node = new GameObject("EnemyMovePath");
-            node.transform.SetParent(transform, false);
-            enemyMovePath = node.AddComponent<LineRenderer>();
-            BattleRangeStyle.Configure(enemyMovePath, pathMaterial, BattleRangeStyle.Attack);
+            enemyMovePath = BattleRangeStyle.CreateLine(transform, "EnemyMovePath", true);
+            enemyMovePath.startColor = enemyMovePath.endColor = BattleRangeStyle.Attack;
         }
         enemyMovePath.gameObject.SetActive(true);
         enemyMovePath.positionCount = path.corners.Length;

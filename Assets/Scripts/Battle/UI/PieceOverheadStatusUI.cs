@@ -32,6 +32,8 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Image healthTrack, factionAccent;
     [SerializeField] private BattleHealthBarStyle style;
     [SerializeField] private bool applySharedStyle = true; // 关闭后允许 prefab 变体独立调整字体和面板外观。
+    [SerializeField] private UnityEngine.UI.Image plate;
+    [SerializeField] private Sprite noActionPlate;
     [SerializeField] private bool showFullHealth;
     [SerializeField, Min(0)] private float headHeightOverride; // 0优先使用棋子锚点，缺失时回退美术边界；护盾可独立指定高度。
     [SerializeField, Min(1)] private int maximumNameSize = 12;
@@ -46,6 +48,7 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
 #if UNITY_EDITOR
     private Sprite constructionFill;
 #endif
+    private int lastHealth = -1, lastMaxHealth = -1;
     private string fullTitle; // 名称未变时不重复测量字体宽度。
     [SerializeField] private ActionPointPipsUI pips;
     private readonly HealthBarFillAnimation healthAnimation = new();
@@ -71,6 +74,18 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
         {
             Debug.LogError("头顶状态 prefab 缺少必要绑定，请修复模板引用。", this);
             return false;
+        }
+        // 预制体默认显示行动点，敌人和护盾使用较短的姓名板。
+        if (plate != null && !piece.isPlayerPiece)
+        {
+            plate.sprite = noActionPlate;
+            plate.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 37);
+            factionAccent.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 37);
+            pips.gameObject.SetActive(false);
+            singleRowHeight -= emptyHeight - 37;
+            emptyHeight = 37;
+            foreach (var cell in cells)
+                ((RectTransform)cell.transform).anchoredPosition += Vector2.up * 17;
         }
         layer = owner;
         Piece = piece;
@@ -232,7 +247,14 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
         factionAccent.color = color;
         bar.color = Piece.isPlayerPiece ? GameConst.UIColors.Health : GameConst.UIColors.Enemy;
         healthAnimation.Update(bar, shadow, attr.MaxHealth > 0 ? (float)attr.CurHealth / attr.MaxHealth : 0f, Piece);
-        pips.SetPoints(Mathf.Min(24, attr.CurMovePoint), Mathf.Min(24, attr.MaxMovePoint));
+        if (pips.gameObject.activeSelf)
+            pips.SetPoints(Mathf.Min(24, attr.CurMovePoint), Mathf.Min(24, attr.MaxMovePoint));
+        if (plate != null && (lastHealth != attr.CurHealth || lastMaxHealth != attr.MaxHealth))
+        {
+            lastHealth = attr.CurHealth;
+            lastMaxHealth = attr.MaxHealth;
+            healthText.text = $"{lastHealth}/{lastMaxHealth}";
+        }
         var old = Piece is EnemyController controller ? controller.enemyCanvas?.hpBarUI : attr.hpBarUI;
         bool preview = old != null && old.HasDamagePreview;
         var shieldPreview = (Piece as RangeBarrier)?.ReadPreview();
@@ -319,7 +341,8 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
         if (pips != null) pips.ResetPresentation();
     }
 
-    internal static RectTransform Box(string name, Transform parent, float x, float y, float width, float height)
+#if UNITY_EDITOR
+    private static RectTransform Box(string name, Transform parent, float x, float y, float width, float height)
     {
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(parent, false);
@@ -329,7 +352,6 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
         rect.sizeDelta = new Vector2(width, height);
         return rect;
     }
-#if UNITY_EDITOR
     private UnityEngine.UI.Image Image(string name, float x, float y, float width, float height, Color color, Transform parent = null)
     {
         var image = Box(name, parent != null ? parent : Rect, x, y, width, height).gameObject.AddComponent<UnityEngine.UI.Image>();

@@ -9,9 +9,11 @@ public sealed class BattleTimeControls : MonoBehaviour
     private TimeManager clock;
     private BattleManager battle;
     private SettingPanel settings;
-    private UnityEngine.UI.Toggle toggle;
-    private UnityEngine.UI.Text speedText;
-    private BattleTimeControlIcon arrow;
+    [SerializeField] private UnityEngine.UI.Toggle toggle;
+    [SerializeField] private UnityEngine.UI.Text speedText;
+    [SerializeField] private BattleTimeControlIcon arrow;
+    [SerializeField] private UnityEngine.UI.Button settingsButton;
+    [SerializeField] private Transform staging; // 隐藏的挂点，设置窗口首次激活前先绑定暂停。
     private KeyCode shortcut;
     private float holdThreshold; // 真实秒数，不受战斗倍率影响。
     private bool pressing;
@@ -23,10 +25,13 @@ public sealed class BattleTimeControls : MonoBehaviour
     public static BattleTimeControls Create(Canvas canvas, UIManager manager, SettingPanel settingsPrefab,
         KeyCode key, float threshold)
     {
-        var root = Rect("BattleTimeControls", canvas.transform, new Vector2(152, 60));
-        root.anchorMin = root.anchorMax = root.pivot = Vector2.one;
-        root.anchoredPosition = new Vector2(-18, -18);
-        var controls = root.gameObject.AddComponent<BattleTimeControls>();
+        var prefab = Resources.Load<BattleTimeControls>("UI/BattleTimeControls");
+        if (prefab == null)
+        {
+            Debug.LogError("战斗时间控件预制体缺失", manager);
+            return null;
+        }
+        var controls = Instantiate(prefab, canvas.transform, false);
         controls.ui = manager;
         controls.clock = BattleScene.Ins.TM;
         controls.battle = BattleScene.Ins.BM;
@@ -36,17 +41,14 @@ public sealed class BattleTimeControls : MonoBehaviour
         if (controls.settings == null && settingsPrefab != null)
         {
             // 先在隐藏父级中实例化，确保 ActivePause 在窗口首次启用前已就绪。
-            var staging = Rect("SettingsStaging", canvas.transform, Vector2.zero);
-            staging.gameObject.SetActive(false);
-            controls.settings = Instantiate(settingsPrefab, staging, false);
+            controls.settings = Instantiate(settingsPrefab, controls.staging, false);
             controls.settings.gameObject.SetActive(false);
             controls.settings.transform.SetParent(canvas.transform, false);
-            Destroy(staging.gameObject);
         }
         if (controls.settings != null)
         {
-            if (controls.settings.GetComponent<ActivePause>() == null)
-                controls.settings.gameObject.AddComponent<ActivePause>();
+            if (controls.settings.TryGetComponent<ActivePause>(out var pause))
+                pause.enabled = true;
             // AVG 由外层入口负责返回；战斗实例启用 prefab 内已有的关闭按钮。
             foreach (var close in controls.settings.GetComponentsInChildren<CustomAdvancedButton>(true))
                 if (close.name == "closeBtn")
@@ -68,59 +70,11 @@ public sealed class BattleTimeControls : MonoBehaviour
                 }
         }
 
-        var fast = Rect("FastForward", root, new Vector2(72, 60));
-        fast.anchoredPosition = new Vector2(-40, 0);
-        var background = fast.gameObject.AddComponent<UnityEngine.UI.Image>();
-        background.color = new Color(.055f, .085f, .11f, .96f);
-        controls.toggle = fast.gameObject.AddComponent<UnityEngine.UI.Toggle>();
-        controls.toggle.targetGraphic = background;
-        controls.toggle.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
-        controls.arrow = Icon(fast, false);
-        controls.arrow.rectTransform.anchoredPosition = new Vector2(0, 7);
-        var label = Rect("Speed", fast, new Vector2(64, 20));
-        label.anchoredPosition = new Vector2(0, -17);
-        controls.speedText = label.gameObject.AddComponent<UnityEngine.UI.Text>();
-        controls.speedText.font = manager.pieceInfoPanel.GetComponentInChildren<UnityEngine.UI.Text>(true).font;
-        controls.speedText.fontSize = 16;
-        controls.speedText.horizontalOverflow = HorizontalWrapMode.Overflow;
-        controls.speedText.verticalOverflow = VerticalWrapMode.Overflow;
-        controls.speedText.alignment = TextAnchor.MiddleCenter;
-        controls.speedText.raycastTarget = false;
         controls.toggle.onValueChanged.AddListener(controls.ToggleSpeed);
-
-        var gear = Rect("Settings", root, new Vector2(60, 60));
-        gear.anchoredPosition = new Vector2(36, 0);
-        var gearBackground = gear.gameObject.AddComponent<UnityEngine.UI.Image>();
-        gearBackground.color = background.color;
-        var button = gear.gameObject.AddComponent<UnityEngine.UI.Button>();
-        button.targetGraphic = gearBackground;
-        button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
-        button.interactable = controls.settings != null;
-        Icon(gear, true);
-        button.onClick.AddListener(controls.OpenSettings);
+        controls.settingsButton.interactable = controls.settings != null;
+        controls.settingsButton.onClick.AddListener(controls.OpenSettings);
         controls.RefreshVisual();
         return controls;
-    }
-
-    private static RectTransform Rect(string name, Transform parent, Vector2 size)
-    {
-        var node = new GameObject(name, typeof(RectTransform));
-        node.layer = parent.gameObject.layer;
-        node.transform.SetParent(parent, false);
-        var rect = (RectTransform)node.transform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
-        rect.sizeDelta = size;
-        return rect;
-    }
-
-    private static BattleTimeControlIcon Icon(Transform parent, bool gear)
-    {
-        var rect = Rect("Icon", parent, new Vector2(34, 30));
-        var icon = rect.gameObject.AddComponent<BattleTimeControlIcon>();
-        icon.IsGear = gear;
-        icon.raycastTarget = false;
-        icon.color = new Color(.94f, .94f, .87f);
-        return icon;
     }
 
     private bool Running => battle != null && battle.IsBattleRunning &&
@@ -212,7 +166,7 @@ public sealed class BattleTimeControls : MonoBehaviour
     {
         bool fast = clock.IsFastForward;
         toggle.SetIsOnWithoutNotify(fast);
-        speedText.text = fast ? "3×" : "1×";
+        speedText.text = fast ? "倍速 3×" : "倍速 1×";
         arrow.color = fast ? new Color(1f, .76f, .28f) : new Color(.94f, .94f, .87f);
         speedText.color = arrow.color;
     }

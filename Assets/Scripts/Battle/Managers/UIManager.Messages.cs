@@ -18,21 +18,6 @@ public partial class UIManager
         {
             skillNameDisplay.SetParent(messageCanvas.transform, false);
             PlaceMessageRect(skillNameDisplay, new Vector2(.5f, 1), new Vector2(0, -270), new Vector2(500, 64));
-            skillNamText.transform.SetParent(skillNameDisplay, false);
-            foreach (var graphic in skillNameDisplay.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
-            { graphic.raycastTarget = false; if (graphic != skillNamText) graphic.enabled = false; }
-            var background = skillNameDisplay.GetComponent<UnityEngine.UI.Image>();
-            if (background == null) background = skillNameDisplay.gameObject.AddComponent<UnityEngine.UI.Image>();
-            background.enabled = true; background.raycastTarget = false; background.color = new Color(.055f, .085f, .11f, .94f);
-            var frame = MakeRect("MessageFrame", skillNameDisplay, new Vector2(500, 64)).gameObject.AddComponent<BattlePanelFrame>();
-            frame.color = new Color(.85f, .66f, .3f); frame.raycastTarget = false;
-            skillNamText.transform.SetAsLastSibling();
-            if (skillNamText != null)
-            {
-                skillNamText.rectTransform.anchorMin = Vector2.zero; skillNamText.rectTransform.anchorMax = Vector2.one;
-                skillNamText.rectTransform.offsetMin = new Vector2(12, 4); skillNamText.rectTransform.offsetMax = new Vector2(-12, -4);
-                skillNamText.fontStyle = FontStyle.Normal; skillNamText.fontSize = 22; skillNamText.alignment = TextAnchor.MiddleCenter;
-            }
             skillNameDisplay.gameObject.SetActive(false);
         }
         if (NotificationRect != null)
@@ -44,7 +29,7 @@ public partial class UIManager
         {
             var rect = logPanel.transform as RectTransform;
             rect.SetParent(messageCanvas.transform, false);
-            PlaceMessageRect(rect, new Vector2(1, 0), new Vector2(-18, 180), new Vector2(420, 300));
+            PlaceMessageRect(rect, new Vector2(1, 0), new Vector2(-32, 16), new Vector2(248, 192));
             logPanel.EnsureScrolling();
             logPanel.ClearLog();
         }

@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 
 public partial class UIManager
 {
+    [SerializeField] private RectTransform windowStaging; // 预置的隐藏挂点，绑定完成后再显示窗口。
     private GameObject resultOverlay;
     private GameObject pauseOverlay;
     private readonly List<ActivePause> pauseWindows = new List<ActivePause>();
@@ -17,30 +18,17 @@ public partial class UIManager
     private void InitializeWindows()
     {
         if (resultOverlay != null) return;
-        foreach (var entry in keyPanelDic)
-            if (entry.Value != null && entry.Value.GetComponent<ActivePause>() == null)
-                entry.Value.AddComponent<ActivePause>();
         var canvas = pieceInfoPanel.GetComponentInParent<Canvas>().rootCanvas;
         InitializePauseWindow(canvas.transform);
         InitializeResultWindow(canvas.transform);
     }
 
-    private RectTransform MakeRect(string name, Transform parent, Vector2 size)
-    {
-        var go = new GameObject(name, typeof(RectTransform)); go.transform.SetParent(parent, false);
-        var rect = (RectTransform)go.transform; rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
-        rect.sizeDelta = size; return rect;
-    }
-
     // 模板即使被手动设为启用，也要在绑定前保持停用，避免提前取得暂停。
     private T InstantiateWindow<T>(T prefab, Transform parent) where T : Component
     {
-        var staging = MakeRect("WindowStaging", parent, Vector2.zero);
-        staging.gameObject.SetActive(false);
-        var view = Instantiate(prefab, staging, false);
+        var view = Instantiate(prefab, windowStaging, false);
         view.gameObject.SetActive(false);
         view.transform.SetParent(parent, false);
-        Destroy(staging.gameObject);
         return view;
     }
 

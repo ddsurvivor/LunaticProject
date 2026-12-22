@@ -18,6 +18,7 @@ public class EnemyAttackIndicator : MonoBehaviour
     {
         if (lineRenderer == null || target == null) return;
 
+        BattleRangeStyle.SetThreat(lineRenderer);
         // 确保物体已激活
         lineRenderer.gameObject.SetActive(true);
 

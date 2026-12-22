@@ -77,8 +77,6 @@ public class NotificationManager : MonoBehaviour
             go.SetActive(false);
             NotificationItem item = go.GetComponent<NotificationItem>();
             
-            // 确保预制体上有 CanvasGroup
-            if (go.GetComponent<CanvasGroup>() == null) go.AddComponent<CanvasGroup>();
             
             pool.Add(item);
         }
@@ -88,8 +86,6 @@ public class NotificationManager : MonoBehaviour
             go.SetActive(false);
             NotificationItem item = go.GetComponent<NotificationItem>();
             
-            // 确保预制体上有 CanvasGroup
-            if (go.GetComponent<CanvasGroup>() == null) go.AddComponent<CanvasGroup>();
             
             expPool.Add(item);
         }

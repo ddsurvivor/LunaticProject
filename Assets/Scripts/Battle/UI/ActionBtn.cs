@@ -167,13 +167,14 @@ public sealed class ActionBtn : MonoBehaviour, IPointerEnterHandler, IPointerExi
     {
         if (background == null) return;
         bool selected = expanded || pressed;
-        background.color = selected ? GameConst.UIColors.SurfaceInset : hovered && available
-            ? GameConst.UIColors.Surface : GameConst.UIColors.Background;
-        outline.color = selected ? GameConst.UIColors.Accent : hovered && available
-            ? GameConst.UIColors.Ally : available ? GameConst.UIColors.Border : GameConst.UIColors.Disabled;
-        actionNameText.color = available ? GameConst.UIColors.Text : GameConst.UIColors.TextMuted;
-        costText.color = available ? GameConst.UIColors.Ally : GameConst.UIColors.Disabled;
-        arrow.color = expanded ? GameConst.UIColors.Accent : available ? GameConst.UIColors.Text : GameConst.UIColors.Disabled;
+        // 同一底板上的操作行仅在悬停、按下或展开时着色。
+        bool highlight = selected || hovered && available;
+        background.color = selected ? (Color)GameConst.UIColors.Accent
+            : highlight ? (Color)GameConst.UIColors.Surface : Color.clear;
+        outline.color = highlight ? (Color)GameConst.UIColors.Accent : Color.clear;
+        Color ink = selected ? GameConst.UIColors.Background
+            : available ? GameConst.UIColors.Accent : GameConst.UIColors.TextMuted;
+        actionNameText.color = costText.color = arrow.color = ink;
         float target = available && hovered && !expanded ? hoverScale : 1f;
         if (!Mathf.Approximately(scaleTarget, target))
         {

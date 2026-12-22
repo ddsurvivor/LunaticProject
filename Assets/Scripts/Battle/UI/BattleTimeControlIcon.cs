@@ -4,7 +4,7 @@ using UnityEngine;
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class BattleTimeControlIcon : UnityEngine.UI.MaskableGraphic
 {
-    public bool IsGear { get; set; }
+    [SerializeField] private bool isGear;
 
     protected override void OnPopulateMesh(UnityEngine.UI.VertexHelper mesh)
     {
@@ -12,7 +12,7 @@ public sealed class BattleTimeControlIcon : UnityEngine.UI.MaskableGraphic
         var rect = GetPixelAdjustedRect();
         Vector2 center = rect.center;
         float radius = Mathf.Min(rect.width, rect.height) * .5f;
-        if (!IsGear)
+        if (!isGear)
         {
             for (int i = 0; i < 2; i++)
             {

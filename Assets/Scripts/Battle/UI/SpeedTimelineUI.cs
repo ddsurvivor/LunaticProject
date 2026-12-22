@@ -6,6 +6,8 @@ public sealed class SpeedTimelineUI : MonoBehaviour
 {
     [SerializeField] private RectTransform track; // 队列头像的横向显示区域。
     [SerializeField] private SpeedTimelineMarkerUI markerTemplate; // 隐藏的头像模板，运行时按棋子复制。
+    [SerializeField] private UnityEngine.UI.Text roundLabel;
+    private int displayedRound = -1;
     private BattleManager battle;
     private readonly Dictionary<PieceController, SpeedTimelineMarkerUI> markers = new();
     private readonly List<PieceController> removed = new();
@@ -42,6 +44,12 @@ public sealed class SpeedTimelineUI : MonoBehaviour
         {
             gameObject.SetActive(false);
             return;
+        }
+        // 回滚时同样从战斗管理器读取当前回合。
+        if (roundLabel != null && displayedRound != battle.TunrNumber)
+        {
+            displayedRound = battle.TunrNumber;
+            roundLabel.text = displayedRound.ToString("D2");
         }
         var participants = battle.SpeedParticipants();
         // 人数超过轨道容量时缩小头像，仍为当前者预留放大与间隔。
@@ -114,10 +122,15 @@ public sealed class SpeedTimelineUI : MonoBehaviour
             lanePieces[previous + 1] = piece;
         }
         if (lanePieces.Count == 0) return;
-        float spacing = track.rect.width / lanePieces.Count;
-        // 头像按真实行动顺序均匀排列，行动进度不再决定横坐标。
-        for (int i = 0; i < lanePieces.Count; i++)
-            markers[lanePieces[i]].Rect.anchoredPosition = new Vector2(-track.rect.width + spacing * (i + .5f), 0);
+        // 为当前头像两侧各留出强调框的额外宽度，避免压住回合和相邻头像。
+        float extra = lanePieces.Contains(battle.ActivePiece) ? markerTemplate.Rect.rect.width * markerScale * .75f : 0f;
+        float spacing = (track.rect.width - extra) / lanePieces.Count;
+        float x = -track.rect.width;
+        foreach (var piece in lanePieces)
+        {
+            float width = spacing + (piece == battle.ActivePiece ? extra : 0f);
+            markers[piece].Rect.anchoredPosition = new Vector2(x + width * .5f, 0);
+            x += width;
+        }
     }
-
 }

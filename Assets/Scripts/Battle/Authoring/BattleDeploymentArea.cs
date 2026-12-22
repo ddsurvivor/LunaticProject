@@ -32,7 +32,7 @@ public sealed class BattleDeploymentArea : BattlePlaceable
         if (visual != null) visual.enabled = visible;
         if (visible && sprite == null && fallbackOutline == null)
         {
-            fallbackOutline = gameObject.AddComponent<LineRenderer>();
+            fallbackOutline = BattleRangeStyle.CreateLine(transform, "DeploymentBoundary");
             fallbackMaterial = BattleRangeStyle.CreateMaterial();
             var outlineColor = color;
             outlineColor.a = 0.95f;
