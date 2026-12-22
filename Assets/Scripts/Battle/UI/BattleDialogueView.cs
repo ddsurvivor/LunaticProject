@@ -8,13 +8,11 @@ public sealed class BattleDialogueView : MonoBehaviour
     public TimeManager clock;
     public BattleDialogueManager dialogue;
     public UIManager ui;
-    public CustomAdvancedButton recordButton;
 
     private void Awake()
     {
         reader.UseUnscaledTime = true;
         reader.ReaderClosed += OnReaderClosed;
-        if (recordButton != null) recordButton.SetInteractable(false);
     }
 
     private void OnEnable()

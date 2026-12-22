@@ -117,6 +117,7 @@ public partial class 剧本System
         }
         currentTypewriter = frontTypewriter;
         frontTypewriter.播放文本(text, this);
+        RecordLine(当前说话人, text);
     }
 
     /// <summary>显示选项时隐藏前景正文，选择后恢复。</summary>

@@ -65,7 +65,10 @@ public class UITabController : MonoBehaviour
             int index = i; // 解决闭包陷阱
             if (tabs[i].tabButton != null)
             {
-                tabs[i].tabButton.GetComponent<CustomAdvancedButton>()?.onClickEvent.AddListener(() => SwitchTab(index, false));
+                if (tabs[i].tabButton.TryGetComponent<CustomAdvancedButton>(out var custom))
+                    custom.onClickEvent.AddListener(() => SwitchTab(index, false));
+                else if (tabs[i].tabButton.TryGetComponent<Button>(out var button))
+                    button.onClick.AddListener(() => SwitchTab(index, false));
                 // Unity序列化空对象须使用对象判空，不能用?.调用原生接口。
                 if (tabs[i].selected != null) tabs[i].selected.SetActive(false);
             }

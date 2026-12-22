@@ -15,14 +15,14 @@ B99[关卡流程测试设计](关卡流程测试.md)拟定通过正式推进入�
 | --- | --- | --- |
 | 01 主页 | StartScene / StartMenu / StartButton | title_logo_evernight、tile_grid_line、btn_home 三态。保留通关 CG 切换。继续旅程和读取存档均打开选档面板，退出英文用 EXIT GAME。 |
 | 02 地图节点与时间栏 | 大地图System、任务节点 | [任务节点预制体](../../Assets/Prefab/大地图/任务节点.prefab)使用 map_node_normal、map_node_selected、panel_map_detail_bg 和 btn_map_confirm/cancel。索引 0、1 共享常态图，保留索引 2 和自定义图。移入展开，刷新进度保留选中，取消恢复常态，确认沿用原剧情入口。左下角日期和时段预置在 `Playing/大地图Canvas/DownUI/timePanel`，复用 btn_home_pressed 切角底图，DaytimeSystem 更新文字，所有图文关闭射线检测。 |
-| 03 对话框 | 剧本System、BattleDialogueView | [剧本阅读器新](../../Assets/Prefab/UI/剧本阅读器新.prefab)预置对话底框、姓名、滚动条及五个功能按钮，正文与分支实例化 [AVG正文](../../Assets/Prefab/剧本/AVG正文.prefab)。新旧预制体预置所需按钮、排版和 CanvasGroup，新版打字机也已预置。Playing 与 AVG 的“记录”沿用存档页入口，战斗中禁用，记录页按 09 核对。 |
+| 03 对话框 | 剧本System、BattleDialogueView | [剧本阅读器新](../../Assets/Prefab/UI/剧本阅读器新.prefab)预置对话底框、姓名、滚动条及五个功能按钮，正文与分支实例化 [AVG正文](../../Assets/Prefab/剧本/AVG正文.prefab)。新旧预制体预置所需按钮、排版和 CanvasGroup，新版打字机也已预置。三个场景的“记录”入口见 09。 |
 | 04 设置 | SettingPanel | [SettingPanel 预制体](../../Assets/Prefab/UI/SettingPanel.prefab)共用中型底框、三态分页按钮、开关和右侧轨道。语言与分辨率的遮罩及选项按钮全部预置，按数组顺序读写存档索引，分辨率顺序与 DataManager.resolutionPresets 一致。保留一个粒子特效开关。 |
 | 05 存档 | SavePanel、SaveCell | [SavePanel](../../Assets/Prefab/UI/SavePanel.prefab) 内预置 [SaveCell](../../Assets/Prefab/UI/SaveCell.prefab)，首屏 6 行。与[发行存档配置](发行构建.md)一致，启用 01–10，停用旧的第 11 行。按 index 绑定进度，空槽隐藏载入。StartScene 的 loadOnly 开启，仅可读取。队伍面板保留保存与载入。 |
 | 06 HUD | 战斗 UIManager | [战斗 HUD](战斗UI.md#b117-hud) 预置回合和队列、快进与设置、姓名板、角色与聚能、行动菜单、技能提示、状态详情和日志。 |
 | 07 战斗指示 | [战斗UI](战斗UI.md) | 已用线条、圆盘和描边预制体替换，复用场景路径及仇恨线。完整关卡待验收。 |
 | 08 教学 | TutorialUI | 战斗、Playing、AVG 共用 [TutorialPanel](../../Assets/Prefab/UI/TutorialPanel.prefab)。1448×822 中型弹窗预置插图、无图正文、翻页与完成按钮。截图按原比例显示，超过三页只显示数字页码。训练目标条实例化 [SpaceStationTrainingHint](../../Assets/Resources/UI/SpaceStationTrainingHint.prefab)，不拦截点击。 |
-| 09 剧情记录 | 剧本System、记录面板 | log 条目与分割线，保留历史文本和滚动。 |
-| 10 随身物资 | 角色配置、物品格 | panel_modal_large_bg、shop_and_item、btn_subtab，绑定分类、数量与详情。 |
+| 09 剧情记录 | 剧本System、记录面板 | Playing、AVG 与战斗阅读器共用 [StoryHistoryPanel](../../Assets/Resources/UI/StoryHistoryPanel.prefab) 与 [StoryHistoryRow](../../Assets/Resources/UI/StoryHistoryRow.prefab)。记录本轮生成的正文、前景字幕和已选分支，按剧本资源名分组，跳过未展示行。角色按姓名匹配行动条头像，缺图时显示文档图标。打开定位最新条目，暂停推进，返回保留原播放模式和选项。设置新剧本时清空，跨表跳转保留，不写存档。 |
+| 10 随身物资 | 角色配置、物品格 | [TeamPanel](../../Assets/Prefab/UI/TeamPanel.prefab) 侧栏“物资”打开仓库。[SuppliesPanel](../../Assets/Resources/UI/SuppliesPanel.prefab) 复用 [SuppliesCell](../../Assets/Resources/UI/SuppliesCell.prefab)，每行五格，按消耗品、插件、材料分组，未分类道具保留在全部物资。合计显示占用格数和总件数，含已装配插件副本。只读检视与使用说明不扣库存，实际使用由战斗行动菜单处理。顶部属性加点与模因装配页签预留至 11、14，战斗快捷背包与交易页独立。 |
 | 11 属性加点 | SkillPointPanel | roster_and_meme 队员卡、属性进度和加减操作。 |
 | 12 买入、13 售出 | MarketSystem、InventoryPanel、MarketItemCell | shop_and_item、btn_subtab、currency。分别验证双方库存和结算。 |
 | 14 模因装配 | MemeLoadoutPanel | roster_and_meme、icons/meme，保留槽位与装配状态。 |
@@ -98,4 +98,4 @@ B94将遮罩范围改为战斗Canvas的直系子界面，覆盖场景中的`Burs
 - 新增 `BattleDialogueView`，阅读器启用时独立持有战斗暂停，隐藏/禁用时仅释放自己的持有者；设置窗口的暂停不受影响。阅读器通过正常关闭入口完全隐藏后，一次通知本场对话管理器；禁用/卸载不继续旧场景回调。
 - `UIManager.StartLog` 统一分发到对话管理器，再由内部显示入口打开阅读器并清空旧UI选中项。重复的完成通知不重复调用回调，管理器禁用清理旧回调；重复聚能就绪提示直接完成调用方，不阻塞后续。
 - 战斗适配器启用阅读器的真实时间计时，覆盖逐字、自动/快进、背景/CG/震动与骰子，避免世界暂停使对话停止。AVG阅读器默认仍使用原时间方式，关闭淡出仍用其已有真实时间逻辑。
-- 底部“设置”复用本场已有设置窗口。AVG的“记录”实际上打开存档页，本战斗实例禁用该按钮并清空其外部事件，保留原布局；没有增加战斗存档旁路，也没有恢复B35其他面板迁移。
+- 底部“设置”复用本场已有设置窗口。B117 第 09 页起，“记录”沿用共享阅读器的回看入口，不提供战斗存档。

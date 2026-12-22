@@ -335,13 +335,14 @@ public partial class 剧本System
                     int choiceRow = 已阅读 + 2;
                     option.onClick.AddListener(() =>
                     {
-                        if (!isWaitingForChoice) return;
+                        if (HistoryOpen || !isWaitingForChoice) return;
                         PlayStorySound("Key");
 
                         foreach (var choiceRowObject in 选项按钮)
                             choiceRowObject.GetComponent<打字机>().EndOption();
 
                         writer.ShowSelect();
+                        RecordLine(null, 无标签文本, true);
                         // 记录选项id
                         choiceList.Add(curChoiceId);
                         if (choiceProfile != null)

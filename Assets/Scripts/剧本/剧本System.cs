@@ -81,8 +81,32 @@ public partial class 剧本System : MonoBehaviour
     private string curBranchName = "";//当前分支名
     private bool isSkippingStory; // 批量跳过期间不启动正文音效，递归跳转共用此状态。
 
+    private readonly List<StoryHistoryPanel.Entry> history = new List<StoryHistoryPanel.Entry>();
+    private StoryHistoryPanel historyPanel;
+    private bool HistoryOpen => historyPanel != null && historyPanel.gameObject.activeSelf;
+
+    /// <summary>打开本轮剧情记录，保留当前播放模式和选项。</summary>
+    public void OpenHistory()
+    {
+        if (!isActiveAndEnabled || IsReaderHiding || HistoryOpen) return;
+        if (historyPanel == null)
+            historyPanel = Instantiate(Resources.Load<StoryHistoryPanel>("UI/StoryHistoryPanel"), transform, false);
+        historyPanel.Show(history, curPartName);
+    }
+
+    private void RecordLine(string speaker, string text, bool choice = false)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        // 表格中的正文保留了说话人前缀，记录列表已单列姓名。
+        if (!string.IsNullOrEmpty(speaker) && text.StartsWith(speaker + ":", StringComparison.Ordinal))
+            text = text.Substring(speaker.Length + 1).TrimStart();
+        history.Add(new StoryHistoryPanel.Entry(curPartName, speaker, text, choice));
+    }
+
     public void 设置新剧本(string t)
     {
+        if (historyPanel != null) historyPanel.Close();
+        history.Clear();
         RestoreReaderVisibility();
         刷新();
         curPartName = t;
@@ -136,7 +160,7 @@ public partial class 剧本System : MonoBehaviour
     [ContextMenu("下一句")]
     public void Next()
     {
-        if (readerAudioStopped || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || 已储存剧本 == null) return;
+        if (HistoryOpen || readerAudioStopped || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || 已储存剧本 == null) return;
         autoPlayElapsed = 0f;
         进度条.normalizedPosition = new Vector2(0, -1f);
         if (已阅读 >= 已储存剧本.Length)
@@ -189,7 +213,7 @@ public partial class 剧本System : MonoBehaviour
     /// <summary>停止旧音效并静默跳过正文，保留剧情状态与音乐指令，遇到选项或场景切换时停止。</summary>
     public void OnClickSkip(int num = 0)
     {
-        if (readerAudioStopped || isSkippingStory || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || GM.Ins.IsTransitioning ||
+        if (HistoryOpen || readerAudioStopped || isSkippingStory || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || GM.Ins.IsTransitioning ||
             已储存剧本 == null || 已阅读 >= 已储存剧本.Length) return;
         StopAutoPlay();//停止自动播放
         Debug.Log($"跳过{已储存剧本.Length - 已阅读}条剧本，遇到选项时停止");
@@ -232,7 +256,8 @@ public partial class 剧本System : MonoBehaviour
         {
             if (!当前说话内容.Contains(Center.Tag_notspawn))
             {
-                ShowCGLogText(当前说话内容.Contains(Center.Tag_checkview) ? 储存的检定结果 : 当前说话内容);
+                string caption = 当前说话内容.Contains(Center.Tag_checkview) ? 储存的检定结果 : 当前说话内容;
+                ShowCGLogText(caption);
                 PresentedLineIndex = 已阅读;
             }
             return null;
@@ -261,6 +286,7 @@ public partial class 剧本System : MonoBehaviour
         // 选项先收缩文字区域，再排版和计算高度，避免换行后遮挡下一条。
         Yoffset += currentTypewriter.初始化(文本, isWaitingForChoice);
         说话人TextObject.text = 当前说话人;
+        if (!isWaitingForChoice) RecordLine(当前说话人, 文本);
         Content.GetComponent<RectTransform>()
             .SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Yoffset);
 

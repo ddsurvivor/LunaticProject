@@ -38,7 +38,7 @@ public partial class 剧本System
     /// <summary>切换自动播放。开启时立即推进一句。</summary>
     public void ToggleAutoPlay()
     {
-        if (IsReaderHiding) return;
+        if (HistoryOpen || IsReaderHiding) return;
         isAutoPlay = !isAutoPlay;
         autoPlayElapsed = 0f;
         SyncPlaybackButtons();
@@ -50,7 +50,7 @@ public partial class 剧本System
     /// <summary>切换快进，仅在自动播放开启时生效。</summary>
     public void ToggleFastForward()
     {
-        if (IsReaderHiding || !isAutoPlay) return;
+        if (HistoryOpen || IsReaderHiding || !isAutoPlay) return;
         isFastForward = !isFastForward;
         autoPlayElapsed = 0f;
         SyncPlaybackButtons();
@@ -117,7 +117,7 @@ public partial class 剧本System
 
     private void Update()
     {
-        if (IsReaderHiding) return;
+        if (HistoryOpen || IsReaderHiding) return;
         if (UpdateReaderInput()) return;
 
         // 使用随组件启停的计时，避免面板隐藏后残留已被 Unity 停止的协程引用。
@@ -154,6 +154,7 @@ public partial class 剧本System
 
     private void OnDisable()
     {
+        if (historyPanel != null) historyPanel.Close();
         CancelReaderHide();
         StopReaderShake();
         // 隐藏剧情只暂停推进；玩家选择的自动和快进模式保留到下一段剧本。

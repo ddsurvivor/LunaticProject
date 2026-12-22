@@ -15,6 +15,9 @@ public enum ItemTag
 }
 public class BackpackPanel : UIPanel
 {
+    [SerializeField] private SuppliesPanel suppliesPrefab; // 角色菜单使用新版，战斗快捷背包沿用原布局。
+    private SuppliesPanel supplies;
+
     [Header("背包滚动面板")]
     [SerializeField] private ScrollRect backpackScrollRect;
 
@@ -33,6 +36,11 @@ public class BackpackPanel : UIPanel
 
     private void Awake()
     {
+        if (suppliesPrefab != null)
+        {
+            supplies = Instantiate(suppliesPrefab, transform, false);
+            return;
+        }
         // 初始化所有格子并绑定点击事件
         foreach (var slot in itemSlots)
         {
@@ -65,6 +73,7 @@ public class BackpackPanel : UIPanel
     /// </summary>
     public void SwitchTag(ItemTag newTag)
     {
+        if (supplies != null) { supplies.SwitchTag(newTag); return; }
         currentTag = newTag;
         if (detailPanel != null) detailPanel.Close(); // 切换标签时关闭详情
         Refresh();
@@ -75,6 +84,7 @@ public class BackpackPanel : UIPanel
     /// </summary>
     public void Refresh()
     {
+        if (supplies != null) { supplies.Refresh(); return; }
         // 1. 获取玩家原始背包数据
         List<ItemPack> rawPacks = GM.Ins.PLAYERPROFILE.itemPacks;
         
