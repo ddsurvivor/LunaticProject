@@ -27,11 +27,11 @@ public class SettingPanel : UIPanel
     [SerializeField] private Slider fastForwardIntervalSlider;
     [SerializeField] private Text fastForwardIntervalValueText;
     [SerializeField] private Toggle branchPromptToggle;
-    [SerializeField] private Dropdown languageDropdown;
+    [SerializeField] private ChoiceList languages;
 
     [Header("UI - Video Settings SubPage")]
     [SerializeField] private Toggle fullScreenToggle;
-    [SerializeField] private Dropdown resolutionDropdown;
+    [SerializeField] private ChoiceList resolutions;
     [SerializeField] private Dropdown fpsDropdown;
     [SerializeField] private Slider brightnessSlider;
     [SerializeField] private Text brightnessValueText; 
@@ -60,38 +60,66 @@ public class SettingPanel : UIPanel
 
     private void Start()
     {
-        ConfigureResolutionDropdown();
+        languages.Bind();
+        resolutions.Bind();
         InitTabs();
         BindSliderEvents(); 
         LoadAndShowSettings();
-
-        /*// 按钮监听事件的安全保护
-        if (saveButton != null) 
-            saveButton.onClick.AddListener(SaveAndApplySettings);
-            
-        if (restoreDefaultsButton != null) 
-            restoreDefaultsButton.onClick.AddListener(RestoreDefaultSettings);*/
     }
 
-    /// <summary>调整分辨率选项行高，避免文字被模板裁切。</summary>
-    private void ConfigureResolutionDropdown()
+    // 选项、遮罩与点击区域均在预制体中配置，数组顺序对应存档索引。
+    [System.Serializable]
+    private class ChoiceList
     {
-        if (resolutionDropdown == null || resolutionDropdown.template == null || resolutionDropdown.itemText == null)
-            return;
+        public Button trigger;
+        public Text caption;
+        public Button backdrop;
+        public Button[] rows;
+        public int Index { get; private set; }
 
-        // 新 UI 使用 22 号字，旧模板的行高仍为 20，Text 的垂直裁切会隐藏整行文字。
-        var label = resolutionDropdown.itemText;
-        // Dropdown 的模板平时处于隐藏状态，父级查询必须包含未激活节点。
-        var item = label.GetComponentInParent<Toggle>(true);
-        if (item == null || !(item.transform is RectTransform itemRect)) return;
-        float rowHeight = Mathf.Max(itemRect.rect.height, label.fontSize * Mathf.Max(1f, label.lineSpacing) + 16f);
-        itemRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowHeight);
-        if (itemRect.parent is RectTransform content)
-            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowHeight);
-        label.verticalOverflow = VerticalWrapMode.Overflow;
-        label.horizontalOverflow = HorizontalWrapMode.Overflow;
-        label.raycastTarget = false;
-        resolutionDropdown.RefreshShownValue();
+        public void Bind()
+        {
+            trigger.onClick.AddListener(() =>
+            {
+                backdrop.gameObject.SetActive(true);
+                rows[Index].Select();
+            });
+            backdrop.onClick.AddListener(Close);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                int index = i;
+                rows[i].onClick.AddListener(() =>
+                {
+                    SetIndex(index);
+                    Close();
+                });
+            }
+        }
+
+        public void SetIndex(int index)
+        {
+            Index = Mathf.Clamp(index, 0, rows.Length - 1);
+            caption.text = rows[Index].GetComponentInChildren<Text>(true).text;
+        }
+
+        public void Close()
+        {
+            backdrop.gameObject.SetActive(false);
+            trigger.Select();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (languages?.backdrop != null) languages.backdrop.gameObject.SetActive(false);
+        if (resolutions?.backdrop != null) resolutions.backdrop.gameObject.SetActive(false);
+    }
+
+    private void Update()
+    {
+        if (!Input.GetKeyDown(KeyCode.Escape)) return;
+        if (languages.backdrop.gameObject.activeSelf) languages.Close();
+        if (resolutions.backdrop.gameObject.activeSelf) resolutions.Close();
     }
 
     #region 选项卡切换逻辑 (Tab System)
@@ -145,7 +173,7 @@ public class SettingPanel : UIPanel
 
     private void BindSliderEvents()
     {
-        foreach (var toggle in new[] { fullScreenToggle, particleToggle })
+        foreach (var toggle in new[] { branchPromptToggle, fullScreenToggle, particleToggle })
         {
             if (toggle == null) continue;
             var caption = toggle.GetComponentInChildren<Text>();
@@ -230,13 +258,13 @@ public class SettingPanel : UIPanel
         UpdateSliderText(currentSettings.fastForwardInterval, fastForwardIntervalValueText, DisplayType.Seconds);
 
         if (branchPromptToggle != null) branchPromptToggle.isOn = currentSettings.showImportantBranchPrompt;
-        if (languageDropdown != null) languageDropdown.value = currentSettings.languageIndex;
+        languages.SetIndex(currentSettings.languageIndex);
 
         // ==========================================
         // 2. 刷新画面页面（所有组件各自独立保护）
         // ==========================================
         if (fullScreenToggle != null) fullScreenToggle.isOn = currentSettings.isFullScreen;
-        if (resolutionDropdown != null) resolutionDropdown.value = currentSettings.resolutionIndex;
+        resolutions.SetIndex(currentSettings.resolutionIndex);
         if (fpsDropdown != null) fpsDropdown.value = currentSettings.targetFPSIndex;
         if (fpsSlider != null) fpsSlider.value = currentSettings.targetFPSIndex;
         UpdateFpsText(currentSettings.targetFPSIndex);
@@ -246,7 +274,7 @@ public class SettingPanel : UIPanel
         
         if (particleDropdown != null) particleDropdown.value = currentSettings.particleEffectLevel;
         if (particleToggle != null) particleToggle.isOn = currentSettings.particleEffectLevel > 0;
-        foreach (var toggle in new[] { fullScreenToggle, particleToggle })
+        foreach (var toggle in new[] { branchPromptToggle, fullScreenToggle, particleToggle })
         {
             if (toggle == null) continue;
             var caption = toggle.GetComponentInChildren<Text>();
@@ -283,10 +311,10 @@ public class SettingPanel : UIPanel
         if (autoPlayDelaySlider != null) dataToUpdate.autoPlayDelay = autoPlayDelaySlider.value;
         if (fastForwardIntervalSlider != null) dataToUpdate.fastForwardInterval = fastForwardIntervalSlider.value;
         if (branchPromptToggle != null) dataToUpdate.showImportantBranchPrompt = branchPromptToggle.isOn;
-        if (languageDropdown != null) dataToUpdate.languageIndex = languageDropdown.value;
+        dataToUpdate.languageIndex = languages.Index;
 
         if (fullScreenToggle != null) dataToUpdate.isFullScreen = fullScreenToggle.isOn;
-        if (resolutionDropdown != null) dataToUpdate.resolutionIndex = resolutionDropdown.value;
+        dataToUpdate.resolutionIndex = resolutions.Index;
         if (fpsDropdown != null) dataToUpdate.targetFPSIndex = fpsDropdown.value;
         if (fpsSlider != null) dataToUpdate.targetFPSIndex = Mathf.RoundToInt(fpsSlider.value);
         if (brightnessSlider != null) dataToUpdate.brightness = brightnessSlider.value;

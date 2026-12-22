@@ -20,13 +20,6 @@ public sealed class ChineseTextLayout : MonoBehaviour
         (int)target.fontStyle * 397 ^ (target.font != null ? target.font.GetInstanceID() : 0) ^
         target.supportRichText.GetHashCode() ^ target.pixelsPerUnit.GetHashCode();
 
-    /// <summary>获取排版组件；缺少时自动添加。</summary>
-    public static ChineseTextLayout Ensure(UnityEngine.UI.Text text)
-    {
-        var layout = text.GetComponent<ChineseTextLayout>();
-        return layout != null ? layout : text.gameObject.AddComponent<ChineseTextLayout>();
-    }
-
     /// <summary>按文本框宽度排版。打字机模式保留整段排版结果。</summary>
     public string PrepareText(string text, bool typewriter = false)
     {

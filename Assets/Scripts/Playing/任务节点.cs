@@ -55,12 +55,7 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         smallPanel.SetActive(false);
         detialInfoPanel.SetActive(false);
         buttonOriginalPos = button.transform.localPosition;
-        if (iconIndex < 按钮节点图片.Length)
-        {
-            icon.sprite = 按钮节点图片[iconIndex];
-            // 设置为原图尺寸
-            ApplyNodeIconSize();
-        }
+        RefreshNodeIcon();
     }
 
 
@@ -81,14 +76,10 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             GM.Ins.PLAYERPROFILE.currentStoryId = titleText.text;
     }
 
+    /// <summary>按任务进度刷新节点可见性与当前图标。</summary>
     public void UpdateState()
     {
-        if (iconIndex < 按钮节点图片.Length)
-        {
-            icon.sprite = 按钮节点图片[iconIndex];
-            // 设置为原图尺寸
-            ApplyNodeIconSize();
-        }
+        RefreshNodeIcon();
         //GetComponentInChildren<Text>().text = gameObject.name.Replace("(Clone)","");
         
         if (前置任务要求.Length!=前置任务进度要求.Length)
@@ -125,12 +116,28 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     
     Sequence infoSequence;
     private bool IsDetailAnimating => infoSequence != null && infoSequence.IsActive() && infoSequence.IsPlaying();
-    private void ApplyNodeIconSize()
+    private void RefreshNodeIcon()
     {
-        if (nodeIconSize.x > 0 && nodeIconSize.y > 0)
-            icon.rectTransform.sizeDelta = nodeIconSize;
-        else
+        // 详情展开时刷新任务进度也要保留选中态，缺失的自定义图标回退到首项。
+        Sprite normal = null;
+        if (按钮节点图片 != null && 按钮节点图片.Length > 0)
+        {
+            if (iconIndex >= 0 && iconIndex < 按钮节点图片.Length)
+                normal = 按钮节点图片[iconIndex];
+            if (normal == null) normal = 按钮节点图片[0];
+        }
+
+        bool selected = isShowDetialInfo && selectedNodeSprite != null;
+        icon.sprite = selected ? selectedNodeSprite : normal;
+        if (nodeIconSize.x <= 0 || nodeIconSize.y <= 0)
+        {
             icon.SetNativeSize();
+            return;
+        }
+
+        // 选中图包含四角射线，按切图比例扩展外框以保持圆心和圆环大小。
+        float scale = selected && normal != null ? selectedNodeSprite.rect.width / normal.rect.width : 1f;
+        icon.rectTransform.sizeDelta = nodeIconSize * scale;
     }
 
     private void ShowDetialInfo()
@@ -138,13 +145,7 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         if (IsDetailAnimating || isShowDetialInfo) return;
         isShowDetialInfo = true;
         icon.transform.localScale = Vector3.one;
-        if (selectedNodeSprite != null)
-        {
-            icon.sprite = selectedNodeSprite;
-            if (nodeIconSize.x > 0 && nodeIconSize.y > 0)
-                icon.rectTransform.sizeDelta = nodeIconSize *
-                    (selectedNodeSprite.rect.width / 按钮节点图片[iconIndex].rect.width);
-        }
+        RefreshNodeIcon();
         smallPanel.SetActive(false);
         detialInfoPanel.SetActive(true);
         descText.gameObject.SetActive(false);
@@ -172,16 +173,13 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         infoSequence.Append(button.transform.DOLocalMoveY(100, 0.3f).SetEase(Ease.OutBack).From());
         GM.Ins.AM.PlayAudio(AudioCueType.Expand);
     }
+    /// <summary>展开动画结束后关闭详情并恢复当前任务的常态图标。</summary>
     public void CloseDetialInfo()
     {
         // 展开动画播完之前不接受关闭，避免后续动画回调重新显示文本或按钮。
         if (IsDetailAnimating) return;
         isShowDetialInfo = false;
-        if (iconIndex >= 0 && iconIndex < 按钮节点图片.Length)
-        {
-            icon.sprite = 按钮节点图片[iconIndex];
-            ApplyNodeIconSize();
-        }
+        RefreshNodeIcon();
         icon.transform.localScale = Vector3.one;
         detialInfoPanel.SetActive(false);
         arrow.fillAmount = 0f;

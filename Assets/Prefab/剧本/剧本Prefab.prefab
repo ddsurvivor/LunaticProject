@@ -88,6 +88,7 @@ GameObject:
   - component: {fileID: 4393470133052728972}
   - component: {fileID: 4393470133052728973}
   - component: {fileID: 4393470133052728978}
+  - component: {fileID: 8170300022222222221}
   m_Layer: 5
   m_Name: "\u6587\u5B57"
   m_TagString: Untagged
@@ -257,6 +258,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2395962580415056724}
   - component: {fileID: 7659021014771898232}
+  - component: {fileID: 8170300022222222222}
   m_Layer: 5
   m_Name: "\u5267\u672CPrefab"
   m_TagString: Untagged
@@ -304,4 +306,61 @@ MonoBehaviour:
   "\u5B8C\u6574\u6587\u672C": 
   _typeSpeed: 0.03
   outline: {fileID: 4426337144264965036}
-  fill: {fileID: 2511081479254958486}
+  fill: {fileID: 1713494401439827064}
+  optionButton: {fileID: 8170300022222222222}
+--- !u!114 &8170300022222222221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4393470133052728979}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fba6640f760404ebfe759e7f5629c7e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+--- !u!114 &8170300022222222222
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7388554577272967543}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  m_Navigation:
+    m_Mode: 0
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 0
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 3557308834262305834}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []

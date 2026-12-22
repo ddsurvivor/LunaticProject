@@ -287,7 +287,7 @@ public partial class 剧本System
                     string 无标签文本 = 原始文本;
                     bool 满足条件 = true;
 
-                    // 匹配格式如 <Req=1,2,3> （使用等号避免与你的原始代码拆分说话人的冒号冲突）
+                    // [Req=1,2,3] 要求本组选项中的指定序号都已选过。
                     var match = Regex.Match(原始文本, @"\[Req=([\d,]+)\]");
                     if (match.Success)
                     {
@@ -326,28 +326,22 @@ public partial class 剧本System
                     已储存剧本[已阅读][2] = 原始文本;
 
                     if (go == null) continue; // 增加安全校验
-                    GameObject text = go.GetComponent<打字机>()._textComponent.gameObject;
-                    text.AddComponent<Button>();
-                    go.GetComponent<打字机>().ShowOption();
-                    // 查询选项id，如果存在，则显示灰色
-                    text.GetComponent<Text>().color = 
+                    var writer = go.GetComponent<打字机>();
+                    var option = writer.ShowOption();
+                    // 按钮由正文预制体提供，只有分支选项才参与点击。
+                    writer._textComponent.color =
                         choiceList.Contains(curChoiceId) ? choiceSelectedColor : choiceColor;
-                    text.GetComponent<Text>().raycastTarget = true;
                     string 事件 = 当前事件;
                     int choiceRow = 已阅读 + 2;
-                    text.GetComponent<Button>().onClick.AddListener(() =>
+                    option.onClick.AddListener(() =>
                     {
                         if (!isWaitingForChoice) return;
                         PlayStorySound("Key");
 
-                        foreach (var VARIABLE in 选项按钮)
-                        {
-                            VARIABLE.GetComponent<Button>().enabled = false;
-                            VARIABLE.GetComponent<Text>().color = Color.gray;
-                        }
+                        foreach (var choiceRowObject in 选项按钮)
+                            choiceRowObject.GetComponent<打字机>().EndOption();
 
-                        text.GetComponent<Text>().color = Color.white;
-                        go.GetComponent<打字机>().ShowSelect();
+                        writer.ShowSelect();
                         // 记录选项id
                         choiceList.Add(curChoiceId);
                         if (choiceProfile != null)
@@ -364,7 +358,7 @@ public partial class 剧本System
                         autoPlayElapsed = 0f;
                         if (事件 != null) RunBranchCommands(事件, choiceRow, true);
                     });
-                    选项按钮.Add(text);
+                    选项按钮.Add(go);
                 }
 
                 已阅读++;

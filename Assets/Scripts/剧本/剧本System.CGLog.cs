@@ -105,8 +105,11 @@ public partial class 剧本System
         if (frontTypewriter == null)
         {
             frontTypewriter = frontText.GetComponent<打字机>();
-            if (frontTypewriter == null) frontTypewriter = frontText.gameObject.AddComponent<打字机>();
-            frontTypewriter._textComponent = frontText;
+            if (frontTypewriter == null)
+            {
+                Debug.LogError("CGLOG 前景文本缺少预置打字机。", frontText);
+                return;
+            }
             var template = 剧本预制体 != null ? 剧本预制体.GetComponent<打字机>() : null;
             // _typeSpeed 是逐字间隔；速度为正文的 50% 时，间隔需加倍。
             // CharacterDelay 仍统一应用设置菜单中的文本速度倍率。

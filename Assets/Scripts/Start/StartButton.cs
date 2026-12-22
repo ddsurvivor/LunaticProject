@@ -1,57 +1,72 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-public class StartButton : MonoBehaviour,IPointerEnterHandler, IPointerExitHandler, IPointerUpHandler, IPointerDownHandler
+
+public class StartButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
+    IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
 {
-    // 开始界面按钮
-    // 当鼠标移入时，字体颜色变成黑色，当鼠标移出时，字体颜色变成白色。鼠标移入时激活一个高亮gameobject，鼠标移出时取消激活。
-    // 暴露开放的鼠标点击抬起事件，提供面板配置
-    [Header("按钮文本")]
-    public Text buttonText;
+    [SerializeField] private Text buttonText;
+    [SerializeField] private Text caption;
+    [SerializeField] private Image background;
+    [SerializeField] private Sprite hoverSprite;
+    [SerializeField] private Sprite pressedSprite;
+    [SerializeField] private UnityEvent onPointerUp;
 
-    [Header("高亮对象")]
-    public GameObject highlightObject;
+    private bool hovered;
+    private bool pressed;
 
-    [Header("点击抬起事件")]
-    public UnityEvent onPointerUp;
-
-    private void Reset()
+    private void OnDisable()
     {
-        // 自动查找Text和高亮对象（可选）
-        if (buttonText == null)
-            buttonText = GetComponentInChildren<Text>();
+        hovered = pressed = false;
+        RefreshVisual();
     }
 
+    /// <summary>指针移入时显示悬浮或拖回后的按下状态。</summary>
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (buttonText != null)
-            buttonText.color = Color.black;
-        if (highlightObject != null)
-            highlightObject.SetActive(true);
+        hovered = true;
+        RefreshVisual();
     }
 
+    /// <summary>指针移出时恢复常态。</summary>
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (buttonText != null)
-            buttonText.color = Color.white;
-        if (highlightObject != null)
-            highlightObject.SetActive(false);
+        hovered = false;
+        RefreshVisual();
     }
 
-    public void OnPointerUp(PointerEventData eventData)
-    {
-        //Debug.Log("StartButton clicked!");
-        onPointerUp?.Invoke();
-    }
-
-
+    /// <summary>主键按下时显示琥珀色按钮。</summary>
     public void OnPointerDown(PointerEventData eventData)
     {
-        //Debug.Log("StartButton down!");
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        pressed = true;
+        RefreshVisual();
+    }
+
+    /// <summary>释放时清除按压效果，拖出按钮松开也会触发此事件。</summary>
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        pressed = false;
+        RefreshVisual();
+    }
+
+    /// <summary>仅在同一按钮完成主键点击后执行原菜单回调。</summary>
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Left)
+            onPointerUp.Invoke();
+    }
+
+    private void RefreshVisual()
+    {
+        // 常态沿用场景 Image 的底图，避免切换状态时丢失原图。
+        bool active = hovered && pressed;
+        background.overrideSprite = active ? pressedSprite : hovered ? hoverSprite : null;
+        buttonText.color = active ? new Color32(245, 166, 35, 255)
+            : hovered ? new Color32(239, 233, 209, 255) : new Color32(192, 186, 166, 255);
+        caption.color = active ? buttonText.color : hovered
+            ? new Color32(94, 129, 180, 255) : new Color32(70, 97, 130, 255);
     }
 }
