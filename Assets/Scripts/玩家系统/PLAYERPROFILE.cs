@@ -13,6 +13,7 @@ public partial class PLAYERPROFILE
 {
     //public static PLAYERPROFILE instance;
     [OdinSerialize] public Dictionary<string, int> finishNodeDic = new Dictionary<string, int>();
+    public HashSet<string> claimedChoiceExperience = new(); // 选项标识含剧本和行号，每名角色分别记录实际到账的经验。
 
     [OdinSerialize]
     /// <summary>
@@ -48,6 +49,7 @@ public partial class PLAYERPROFILE
     // 旧存档没有这些字段时，默认按已完成/地图状态加载，不猜测是否需要重播。
     public bool isStoryInProgress;
     public string resumeStoryScript;
+    public string selectedChoiceId, choiceReturnCommand; // 读档从分支表开头重播时保留选项来源。
 
     public void BeginStory(string scriptFile)
     {
@@ -60,6 +62,7 @@ public partial class PLAYERPROFILE
     {
         isStoryInProgress = false;
         resumeStoryScript = null;
+        selectedChoiceId = choiceReturnCommand = null;
     }
 
     public bool TryGetStoryToResume(out string scriptFile)
@@ -120,6 +123,7 @@ public partial class PLAYERPROFILE
     {
         Debug.Log("检测为新游戏,初始化数值");
         sideQuestStates = new Dictionary<string, int>();
+        claimedChoiceExperience = new HashSet<string>();
         coins = GameConst.initialCoins;
         powerSpineProgress = new PowerSpineProgress();
 
@@ -337,6 +341,21 @@ public partial class PLAYERPROFILE
         player[index].curHealth = curHealth;
         player[index].curAmmo = curAmmo;
         player[index].curMana = curMana;
+    }
+
+    /// <summary>循环选项对同一角色只发放一次经验，返回是否需要展示本次奖励。</summary>
+    internal bool TryGrantChoiceExperience(string choiceId, int index, int amount)
+    {
+        if (player == null || index < 0 || index >= player.Length || player[index] == null || amount <= 0) return false;
+        claimedChoiceExperience ??= new HashSet<string>();
+        string key = $"{choiceId}:{index}";
+        if (claimedChoiceExperience.Contains(key)) return false;
+        var recipient = player[index];
+        int level = recipient.Level, exp = recipient.Exp;
+        ModPlayer(index, 22, (int)AttrOp.Add, amount);
+        // 升级可能清空经验，等级和经验均未变化时不消耗领取资格。
+        if (recipient.Level == level && recipient.Exp == exp) return false;
+        return claimedChoiceExperience.Add(key);
     }
 
     public void ModPlayer(int index, int attr, int mod, int val = 0)
