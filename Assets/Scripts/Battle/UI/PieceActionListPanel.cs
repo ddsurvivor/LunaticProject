@@ -227,6 +227,9 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
                 }
                 break;
         }
+        // 先移到末尾，避免从前一个分类换到后一个分类时索引偏移。
+        secondaryContent.SetAsLastSibling();
+        secondaryContent.SetSiblingIndex(parent.transform.GetSiblingIndex() + 1);
         skillListPanel.SetActive(true);
         BindRows(secondaryEntries, secondaryRows, secondaryContent);
         emptyLabel.gameObject.SetActive(secondaryEntries.Count == 0);
@@ -243,6 +246,7 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
             var entry = entries[i];
             var row = rows[i];
             row.gameObject.SetActive(true);
+            row.SetMenuPosition(rows == primaryRows ? i + 1 : 0);
             row.Bind(entry.title, entry.category != Category.None, entry.available, entry.cost,
                 () => ClickEntry(entry, row), () => HoverEntry(entry, row), () => { if (hoveredRow == row) ClearHover(true); });
         }

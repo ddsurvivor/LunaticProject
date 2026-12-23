@@ -176,7 +176,7 @@ public class PlayerLogPanel : MonoBehaviour
     {
         bool expand = !logScroll.gameObject.activeSelf;
         logScroll.gameObject.SetActive(expand);
-        collapseLabel.text = expand ? "收起" : "展开";
+        collapseLabel.text = expand ? "▼  收起" : "▲  展开";
         ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expand ? 192 : 34);
         if (expand)
         {

@@ -34,6 +34,7 @@ public class PlayerController : SerializedMonoBehaviour
     [ReadOnly] public int totalDamage; // 对单一敌人造成的总伤害数值
     [ReadOnly] public PieceController burstTarget; // 当前聚能回合攻击的单一目标敌人
 
+    [SerializeField] private UnityEngine.UI.Text burstAmount;
     [Header("UI")] public Image burstChargeBarFill; // 聚能条填充部分
 
     private float originWidth = 1842.2f;
@@ -154,9 +155,11 @@ public class PlayerController : SerializedMonoBehaviour
         button.gameObject.SetActive(true);
         button.interactable = battle.Training?.RestrictsCommands != true && (isBursting || battle.BurstInputPending || (ableBurst && battle.SpeedTurnsActive));
         var label = button.GetComponentInChildren<UnityEngine.UI.Text>(true);
+        string amount = $"{burstCharge:0}/{maxBurstCharge:0}";
+        if (burstAmount != null) burstAmount.text = amount;
         if (label != null) label.text = isBursting ? "结束聚能" : battle.BurstInputPending
             ? "取消聚能请求" : BurstCooldown > 0
-            ? $"聚能冷却 {BurstCooldown}" : $"聚能 {burstCharge:0}/{maxBurstCharge:0}";
+            ? $"聚能冷却 {BurstCooldown}" : burstAmount != null ? "聚能" : $"聚能 {amount}";
     }
 
     /// <summary>保留旧按钮序列化入口；速度模式自动交棒，此入口不执行操作。</summary>

@@ -107,6 +107,7 @@ public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSyst
         contentBounds = custom && framing.useFullSpriteRect ? fullRect
             : custom && framing.contentRect != fullRect ? ClampBounds(framing.contentRect) : GetContentBounds(boundSprite);
         if (boundSprite == null) return;
+        if (!custom && fullBody && TryFramePortrait(portrait, viewportSize)) return;
         Vector2 size = boundSprite.rect.size;
         Vector2 contentSize = Vector2.Scale(size, contentBounds.size);
         float height = contentSize.y * (fullBody ? (custom ? Mathf.Clamp(framing.upperBodyFraction, 0.1f, 1f) : 0.42f) : 1f);
@@ -121,6 +122,24 @@ public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSyst
         imageRect.sizeDelta = size * scale;
         imageRect.anchoredPosition = (size * 0.5f - center) * scale
             + (custom ? Vector2.Scale(viewportSize, framing.offset) : Vector2.zero);
+    }
+
+    // 三张全身立绘包含偏向一侧的武器，按脸部中心取景，避免由武器轮廓决定头像中心。
+    internal static bool TryFramePortrait(UnityEngine.UI.Image image, Vector2 viewport)
+    {
+        Vector2 center;
+        switch (image.sprite.name)
+        {
+            case "PC01C1": center = new Vector2(.519f, .806f); break;
+            case "PC02C1": center = new Vector2(.531f, .739f); break;
+            case "PC03C1": center = new Vector2(.537f, .876f); break;
+            default: return false;
+        }
+        var rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+        rect.sizeDelta = image.sprite.rect.size * (viewport.y / (image.sprite.rect.height * .245f));
+        rect.anchoredPosition = Vector2.Scale(Vector2.one * .5f - center, rect.sizeDelta);
+        return true;
     }
 
     private static Rect ClampBounds(Rect value)

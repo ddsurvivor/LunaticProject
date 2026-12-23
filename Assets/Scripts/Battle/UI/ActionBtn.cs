@@ -30,6 +30,17 @@ public sealed class ActionBtn : MonoBehaviour, IPointerEnterHandler, IPointerExi
     private bool pressed;
     private bool shown; // 完成本行出现动画后才接收输入。
     private int lastAP = -1;
+    private string prefix;
+    [SerializeField] private GameObject branch;
+
+    internal void SetMenuPosition(int number)
+    {
+        bool nested = number == 0;
+        prefix = nested ? "" : $"[{number}]  ";
+        branch.SetActive(nested);
+        actionNameText.rectTransform.offsetMin = new Vector2(nested ? 33 : 7, 0);
+        actionNameText.fontSize = costText.fontSize = nested ? 12 : 14;
+    }
 
     public bool IsHovered => hovered;
     public bool IsAvailable => available;
@@ -85,7 +96,7 @@ public sealed class ActionBtn : MonoBehaviour, IPointerEnterHandler, IPointerExi
     public void Refresh()
     {
         if (title == null) return;
-        string text = title();
+        string text = prefix + title();
         if (actionNameText.text != text) actionNameText.text = text;
         bool next = canUse != null && canUse();
         available = next;

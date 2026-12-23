@@ -11,10 +11,10 @@
 
 以 1920×1080 为布局基准。以下为当前模板，旧版 120 宽姓名板及运行时补建控件的描述由本节更新。
 
-- 左上 [SpeedTimeline](../../Assets/Resources/UI/SpeedTimeline.prefab) 读取战斗回合和行动顺序，当前头像预留强调框空间，溢出数值使用模板内文本。右上 [BattleTimeControls](../../Assets/Resources/UI/BattleTimeControls.prefab) 绑定快进、设置及隐藏挂点。共享设置预制体的 ActivePause 默认禁用，战斗入口启用。
-- [PieceOverheadStatus](../../Assets/Resources/UI/PieceOverheadStatus.prefab) 采用 173 宽姓名板，玩家保留行动点，敌人和护盾使用短底图。状态行最多显示 6 格，更多条目在 [BattleOverheadStatus](../../Assets/Resources/UI/BattleOverheadStatus.prefab) 中每页显示 3 条。保留头顶投影、屏幕偏移和伤害预览。
-- [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 PieceInfo 与 burstPanel 共同组成左下角色信息区，保留聚能按钮及原有进度绑定。SkillNameDisplay 预置提示框。右下 LogPanel 使用预置滚动区，点击标题可折叠或展开，折叠期间继续记录。
-- 行动主菜单和二级菜单实例化 [BattleActionMenu](../../Assets/Resources/UI/BattleActionMenu.prefab)，列表行复用 ActionButton 预制体。开场遮罩优先使用预置 CanvasGroup，附加界面缺少该组件时暂时缩放隐藏，开场结束恢复。
+- 左上 [SpeedTimeline](../../Assets/Resources/UI/SpeedTimeline.prefab) 读取战斗回合和行动顺序，按参战人数收紧底板并为当前头像预留强调框空间，溢出数值使用模板内文本。右上 [BattleTimeControls](../../Assets/Resources/UI/BattleTimeControls.prefab) 绑定快进、设置及隐藏挂点。共享设置预制体的 ActivePause 默认禁用，战斗入口启用。
+- [PieceOverheadStatus](../../Assets/Resources/UI/PieceOverheadStatus.prefab) 采用 173 参考单位宽的姓名板，随画布等比缩放并将整块限制在屏幕安全区，玩家保留行动点，敌人和护盾使用短底图。状态行最多显示 6 格，更多条目在 [BattleOverheadStatus](../../Assets/Resources/UI/BattleOverheadStatus.prefab) 中每页显示 3 条。保留头顶投影、屏幕偏移和伤害预览。
+- [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 PieceInfo 与 burstPanel 共同组成左下角色信息区，保留聚能按钮及原有进度绑定。SkillNameDisplay 预置提示框。右下 LogPanel 已停用旧 Toggle，使用预置滚动区，点击标题可折叠或展开，折叠期间继续记录。
+- 行动主菜单与二级分类共用一个 [BattleActionMenu](../../Assets/Resources/UI/BattleActionMenu.prefab)。Content 内预置 Submenu，在选中行下方展开并随主列表滚动。列表行复用 ActionButton 预制体，编号只表示顺序。开场遮罩优先使用预置 CanvasGroup，附加界面缺少该组件时暂时缩放隐藏，开场结束恢复。
 
 
 骰子检定使用共用的 `DicePanel.prefab`。战斗和两版剧本阅读器让根节点、`blur` 和成败遮罩四边拉伸，偏移为零。骰子、按数量变宽的底板和结果文字各自保留四分之一缩放。调整内容大小时保持根节点缩放为 1，避免整屏背景跟着缩小。
@@ -115,7 +115,7 @@ GUID 直接引用不等于运行时实例数量，也不展开 prefab 继承。�
 | --- | --- | --- | --- | --- |
 | U01 | 左下角色信息 | `PieceInfoPanel`、`ActionCostPreviewUI`；BattleScene 内嵌，另被 `Assets/Prefab/UI/TeamPanel.prefab` 使用 | 保留排版与绑定；面板/头像/资源轨道采用共享 AVG 样式 | 预览费用、HP/AP/能量/弹药、拖影、角色切换；不可把队伍页用途误删 |
 | U02 | 一级行动菜单 | `PieceActionListPanel`；BattleScene 及部分棋子 prefab 直接挂载；`Assets/Prefab/UI/PieceActionList.prefab` 另存 | 合并到同一布局与外观配置，继续由正式命令入口驱动 | 展开不扣费、边界翻转、当前行动者、输入锁；旧副本需逐场景核对 |
-| U03 | 技能 / 道具 / 警戒二级列表 | `PieceActionListPanel.Layout.cs` 运行时创建 `SecondaryMenu` 等列表，`ActionBtn` 复用行实例 | 与 U02 共用行/选中态/滚动及空列表组件 | 超过十条、空列表、确认/取消、跨菜单关闭；不另建独立技能窗口 |
+| U03 | 技能 / 道具 / 警戒二级列表 | `PieceActionListPanel.Layout.cs` 将预置 `Submenu` 排在展开行之后，`ActionBtn` 复用行实例 | 与 U02 共用行/选中态/滚动及空列表组件 | 超过十条、空列表、确认/取消、跨菜单关闭；不另建独立技能窗口 |
 | U04 | 行动行 / 页签按钮 | `ActionBtn`、`CustomAdvancedButton`；`Assets/Prefab/Battle/ActionButton.prefab`、`Assets/Prefab/UI/ActionButton2.prefab` | 合并视觉到 AVG Button 状态，保留两种业务组件的事件适配 | 当前费用、禁用原因、悬停缩放；不以纯 Button 替换而丢失原事件 |
 | U05 | 技能 / 道具详情 | `SkillTooltipUI` + `.Layout.cs`；BattleScene 内嵌，运行时追加 `DetailsOutline` 和滚动视口 | 保留一个详情入口；改用 AVG Panel/Header/Scrollbar | 悬停到可滚动详情的转移、长文、实际角色费用；当前仍是单独背景/描边配置 |
 | U06 | 棋子状态面板 | `PieceStatePanel`；BattleScene 内嵌及 `Assets/Prefab/UI/PieceStatePanel.prefab` | 保留详细数据功能；外框/标题统一；旧 `upRoot` 头顶区域由 U07 接管 | 选中目标与参数绑定；不能停用整个脚本来隐藏旧头顶 |

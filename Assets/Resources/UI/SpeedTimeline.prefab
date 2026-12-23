@@ -345,11 +345,11 @@ RectTransform:
   m_Father: {fileID: 4443523967647170469}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 0, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_SizeDelta: {x: 554, y: 76}
+  m_Pivot: {x: 0, y: 0.5}
 --- !u!222 &4152940719047917811
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1060,6 +1060,7 @@ MonoBehaviour:
   track: {fileID: 4443523967647170469}
   markerTemplate: {fileID: 4928131029412468309}
   roundLabel: {fileID: 8270612000000000012}
+  rail: {fileID: 2149210457830253966}
 --- !u!1 &4432914628356321175
 GameObject:
   m_ObjectHideFlags: 0
@@ -1609,7 +1610,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: -31}
-  m_SizeDelta: {x: 60, y: 3}
+  m_SizeDelta: {x: 59, y: 4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2539747435327095884
 CanvasRenderer:
@@ -2394,7 +2395,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
-  m_Color: {r: 0.902, g: 0.8745, b: 0.8118, a: 1.0}
+  m_Color: {r: 0.9373, g: 0.9137, b: 0.851, a: 1.0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2403,18 +2404,18 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 12800000, guid: 43c823e76308de643987ef1596ceaac3, type: 3}
-    m_FontSize: 13
+    m_FontSize: 12
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 12
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "ROUND"
+  m_Text: round
 --- !u!1 &8270612000000000009
 GameObject:
   m_ObjectHideFlags: 0
@@ -2445,7 +2446,7 @@ RectTransform:
   m_RootOrder: 1
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -10}
+  m_AnchoredPosition: {x: 0, y: -9}
   m_SizeDelta: {x: 90, y: 47}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8270612000000000011
@@ -2469,7 +2470,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
-  m_Color: {r: 0.9333, g: 0.9059, b: 0.8353, a: 1.0}
+  m_Color: {r: 0.9373, g: 0.9137, b: 0.851, a: 1.0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2478,11 +2479,11 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 12800000, guid: 43c823e76308de643987ef1596ceaac3, type: 3}
-    m_FontSize: 34
-    m_FontStyle: 0
+    m_FontSize: 35
+    m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 35
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -2544,7 +2545,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
-  m_Color: {r: 0.9373, g: 0.6863, b: 0.2235, a: 1.0}
+  m_Color: {r: 0.9686, g: 0.7216, b: 0.2627, a: 1.0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2554,10 +2555,10 @@ MonoBehaviour:
   m_FontData:
     m_Font: {fileID: 12800000, guid: 43c823e76308de643987ef1596ceaac3, type: 3}
     m_FontSize: 11
-    m_FontStyle: 0
+    m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 11
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1

@@ -98,7 +98,7 @@ public sealed class BattleOverheadStatusLayer : MonoBehaviour
             HideLegacy(piece);
             if (!CanShow(piece, view.HeadPosition)) { view.Hide(); continue; }
             view.gameObject.SetActive(true);
-            view.transform.localScale = Vector3.one / Mathf.Max(.01f, canvas.scaleFactor);
+            view.transform.localScale = Vector3.one;
             view.Refresh(battle);
             Place(view);
         }
@@ -129,7 +129,15 @@ public sealed class BattleOverheadStatusLayer : MonoBehaviour
     private void Place(PieceOverheadStatusUI view)
     {
         var projected = (Vector2)Camera.main.WorldToScreenPoint(view.HeadPosition);
-        SetScreenPosition(view.Rect, projected + view.HeadOffset);
+        // 将偏移和完整姓名板换算到屏幕像素，再约束在安全区内。
+        var rect = view.Rect;
+        float scale = canvas.scaleFactor;
+        Vector2 size = rect.rect.size * scale;
+        Vector2 point = projected + view.HeadOffset * scale;
+        var safe = Screen.safeArea;
+        Vector2 lower = safe.min + Vector2.Scale(rect.pivot, size) + Vector2.one * 4 * scale;
+        Vector2 upper = safe.max - Vector2.Scale(Vector2.one - rect.pivot, size) - Vector2.one * 4 * scale;
+        SetScreenPosition(rect, Vector2.Min(Vector2.Max(point, lower), upper));
     }
     private void SetScreenPosition(RectTransform rect, Vector2 point)
     {

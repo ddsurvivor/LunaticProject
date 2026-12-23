@@ -12,6 +12,18 @@ using UnityEngine.UI;
 {
 
     public Image head;
+    [SerializeField] private RectTransform portraitMask;
+    private void SetPortrait(string path)
+    {
+        head.sprite = Resources.Load<Sprite>(path);
+        if (head.sprite == null || portraitMask == null) return;
+        var rect = head.rectTransform;
+        if (SpeedTimelineMarkerUI.TryFramePortrait(head, portraitMask.rect.size)) return;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 1);
+        rect.sizeDelta = new Vector2(258, 258);
+        rect.anchoredPosition = new Vector2(0, 6);
+    }
+
     public Text pieceName;
     public Image hpBar;
     //public List<GameObject> hpIcons;
@@ -61,7 +73,7 @@ using UnityEngine.UI;
         {
             name = "CG/PC0" + (pieceId-100).ToString() + "01";
         }
-        head.sprite = Resources.Load<Sprite>(name);
+        SetPortrait(name);
         pieceName.text = playerData.NAME;
         // 更新血量
         float hpPercent = pieceData.maxHealth > 0 ? (float)playerData.curHealth / pieceData.maxHealth : 0f;
@@ -108,7 +120,7 @@ using UnityEngine.UI;
         {
             name = "CG/PC0" + (pieceId-100).ToString() + "01";
         }
-        head.sprite = Resources.Load<Sprite>(name);
+        SetPortrait(name);
         pieceName.text = playerData.NAME;
         // 更新血量
         float hpPercent = piece.unitAttrCenter.MaxHealth > 0

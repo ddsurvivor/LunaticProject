@@ -7,6 +7,9 @@ public sealed class SpeedTimelineUI : MonoBehaviour
     [SerializeField] private RectTransform track; // 队列头像的横向显示区域。
     [SerializeField] private SpeedTimelineMarkerUI markerTemplate; // 隐藏的头像模板，运行时按棋子复制。
     [SerializeField] private UnityEngine.UI.Text roundLabel;
+    [SerializeField] private RectTransform rail;
+    private const float PortraitStep = 72f;
+    private const float ActiveExtra = 40f;
     private int displayedRound = -1;
     private BattleManager battle;
     private readonly Dictionary<PieceController, SpeedTimelineMarkerUI> markers = new();
@@ -53,8 +56,11 @@ public sealed class SpeedTimelineUI : MonoBehaviour
         }
         var participants = battle.SpeedParticipants();
         // 人数超过轨道容量时缩小头像，仍为当前者预留放大与间隔。
-        float markerScale = Mathf.Min(1f, Mathf.Max(0f, track.rect.width)
-            / Mathf.Max(1f, participants.Count * (markerTemplate.Rect.rect.width * 1.15f + 6f)));
+        float required = participants.Count * PortraitStep + (participants.Contains(battle.ActivePiece) ? ActiveExtra : 0);
+        float markerScale = Mathf.Min(1f, track.rect.width / Mathf.Max(1f, required));
+        float railWidth = required * markerScale;
+        if (rail != null && !Mathf.Approximately(rail.rect.width, railWidth))
+            rail.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, railWidth);
         // 同步动态参战者，死亡或离场后移除对应头像。
         removed.Clear();
         foreach (var old in markers.Keys)
@@ -122,13 +128,11 @@ public sealed class SpeedTimelineUI : MonoBehaviour
             lanePieces[previous + 1] = piece;
         }
         if (lanePieces.Count == 0) return;
-        // 为当前头像两侧各留出强调框的额外宽度，避免压住回合和相邻头像。
-        float extra = lanePieces.Contains(battle.ActivePiece) ? markerTemplate.Rect.rect.width * markerScale * .75f : 0f;
-        float spacing = (track.rect.width - extra) / lanePieces.Count;
+        // 轨道预留最大宽度，底板和头像只占实际参战人数所需的空间。
         float x = -track.rect.width;
         foreach (var piece in lanePieces)
         {
-            float width = spacing + (piece == battle.ActivePiece ? extra : 0f);
+            float width = (PortraitStep + (piece == battle.ActivePiece ? ActiveExtra : 0f)) * markerScale;
             markers[piece].Rect.anchoredPosition = new Vector2(x + width * .5f, 0);
             x += width;
         }

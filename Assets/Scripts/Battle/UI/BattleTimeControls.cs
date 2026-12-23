@@ -14,6 +14,7 @@ public sealed class BattleTimeControls : MonoBehaviour
     [SerializeField] private BattleTimeControlIcon arrow;
     [SerializeField] private UnityEngine.UI.Button settingsButton;
     [SerializeField] private Transform staging; // 隐藏的挂点，设置窗口首次激活前先绑定暂停。
+    [SerializeField] private UnityEngine.UI.Text shortcutLabel;
     private KeyCode shortcut;
     private float holdThreshold; // 真实秒数，不受战斗倍率影响。
     private bool pressing;
@@ -36,6 +37,7 @@ public sealed class BattleTimeControls : MonoBehaviour
         controls.clock = BattleScene.Ins.TM;
         controls.battle = BattleScene.Ins.BM;
         controls.shortcut = key;
+        controls.shortcutLabel.text = key == KeyCode.None ? "" : key == KeyCode.Space ? "空格" : key.ToString();
         controls.holdThreshold = Mathf.Max(.01f, threshold);
         controls.settings = canvas.GetComponentInChildren<SettingPanel>(true);
         if (controls.settings == null && settingsPrefab != null)

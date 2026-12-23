@@ -245,7 +245,7 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
         Color color = Piece.isPlayerPiece ? GameConst.UIColors.Ally : enemy ? GameConst.UIColors.Enemy : GameConst.UIColors.Accent;
         UpdateTitle(Piece.pieceData?.pieceName ?? Piece.name);
         factionAccent.color = color;
-        bar.color = Piece.isPlayerPiece ? GameConst.UIColors.Health : GameConst.UIColors.Enemy;
+        bar.color = new Color32(238, 234, 211, 255);
         healthAnimation.Update(bar, shadow, attr.MaxHealth > 0 ? (float)attr.CurHealth / attr.MaxHealth : 0f, Piece);
         if (pips.gameObject.activeSelf)
             pips.SetPoints(Mathf.Min(24, attr.CurMovePoint), Mathf.Min(24, attr.MaxMovePoint));

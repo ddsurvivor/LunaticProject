@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 
-/// <summary>以实心和空心菱形展示行动力，按实际容量扩充点数并在行内等距排布。</summary>
+/// <summary>按实际行动力容量排布点数，角色卡使用菱形，姓名板使用短条。</summary>
 public sealed class ActionPointPipsUI : MonoBehaviour
 {
     [SerializeField] private List<UnityEngine.UI.Image> points = new();
@@ -12,6 +12,8 @@ public sealed class ActionPointPipsUI : MonoBehaviour
     [SerializeField, Min(1f)] private float maximumPointSpacing = 27f;
     public Sprite FilledSprite => filledSprite;
     public Sprite EmptySprite => emptySprite;
+    [SerializeField] private bool compactBars;
+    [SerializeField, Min(0)] private int columns; // 0 为单行，角色卡按指定列数换行。
     private int previewCount;
     private int lastCurrent = -1;
     private int lastMaximum = -1;
@@ -39,9 +41,13 @@ public sealed class ActionPointPipsUI : MonoBehaviour
         while (points.Count < maximum)
             points.Add(Instantiate(points[0], transform, false));
 
-        float width = ((RectTransform)transform).rect.width;
-        float step = Mathf.Min(maximumPointSpacing, width / Mathf.Max(1, maximum));
+        var area = ((RectTransform)transform).rect;
+        int count = Mathf.Max(1, columns > 0 ? Mathf.Min(columns, maximum) : maximum);
+        int rows = Mathf.Max(1, (maximum + count - 1) / count);
+        float step = Mathf.Min(maximumPointSpacing, area.width / count);
+        float line = area.height / rows;
         float size = Mathf.Min(maximumPointSize, step * 0.82f);
+        if (rows > 1) size = Mathf.Min(size, line);
         for (int i = 0; i < points.Count; i++)
         {
             var point = points[i];
@@ -51,8 +57,8 @@ public sealed class ActionPointPipsUI : MonoBehaviour
             point.color = i < current ? GameConst.UIColors.Ally : GameConst.UIColors.Border;
             point.rectTransform.anchorMin = point.rectTransform.anchorMax = new Vector2(0, 0.5f);
             point.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            point.rectTransform.anchoredPosition = new Vector2(step * (i + 0.5f), 0);
-            point.rectTransform.sizeDelta = Vector2.one * size;
+            point.rectTransform.anchoredPosition = new Vector2(step * (i % count + .5f), line * ((rows - 1) * .5f - i / count));
+            point.rectTransform.sizeDelta = compactBars ? new Vector2(size, size * .72f) : Vector2.one * size;
         }
         lastCurrent = current;
         lastMaximum = maximum;
