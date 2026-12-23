@@ -12462,10 +12462,10 @@ MonoBehaviour:
   - {fileID: 1263511196}
   "\u5F53\u524D\u5730\u56FE": {fileID: 0}
   initialMapName: 
-  gameoverPanel: {fileID: 0}
+  gameoverPanel: {fileID: 7999067874189131079}
   mapRoot: {fileID: 1840832282}
   startupMapCover: {fileID: 0}
-  isDebugMode: 1
+  isDebugMode: 0
   firstNode: PR0
   "\u70B9\u51FB\u540E\u653E\u5927\u500D\u7387": 1.2
   "\u70B9\u51FB\u540E\u653E\u5927\u8FDB\u884C\u65F6\u95F4": 1
@@ -28550,6 +28550,26 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 1141049816}
     m_Modifications:
+    - target: {fileID: 2751592507578191888, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2751592507578191888, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value:
+      objectReference: {fileID: 1075042448}
+    - target: {fileID: 2751592507578191888, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: RetryFailedStory
+      objectReference: {fileID: 0}
+    - target: {fileID: 2751592507578191888, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: "\u5927\u5730\u56FESystem, Assembly-CSharp"
+      objectReference: {fileID: 0}
+    - target: {fileID: 2751592507578191888, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_ObjectArgumentAssemblyTypeName
+      value:
+      objectReference: {fileID: 0}
     - target: {fileID: 2751592507578191891, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
       propertyPath: m_AnchorMax.y
       value: 1
@@ -28565,6 +28585,38 @@ PrefabInstance:
     - target: {fileID: 2751592507578191891, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -50
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value:
+      objectReference: {fileID: 1075042448}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_CallState
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: OpenFailureLoad
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: "\u5927\u5730\u56FESystem, Assembly-CSharp"
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_ObjectArgument
+      value:
+      objectReference: {fileID: 6464183035913034555, guid: a67b4eb6cfa23c146a56801440dd9c3a, type: 3}
+    - target: {fileID: 7999067874096802097, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+      propertyPath: onClickEvent.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_ObjectArgumentAssemblyTypeName
+      value: SavePanel, Assembly-CSharp
       objectReference: {fileID: 0}
     - target: {fileID: 7999067874096802102, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
       propertyPath: m_AnchorMax.y
@@ -28696,6 +28748,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+--- !u!1 &7999067874189131078 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7999067874301838732, guid: a7dc6c548e566de49970b72d66c548f7, type: 3}
+  m_PrefabInstance: {fileID: 7999067874189131077}
+  m_PrefabAsset: {fileID: 0}
+--- !u!225 &7999067874189131079
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7999067874189131078}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1001 &8452661911122993785
 PrefabInstance:
   m_ObjectHideFlags: 0
