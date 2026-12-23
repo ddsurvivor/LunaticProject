@@ -53,7 +53,7 @@ public partial class 剧本System
     private void RunBranchCommands(string events, int row, bool choice)
     {
         int version = questJumpVersion;
-        ExecuteStoryCommands(events, row);
+        ExecuteStoryCommands(events, row, choice);
         if (version != questJumpVersion || string.IsNullOrEmpty(events) || 已储存剧本 == null) return;
         foreach (string part in events.Split(Center.Plot指令分隔符))
         {

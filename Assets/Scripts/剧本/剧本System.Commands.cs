@@ -74,15 +74,16 @@ public partial class 剧本System
     /// <summary>依次解析并执行当前剧情行的指令。</summary>
     public void 进行指令(string tar) => ExecuteStoryCommands(tar, 已阅读 + 2);
 
-    private void ExecuteStoryCommands(string tar, int row)
+    private void ExecuteStoryCommands(string tar, int row, bool isChoice = false)
     {
         if(tar == null || tar.Length <= 0) return;
         Debug.Log($"进行指令{tar}");
         var face = tar.Split(Center.Plot指令分隔符);
-        // 只限制返回原选项组的经验，普通剧情奖励和战斗日志各自独立。
+        // 选项行和跳回原选项组的奖励共用领取记录，普通正文与战斗日志不参与。
         var choiceProfile = 大地图System.instance?.剧情 == this ? GM.Ins?.PLAYERPROFILE : null;
-        string returningChoice = choiceProfile?.choiceReturnCommand != null &&
-            Array.IndexOf(face, choiceProfile.choiceReturnCommand) >= 0 ? choiceProfile.selectedChoiceId : null;
+        bool returnsToChoice = choiceProfile?.choiceReturnCommand != null &&
+            Array.Exists(face, part => part.Trim() == choiceProfile.choiceReturnCommand);
+        string rewardChoiceId = isChoice || returnsToChoice ? choiceProfile?.selectedChoiceId : null;
         bool startedBattle = false; // 仅同格 BATTLE 之后的敌人状态随本次转场交接。
         foreach (var key in face)
         {
@@ -162,9 +163,9 @@ public partial class 剧本System
                     int.TryParse(prams[1], out int attr);
                     int.TryParse(prams[2], out int opIndex);
                     int.TryParse(prams[3], out int value);
-                    if (returningChoice != null && attr == 22 && opIndex == (int)AttrOp.Add && value > 0)
+                    if (rewardChoiceId != null && attr == 22 && opIndex == (int)AttrOp.Add && value > 0)
                     {
-                        if (!GM.Ins.PLAYERPROFILE.TryGrantChoiceExperience(returningChoice, index, value)) continue;
+                        if (!GM.Ins.PLAYERPROFILE.TryGrantChoiceExperience(rewardChoiceId, index, value)) continue;
                     }
                     else GM.Ins.PLAYERPROFILE.ModPlayer(index, attr, opIndex, value);
                     // 消息系统
