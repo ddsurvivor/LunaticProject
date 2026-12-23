@@ -14,7 +14,7 @@ B99[关卡流程测试设计](关卡流程测试.md)拟定通过正式推进入�
 | 预览 | 对照入口 | 切图与动态内容 |
 | --- | --- | --- |
 | 01 主页 | StartScene / StartMenu / StartButton | title_logo_evernight、tile_grid_line、btn_home 三态。保留通关 CG 切换。继续旅程和读取存档均打开选档面板，退出英文用 EXIT GAME。 |
-| 02 地图节点与时间栏 | 大地图System、任务节点 | [任务节点预制体](../../Assets/Prefab/大地图/任务节点.prefab)使用 map_node_normal、map_node_selected、panel_map_detail_bg 和 btn_map_confirm/cancel。索引 0、1 共享常态图，保留索引 2 和自定义图。移入展开，刷新进度保留选中，取消恢复常态，确认沿用原剧情入口。左下角日期和时段预置在 `Playing/大地图Canvas/DownUI/timePanel`，复用 btn_home_pressed 切角底图，DaytimeSystem 更新文字，所有图文关闭射线检测。 |
+| 02 地图节点与时间栏 | 大地图System、任务节点 | [任务节点预制体](../../Assets/Prefab/大地图/任务节点.prefab)使用 map_node_normal、map_node_selected、panel_map_detail_bg 和 btn_map_confirm/cancel。索引 0、1 共享常态图，保留索引 2 和自定义图。同场景仅展开一个节点。移入新节点时立即停止旧动画并收起旧详情，节点停用时清除展开记录。刷新进度保留选中，取消恢复常态，确认沿用原剧情入口。左下角日期和时段预置在 `Playing/大地图Canvas/DownUI/timePanel`，复用 btn_home_pressed 切角底图，DaytimeSystem 更新文字，所有图文关闭射线检测。 |
 | 03 对话框 | 剧本System、BattleDialogueView | [剧本阅读器新](../../Assets/Prefab/UI/剧本阅读器新.prefab)预置对话底框、姓名、滚动条及五个功能按钮，正文与分支实例化 [AVG正文](../../Assets/Prefab/剧本/AVG正文.prefab)。新旧预制体预置所需按钮、排版和 CanvasGroup，新版打字机也已预置。三个场景的“记录”入口见 09。 |
 | 04 设置 | SettingPanel | [SettingPanel 预制体](../../Assets/Prefab/UI/SettingPanel.prefab)共用中型底框、三态分页按钮、开关和右侧轨道。语言与分辨率的遮罩及选项按钮全部预置，按数组顺序读写存档索引，分辨率顺序与 DataManager.resolutionPresets 一致。保留一个粒子特效开关。 |
 | 05 存档 | SavePanel、SaveCell | [SavePanel](../../Assets/Prefab/UI/SavePanel.prefab) 内预置 [SaveCell](../../Assets/Prefab/UI/SaveCell.prefab)，首屏 6 行。与[发行存档配置](发行构建.md)一致，启用 01–10，停用旧的第 11 行。按 index 绑定进度，空槽隐藏载入。StartScene 的 loadOnly 开启，仅可读取。队伍面板保留保存与载入。 |

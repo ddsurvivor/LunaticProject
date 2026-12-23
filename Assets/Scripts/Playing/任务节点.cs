@@ -32,26 +32,20 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     //public Sprite[] icons = new Sprite[3];
     public Image icon;
     public GameObject smallPanel;
-    private Vector3 smallPanelOriginalPos;
+    private static readonly Dictionary<int, 任务节点> expandedByScene = new(); // 每个场景只保留一个展开节点。
     public bool isShowDetialInfo;
     public Image arrow;
     public GameObject button;
     private Vector3 buttonOriginalPos;
     public GameObject closeBtn;
     
-    private void OnEnable()
+    private void OnDisable()
     {
-        // GetComponent<Button>().onClick.RemoveAllListeners();
-        // GetComponent<Button>().onClick.AddListener(() =>
-        // {
-        //     大地图System.instance.开始剧情 (name.Replace("(Clone)",""));
-        // });
-        //刷新按钮可点击状态();
+        if (isShowDetialInfo) CollapseDetail();
     }
 
     private void Start()
     {
-        smallPanelOriginalPos = smallPanel.transform.localPosition;
         smallPanel.SetActive(false);
         detialInfoPanel.SetActive(false);
         buttonOriginalPos = button.transform.localPosition;
@@ -67,9 +61,10 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         // ShowDetialInfo();
     }
 
+    /// <summary>仅在当前节点详情展开完成后启动剧情。</summary>
     public void OnClickStart()
     {
-        if (IsDetailAnimating) return;
+        if (!isShowDetialInfo || IsDetailAnimating) return;
         大地图System.instance.开始剧情 (name.Replace("(Clone)",""));
         // 记录打开的剧本名称，保持存档引用一致。
         if (GM.Ins != null && GM.Ins.PLAYERPROFILE != null)
@@ -143,6 +138,10 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private void ShowDetialInfo()
     {
         if (IsDetailAnimating || isShowDetialInfo) return;
+        int scene = gameObject.scene.handle;
+        if (expandedByScene.TryGetValue(scene, out var previous) && previous != null)
+            previous.CollapseDetail();
+        expandedByScene[scene] = this;
         isShowDetialInfo = true;
         icon.transform.localScale = Vector3.one;
         RefreshNodeIcon();
@@ -158,7 +157,6 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         button.transform.localPosition = buttonOriginalPos;
         button.SetActive(false);
         closeBtn.SetActive(false);
-        infoSequence?.Kill();
         infoSequence = DOTween.Sequence();
         // 首先arrow填充变成1， 之后info icon 的填充变到1，之后文本激活，最后按钮向下移动100
         infoSequence.Append(arrow.DOFillAmount(1f, 0.3f).SetEase(Ease.OutCubic));
@@ -176,8 +174,16 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     /// <summary>展开动画结束后关闭详情并恢复当前任务的常态图标。</summary>
     public void CloseDetialInfo()
     {
-        // 展开动画播完之前不接受关闭，避免后续动画回调重新显示文本或按钮。
-        if (IsDetailAnimating) return;
+        if (!isShowDetialInfo || IsDetailAnimating) return;
+        CollapseDetail();
+    }
+
+    private void CollapseDetail()
+    {
+        // 悬停切换和节点停用可以中断动画，不能让旧回调重新显示按钮。
+        infoSequence?.Kill();
+        infoSequence = null;
+        expandedByScene.Remove(gameObject.scene.handle);
         isShowDetialInfo = false;
         RefreshNodeIcon();
         icon.transform.localScale = Vector3.one;
@@ -185,31 +191,14 @@ public class 任务节点 : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         arrow.fillAmount = 0f;
     }
 
-    private Tweener currentTween;
+    /// <summary>移入新节点时立即收起同场景的旧详情。</summary>
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (IsDetailAnimating || isShowDetialInfo) return;
         ShowDetialInfo();
-
-        // 原逻辑：鼠标移入只显示小面板。临时保留，方便恢复。
-        // if (isShowDetialInfo) return;
-        // currentTween?.Kill();
-        // smallPanel.SetActive(true);
-        // icon.transform.localScale = Vector3.one * 1.2f;
-        // currentTween = smallPanel.transform.DOLocalMoveX(-100, 0.2f).SetEase(Ease.OutBack).From();
-        // GM.Ins.AM.PlayAudio(AudioCueType.Expand);
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        // 详情保留到玩家点击关闭；鼠标移出不收起，也不打断展开动画。
-
-        // 原逻辑：鼠标移出收起小面板。临时保留，方便恢复。
-        // if (isShowDetialInfo) return;
-        // currentTween?.Kill();
-        // smallPanel.SetActive(false);
-        // icon.transform.localScale = Vector3.one;
-        // smallPanel.transform.localPosition = smallPanelOriginalPos;
-        // GM.Ins.AM.PlayAudio(AudioCueType.Collapse);
+        // 移出后保留详情，方便移动到确认或取消按钮。
     }
 }
