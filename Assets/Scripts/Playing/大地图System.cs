@@ -60,14 +60,53 @@ public class 大地图System : SerializedMonoBehaviour
     public EndingCreditsPlayer endingCreditsPlayer;
 
     public GameObject blackFront;//黑幕
+    private string retryStory; // 失败前最后一次选择所在的剧本。
+    private SavePanel failureLoadPanel; // 只在失败页读取存档时创建。
+
     /// <summary>关闭剧情及其音频后显示失败页面，不在后台重播失败分支。</summary>
     public void 失败()
     {
+        // 结束阅读会清空选项记录，先保留选项来源，避免重试时再次进入死亡段。
+        string choice = GM.Ins.PLAYERPROFILE.selectedChoiceId;
+        int separator = choice?.LastIndexOf('_') ?? -1;
+        retryStory = separator > 0 ? choice.Substring(0, separator) : null;
+
         剧情.EndReadingStory();
         剧情.HideReader();
         gameoverPanel.gameObject.SetActive(true);
         gameoverPanel.alpha = 0f;
         gameoverPanel.DOFade(1f, 1f);
+    }
+
+    /// <summary>从失败前的选择段重新开始，没有可返回的选项时回到标题。</summary>
+    public void RetryFailedStory()
+    {
+        if (!gameoverPanel.gameObject.activeSelf || GM.Ins.IsTransitioning) return;
+        if (string.IsNullOrEmpty(retryStory))
+        {
+            OnClickQuit();
+            return;
+        }
+
+        if (failureLoadPanel != null) Destroy(failureLoadPanel.gameObject);
+        gameoverPanel.DOKill();
+        gameoverPanel.gameObject.SetActive(false);
+        剧情.ShowReader();
+        剧情.设置新剧本(retryStory);
+        剧情.Next();
+    }
+
+    /// <summary>从失败页打开只读的存档列表，防止将死亡状态覆盖到原存档。</summary>
+    public void OpenFailureLoad(SavePanel prefab)
+    {
+        if (!gameoverPanel.gameObject.activeSelf || GM.Ins.IsTransitioning) return;
+        if (failureLoadPanel == null) failureLoadPanel = Instantiate(prefab, gameoverPanel.transform);
+        failureLoadPanel.ShowPanel();
+        foreach (var cell in failureLoadPanel.saveCells)
+        {
+            GM.Ins.DM.playerprofiles.TryGetValue(cell.index, out var profile);
+            cell.SetData(profile, true);
+        }
     }
 
     private void OnEnable()
