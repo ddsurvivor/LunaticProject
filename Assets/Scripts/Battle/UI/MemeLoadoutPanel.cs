@@ -36,14 +36,22 @@ public sealed partial class MemeLoadoutPanel : MonoBehaviour
         return Open(page.player, page.pieceData, piece, page.nameText);
     }
 
-    private static MemeLoadoutPanel Open(Player player, PieceData data, PieceController actor, UnityEngine.UI.Text template)
+    /// <summary>物资页只提供战外装配，战斗中仍通过棋子行动入口换装。</summary>
+    public static MemeLoadoutPanel OpenTeam(SuppliesPanel menu, Player target)
+    {
+        if (menu == null || BattleScene.Ins?.BM?.IsBattleRunning == true) return null;
+        var players = GM.Ins.PLAYERPROFILE.player;
+        int index = target == null ? Array.FindIndex(players, p => p != null) : Array.IndexOf(players, target);
+        if (index < 0) return null;
+        return Open(players[index], GM.Ins.DM.pieceDataListSO.GetPieceData(index + 1), null, menu, menu);
+    }
+
+    private static MemeLoadoutPanel Open(Player player, PieceData data, PieceController actor, Component template, SuppliesPanel menu = null)
     {
         if (IsOpen) active.Close();
         var canvas = template.GetComponentInParent<Canvas>()?.rootCanvas;
         if (canvas == null || GM.Ins?.PLAYERPROFILE == null) return null;
-        var root = new GameObject("MemeLoadoutPanel", typeof(RectTransform));
-        root.transform.SetParent(canvas.transform, false);
-        var view = root.AddComponent<MemeLoadoutPanel>();
+        var view = Instantiate(Resources.Load<MemeLoadoutPanel>("UI/MemeLoadoutPanel"), canvas.transform, false);
         view.player = player;
         view.data = data;
         view.actor = actor;
@@ -56,7 +64,7 @@ public sealed partial class MemeLoadoutPanel : MonoBehaviour
         view.inspectedId = view.draft[0];
         view.editableAtOpen = view.battle == null || view.battle.CanControlPiece(actor);
         active = view;
-        view.Build(template);
+        view.Build(menu);
         view.Refresh();
         return view;
     }
@@ -135,10 +143,8 @@ public sealed partial class MemeLoadoutPanel : MonoBehaviour
     public static void EnsureCharacterEntry(CharactorPanel page)
     {
         if (page == null || page.nameText == null || page.transform.Find("MemeLoadoutEntry") != null) return;
-        var button = MakeButton("MemeLoadoutEntry", page.transform, page.nameText, "模因装配", () => OpenCharacter(page));
-        var rect = (RectTransform)button.transform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
-        rect.sizeDelta = new Vector2(144, 40);
-        rect.anchoredPosition = new Vector2(-96, -28);
+        var button = Instantiate(Resources.Load<UnityEngine.UI.Button>("UI/MemeLoadoutEntry"), page.transform, false);
+        button.name = "MemeLoadoutEntry";
+        button.onClick.AddListener(() => OpenCharacter(page));
     }
 }

@@ -11,7 +11,7 @@ public static class MemeLoadoutInfo
     {
         if (meme == null) return "选择一个词条，查看效果和触发条件。";
         string body = meme.targetBodies == MemeBodyType.Biological ? "生物" : meme.targetBodies == MemeBodyType.Mechanical ? "机械" : "不限身体类型";
-        var text = new StringBuilder(meme.displayName).Append("\n\n").Append(meme.description).Append("\n\n适用目标：").Append(body);
+        var text = new StringBuilder("模因效果\n").Append(meme.description).Append("\n\n触发条件\n适用目标：").Append(body);
         if (meme.requiredTargetTags != null && meme.requiredTargetTags.Count > 0) text.Append("\n目标标签：").Append(string.Join("、", meme.requiredTargetTags));
         text.Append("\n命中后的施加概率：").Append(meme.chancePercent).Append('%');
         if (meme.requiresRecognitionSuccess) text.Append("\n需要本次技能通过模式识别；普通攻击不会自动追加识别。");

@@ -24,7 +24,10 @@ public sealed class SuppliesPanel : MonoBehaviour
     [SerializeField] private Text money, total, itemName, category, price, description, effect;
     [SerializeField] private Image preview;
     [SerializeField] private GameObject empty, inspection;
-    [SerializeField] private Button cancel, usage;
+    [SerializeField] private Button cancel, usage, attributesButton, memesButton;
+    private MemeLoadoutPanel loadout;
+    [SerializeField] private AttributePanel attributesPrefab;
+    private AttributePanel attributes;
     [SerializeField] private Text usageCaption;
     private bool showingUsage;
     private readonly List<Entry> entries = new List<Entry>();
@@ -41,7 +44,27 @@ public sealed class SuppliesPanel : MonoBehaviour
             filters[i].onClick.AddListener(() => SwitchTag(tag));
         }
         usage.onClick.AddListener(() => ShowDescription(!showingUsage));
+        attributesButton.onClick.AddListener(() => ShowAttributes(null));
+        memesButton.onClick.AddListener(() => ShowMemes(null));
         cancel.onClick.AddListener(() => GetComponentInParent<UITabController>().GetComponent<UIPanel>().Close());
+    }
+
+    internal void ShowAttributes(Player target)
+    {
+        if (attributes == null) attributes = Instantiate(attributesPrefab, transform, false);
+        attributes.Show(target);
+    }
+
+    internal void ShowMemes(Player target)
+    {
+        loadout = MemeLoadoutPanel.OpenTeam(this, target);
+        if (loadout != null && attributes != null) attributes.gameObject.SetActive(false);
+    }
+
+    private void OnDisable()
+    {
+        if (loadout != null) loadout.Close();
+        if (attributes != null) attributes.gameObject.SetActive(false);
     }
 
     private static string UsageFor(ItemData data)

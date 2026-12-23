@@ -22,10 +22,10 @@ B99[关卡流程测试设计](关卡流程测试.md)拟定通过正式推进入�
 | 07 战斗指示 | [战斗UI](战斗UI.md) | 已用线条、圆盘和描边预制体替换，复用场景路径及仇恨线。完整关卡待验收。 |
 | 08 教学 | TutorialUI | 战斗、Playing、AVG 共用 [TutorialPanel](../../Assets/Prefab/UI/TutorialPanel.prefab)。1448×822 中型弹窗预置插图、无图正文、翻页与完成按钮。截图按原比例显示，超过三页只显示数字页码。训练目标条实例化 [SpaceStationTrainingHint](../../Assets/Resources/UI/SpaceStationTrainingHint.prefab)，不拦截点击。 |
 | 09 剧情记录 | 剧本System、记录面板 | Playing、AVG 与战斗阅读器共用 [StoryHistoryPanel](../../Assets/Resources/UI/StoryHistoryPanel.prefab) 与 [StoryHistoryRow](../../Assets/Resources/UI/StoryHistoryRow.prefab)。记录本轮生成的正文、前景字幕和已选分支，按剧本资源名分组，跳过未展示行。角色按姓名匹配行动条头像，缺图时显示文档图标。打开定位最新条目，暂停推进，返回保留原播放模式和选项。设置新剧本时清空，跨表跳转保留，不写存档。 |
-| 10 随身物资 | 角色配置、物品格 | [TeamPanel](../../Assets/Prefab/UI/TeamPanel.prefab) 侧栏“物资”打开仓库。[SuppliesPanel](../../Assets/Resources/UI/SuppliesPanel.prefab) 复用 [SuppliesCell](../../Assets/Resources/UI/SuppliesCell.prefab)，每行五格，按消耗品、插件、材料分组，未分类道具保留在全部物资。合计显示占用格数和总件数，含已装配插件副本。只读检视与使用说明不扣库存，实际使用由战斗行动菜单处理。顶部属性加点与模因装配页签预留至 11、14，战斗快捷背包与交易页独立。 |
-| 11 属性加点 | SkillPointPanel | roster_and_meme 队员卡、属性进度和加减操作。 |
-| 12 买入、13 售出 | MarketSystem、InventoryPanel、MarketItemCell | shop_and_item、btn_subtab、currency。分别验证双方库存和结算。 |
-| 14 模因装配 | MemeLoadoutPanel | roster_and_meme、icons/meme，保留槽位与装配状态。 |
+| 10 随身物资 | 角色配置、物品格 | [TeamPanel](../../Assets/Prefab/UI/TeamPanel.prefab) 侧栏“物资”打开仓库。[SuppliesPanel](../../Assets/Resources/UI/SuppliesPanel.prefab) 复用 [SuppliesCell](../../Assets/Resources/UI/SuppliesCell.prefab)，每行五格，按消耗品、插件、材料分组，未分类道具保留在全部物资。合计显示占用格数和总件数，含已装配插件副本。只读检视与使用说明不扣库存，实际使用由战斗行动菜单处理。顶部可切换属性加点与模因装配，战斗快捷背包与交易页独立。 |
+| 11 属性加点 | [AttributePanel](../../Assets/Resources/UI/AttributePanel.prefab)、[AttributeMember](../../Assets/Resources/UI/AttributeMember.prefab) | 物资页签实例化属性页和队员卡预制体。五行按 Player 属性序号排列，预览含插件与临时加成，战斗基础值按 UnitAttrCenter 公式计算。减号和重置仅撤销本次增量，切换队员或离页清空草稿。确认时核对队员和剩余点数，写入当前存档对象，沿用原有存盘时机。 |
+| 12 买入、13 售出 | MarketSystem、InventoryPanel、MarketItemCell | Playing、AVG 复用 [MarketPanel](../../Assets/Prefab/UI/Market/MarketPanel.prefab)，库存与清单只实例化 [ItemCell](../../Assets/Prefab/UI/Market/ItemCell.prefab)。悬停查看详情，左键加入，右键或点击清单减一。两页保留各自清单，确认时复查库存与玩家余额，按买入折扣价和售出原价合并结算，取消清空。商人编号取 shopId，商人库存与余额只在本次打开的副本中更新。沿用剧本折扣，不主动议价，商人余额不足时仍可收购物品。 |
+| 14 模因装配 | MemeLoadoutPanel | [双槽面板](../../Assets/Resources/UI/MemeLoadoutPanel.prefab)复用队员卡，按目录编号实例化 [词条预制体](../../Assets/Resources/UI/MemeLoadoutRow.prefab)。战外从物资或属性页进入，可切换队员，换人及离页丢弃草稿。角色详情与战斗行动入口锁定原角色，沿用教学、权限和 2 AP 验证。 |
 
 ## 剧情跳过与音频清理
 

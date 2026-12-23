@@ -125,7 +125,7 @@ GUID 直接引用不等于运行时实例数量，也不展开 prefab 继承。�
 | U10 | 顶部速度条 / 头像 | `SpeedTimelineUI`、`SpeedTimelineMarkerUI`；`Assets/Resources/UI/SpeedTimeline.prefab` | 保留正式队列与同源 AVG 素材；抽出样式引用，不新增另一套速度条 | 一行混排、密集缩放、超额进度、高亮；B31 规则与字体取景保持 |
 | U11 | 旧回合 / 结束回合 / 重开按钮 | `TurnPanel`、UIManager 的 `turnImage/endTurnButton/restartButton`，多个场景内嵌 | 旧回合图/结束按钮是视觉退役候选，重开入口收敛到 U14/U15；本轮不删除 | 当前速度模式已隐藏部分入口，但场景引用仍存在，须逐场景验证后迁移 |
 | U12 | 聚能按钮 / 闪图 / 通知 | `PlayerController.RefreshBurstUI`，`UIManager.Messages.ShowBurstNotice` | 按钮接共享状态；提示合并 U17；旧 `burstStart/burstEnd` 闪图保持停用 | 选人数/费用/冷却/结束文本；不恢复旧全屏闪图流程 |
-| U13 | 模因双槽换装 | `MemeLoadoutPanel.OpenBattle/OpenCharacter` + `.Layout.cs` 运行时生成；角色页/战斗菜单接入，脚本无 prefab/unity 直接挂载 | 保留独立窗口和草稿；面板/双槽按钮/确认/取消/列表外观复用 AVG | 战内2AP、战外免费、双槽草稿、取消不提交、来源和失败原因；不与状态详情合并业务 |
+| U13 | 模因双槽换装 | `MemeLoadoutPanel.OpenBattle/OpenCharacter/OpenTeam` 实例化 [双槽预制体](../../Assets/Resources/UI/MemeLoadoutPanel.prefab) | 角色页入口和目录项分别实例化 MemeLoadoutEntry、MemeLoadoutRow，双槽、详情、操作按钮已预置 | 战内2AP、战外免费、双槽草稿、取消不提交、来源和失败原因；不与状态详情合并业务 |
 | U14 | 暂停窗口 / Esc 面板 | `UIManager.InitializePauseWindow` 实例化 `Resources/UI/BattlePauseWindow.prefab`；`keyPanelDic` 适配旧窗口 | 已接入嵌套 AVG Panel/Header/Button；支持 Prefab Variant 与 Inspector 模板覆盖，见[记录](../验收和结果.md) | `ActivePause` 多持有者、Esc层级、继续/重开/退出；不能因样式替换重建事件或暂停持有 |
 | U15 | 胜负 / 奖励 / 重开 | `BattleFinishPanel` + `UIManager.InitializeResultWindow`，统一加载 `Resources/UI/BattleResultWindow.prefab`；旧内嵌实例初始化时停用 | 已接入 AVG Panel/Header/Button 嵌套模板，支持 Variant、滚动奖励；有/无旧面板引用共用同一入口；见[记录](../验收和结果.md) | 奖励唯一提交、继续/重试、结果不可留空遮罩、返回场景；不能新建第二个胜败控制器 |
 | U16 | 右上快进 / 设置 | `BattleTimeControls.Create` 运行时生成，优先场景内 SettingPanel，再实例化指定 prefab；`Assets/Prefab/UI/SettingPanel.prefab` | 设置整窗已复用 AVG，保留；快进/齿轮外壳改为共享 Button/Surface，图标保持原绘制 | 短按/长按、1x/3x、失焦恢复、设置暂停；只改战斗实例，不改 AVG 原场景 |
