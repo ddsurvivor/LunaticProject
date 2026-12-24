@@ -95,18 +95,17 @@ using UnityEngine.SceneManagement;
             FinishBattleSession(false);
             if (大地图System.instance != null && 大地图System.instance.剧情 != null)
             {
-                大地图System.instance.剧情.EndReadingStory();
+                大地图System.instance.剧情.EndReadingStory(keepMusic: true);
                 // 战斗入场已有独立动画，阅读器立即关闭，不等待普通关闭淡出。
                 大地图System.instance.剧情.HideReaderImmediately();
             }
             battleScene = sceneName;
             endLog = storyAfterBattle;
             battleSetting = setting;
-            AM.StopAll();
             PlayingSystem.特殊剧情 = "";
             bool hasIntro = 大地图System.instance != null && 大地图System.instance.battleStartUIPanel != null;
             if (hasIntro) 大地图System.instance.battleStartUIPanel.PlayBattleStartAnimation(1f);
-            StartCoroutine(TransitionRoutine(sceneName, true, "", hasIntro ? 0.7f : 0f));
+            StartCoroutine(TransitionRoutine(sceneName, true, "", hasIntro ? 0.7f : 0f, keepMusic: true));
         }
 
         public void StartBattle(string sceneName)
@@ -127,7 +126,17 @@ using UnityEngine.SceneManagement;
             StartCoroutine(TransitionRoutine(sceneName, false, storyAfterBattle));
         }
 
-        public void LoadPlayingScene(string sceneName)
+        private static bool IsBattleScene(string sceneName) =>
+            sceneName.IndexOf("BATTLE", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            sceneName.IndexOf("Boss", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>剧情 LOADSCENE 仅向战斗或大地图交接，菜单与普通读档仍清空音频。</summary>
+        internal static bool IsStoryMusicTarget(string sceneName) =>
+            IsBattleScene(sceneName) || sceneName == "Playing" || sceneName == "AVG";
+
+        public void LoadPlayingScene(string sceneName) => LoadPlayingScene(sceneName, false);
+
+        internal void LoadPlayingScene(string sceneName, bool keepMusic)
         {
             if (string.IsNullOrWhiteSpace(sceneName)) sceneName = "Playing";
             if (!CanLoadScene(sceneName)) return;
@@ -135,9 +144,7 @@ using UnityEngine.SceneManagement;
             FinishBattleSession(false);
             endLog = "";
             battleScene = "";
-            bool isBattle = sceneName.IndexOf("BATTLE", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            sceneName.IndexOf("Boss", StringComparison.OrdinalIgnoreCase) >= 0;
-            StartCoroutine(TransitionRoutine(sceneName, isBattle, ""));
+            StartCoroutine(TransitionRoutine(sceneName, IsBattleScene(sceneName), "", keepMusic: keepMusic));
         }
 
         public void ReloadCurrentScene()
@@ -149,12 +156,11 @@ using UnityEngine.SceneManagement;
             StartCoroutine(TransitionRoutine(sceneName, FindObjectOfType<BattleManager>() != null, ""));
         }
 
-        private IEnumerator TransitionRoutine(string sceneName, bool showLoading, string storyAfterBattle, float delay = 0f)
+        private IEnumerator TransitionRoutine(string sceneName, bool showLoading, string storyAfterBattle, float delay = 0f, bool keepMusic = false)
         {
             try
             {
-                // 所有转场统一清理音频，包括普通返回开始界面。
-                AM.BeginSceneTransition();
+                AM.BeginSceneTransition(keepMusic);
                 if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
                 if (battleTransitionPanel == null)
                     battleTransitionPanel = gameObject.AddComponent<BattleTransitionPanel>();

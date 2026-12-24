@@ -104,6 +104,13 @@ public class AudioManager : SerializedMonoBehaviour
         加载并播放(audioName, true, false);
     }
 
+    /// <summary>场景配乐沿用剧情地址。空配置保留当前播放或静音，同一素材保持播放进度。</summary>
+    internal void ApplySceneMusic(string address)
+    {
+        if (!string.IsNullOrWhiteSpace(address))
+            加载并播放(address.Trim(), true, false, keepSameClip: true);
+    }
+
     public void 播放按键音(string audioname)
     {
         播放音效(audioname);
@@ -140,7 +147,7 @@ public class AudioManager : SerializedMonoBehaviour
     /// <summary>
     /// 加载音频，并拦截已停止或已过期的播放请求。
     /// </summary>
-    private void 加载并播放(string audioName, bool isBGM, bool isLoopSE)
+    private void 加载并播放(string audioName, bool isBGM, bool isLoopSE, bool keepSameClip = false)
     {
         if (_isDestroyed || isSceneTransitioning || string.IsNullOrWhiteSpace(audioName)) return;
 
@@ -158,6 +165,7 @@ public class AudioManager : SerializedMonoBehaviour
 
             if (isBGM)
             {
+                if (keepSameClip && bgmAudioSource.clip == clip && bgmAudioSource.isPlaying) return;
                 bgmAudioSource.Stop();
                 bgmAudioSource.clip = clip;
                 bgmAudioSource.volume = BGM音量;
@@ -347,13 +355,22 @@ public class AudioManager : SerializedMonoBehaviour
         }
     }
 
-    /// <summary>切场景前停止全部音频，阻止旧场景继续发起播放。</summary>
-    public void BeginSceneTransition()
+    /// <summary>清理旧音效及待加载音乐，可保留已经在播的常驻音源。</summary>
+    internal void CloseAudio(bool keepMusic)
+    {
+        StopAll();
+        if (keepMusic) musicVersion++;
+        else 停止音乐();
+    }
+
+    /// <summary>锁住旧场景的播放请求，仅剧情交接时保留在播音乐。</summary>
+    public void BeginSceneTransition() => BeginSceneTransition(false);
+
+    internal void BeginSceneTransition(bool keepMusic)
     {
         if (isSceneTransitioning) return;
         isSceneTransitioning = true;
-        StopAll();
-        停止音乐();
+        CloseAudio(keepMusic);
         SceneManager.sceneLoaded += OnTransitionSceneLoaded;
     }
 

@@ -12,6 +12,12 @@ public class 大地图System : SerializedMonoBehaviour
     public 剧本System 剧情;
     public GameObject[] 地图;
     public GameObject 当前地图;
+    [SerializeField, LabelText("大地图 BGM"), Tooltip("填写 MUSIC 使用的音频地址，留空续播剧情音乐或保持静音。")]
+    private string mapMusic;
+
+    /// <summary>仅在地图实际接管时应用，避免剧情内切换底图时抢播。</summary>
+    internal void ApplyMapMusic() => GM.Ins.AM?.ApplySceneMusic(mapMusic);
+
     [Tooltip("新游戏的初始地图名称；留空使用场景配置的当前地图")]
     [SerializeField] private string initialMapName = "";
     private bool mapInitialized;
@@ -193,6 +199,7 @@ public class 大地图System : SerializedMonoBehaviour
         }
         else
         {
+            ApplyMapMusic();
             HideStartupMapCover();
         }
     }
@@ -253,8 +260,7 @@ public class 大地图System : SerializedMonoBehaviour
     /// <summary>记录剧情完成，淡出阅读器并刷新任务节点。</summary>
     public void 剧情结束()
     {
-        剧情.EndReadingStory();
-        剧情.HideReader();
+        剧情.ReturnToScene();
         //当前地图.transform.DOScale(Vector3.one, 点击后放大进行时间);
         foreach (var node in NodeList)
         {

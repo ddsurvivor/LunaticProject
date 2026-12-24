@@ -717,8 +717,7 @@ public partial class 剧本System
 
             if (key.Contains(Center.Command_Close))
             {
-                EndReadingStory();
-                HideReader();
+                ReturnToScene();
             }
 
             if (key.Contains(Center.Command_Chapter))
@@ -838,8 +837,9 @@ public partial class 剧本System
                 {
                     string sceneName = prams[0];
                     if (!GM.Ins.CanLoadScene(sceneName)) continue;
-                    EndReadingStory();
-                    HideReader(() => GM.Ins.LoadScene(sceneName));
+                    bool keepMusic = GM.IsStoryMusicTarget(sceneName);
+                    EndReadingStory(keepMusic);
+                    HideReader(() => GM.Ins.LoadPlayingScene(sceneName, keepMusic));
                 }
             }
 

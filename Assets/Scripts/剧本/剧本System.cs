@@ -165,8 +165,7 @@ public partial class 剧本System : MonoBehaviour
         进度条.normalizedPosition = new Vector2(0, -1f);
         if (已阅读 >= 已储存剧本.Length)
         {
-            EndReadingStory();
-            HideReader();
+            ReturnToScene();
             return;
         }
 

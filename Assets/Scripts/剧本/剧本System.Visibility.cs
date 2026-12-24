@@ -108,14 +108,13 @@ public partial class 剧本System
         group.blocksRaycasts = readerDefaultBlocksRaycasts;
     }
 
-    private void StopReaderAudio()
+    private void StopReaderAudio(bool keepMusic = false)
     {
         if (readerAudioStopped) return;
         readerAudioStopped = true;
         var audio = GM.Ins != null ? GM.Ins.AM : null;
         if (audio == null) return;
-        // 同时取消未完成的加载，关闭后不能由旧回调重启音乐或循环音效。
-        audio.StopAll();
-        audio.停止音乐();
+        // 淡出后的 OnDisable 不再清理交接给场景的音乐。
+        audio.CloseAudio(keepMusic);
     }
 }
