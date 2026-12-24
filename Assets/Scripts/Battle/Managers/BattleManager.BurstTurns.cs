@@ -31,6 +31,9 @@ public partial class BattleManager
     private InterruptedDelaySkill interruptedDelaySkill; // 普通回合的延时技能不能被聚能角色覆盖。
     private readonly Dictionary<PieceController, BurstActorState> burstActorStates = new();
     private readonly List<PieceController> selectedBurstActors = new(); // 发动时自动纳入合格主角，顺序仅用于默认切换与显示。
+    /// <summary>当前聚能发动方。AI 继承同一资源与伤害累计结构，暂未开放敌方发动。</summary>
+    public PlayerController BurstOwner { get; private set; }
+
     /// <summary>兼容旧选人查询；聚能直接发动，不再进入预选流程。</summary>
     public bool IsChoosingBurst => false;
     /// <summary>等待聚能进入、切人或退出时禁止提交新的普通行动。</summary>
@@ -125,14 +128,15 @@ public partial class BattleManager
         cancelBurst = false;
         burstUsedThisTurn = true;
         SuspendInterruptedDelaySkill();
-        PlayerController.EnterBurstMode();
-        if (!IsBurstInterruptionCurrent(version)) yield break;
         // 所有人只在入场时补一次AP；切换只改变控制权，保留各自已经消耗的额外AP。
         foreach (var actor in selectedBurstActors.ToArray())
         {
             if (!CanJoinBurst(actor)) continue;
             burstActorStates.Add(actor, new BurstActorState { AP = actor.unitAttrCenter.CurMovePoint, Idle = actor.isIdle, Life = actor.BattleLifeVersion });
         }
+        // 动画与灰度在入场时即读取生命快照，必须先登记全部参与者。
+        PlayerController.EnterBurstMode();
+        if (!IsBurstInterruptionCurrent(version)) yield break;
         foreach (var item in burstActorStates.ToArray())
         {
             var actor = item.Key;

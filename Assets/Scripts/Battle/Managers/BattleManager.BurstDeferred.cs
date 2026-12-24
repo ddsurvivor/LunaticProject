@@ -16,10 +16,13 @@ public partial class BattleManager
         internal BattleActionContext Action;
         internal BattleEffectLifetime Lifetime;
         internal int Lease;
+        internal bool IsPresenting => IsValid && Piece != null &&
+            (Piece.pieceDisplay != null && Piece.pieceDisplay.isActiveAndEnabled && Piece.pieceDisplay.IsPlayingOneShot ||
+             Piece.HitShake != null && Piece.HitShake.IsActive());
         internal bool IsValid => Owner != null && Owner.gameObject.activeInHierarchy &&
             (!(Owner is Behaviour behaviour) || behaviour.enabled) && Resolve != null &&
             Lifetime != null && Lifetime.Version == Lease &&
-            (Piece == null || Piece.BattleLifeVersion == Life);
+            (ReferenceEquals(Piece, null) || Piece != null && Piece.BattleLifeVersion == Life);
     }
 
     private readonly Queue<BurstEvent> burstEvents = new(); // 按触发顺序释放，连锁追加到队尾。
@@ -29,6 +32,14 @@ public partial class BattleManager
     private BurstEvent activeBurstEvent;
     private BattleOutcome pendingBurstOutcome;
     private readonly HashSet<Tween> deathFades = new(); // 死亡淡出也须结束后才提交胜负。
+
+    /// <summary>让特殊死亡淡出参与释放等待，重开或中止时随战斗一起取消。</summary>
+    internal void TrackDeathFade(Tween tween)
+    {
+        deathFades.Add(tween);
+        tween.OnKill(() => deathFades.Remove(tween));
+    }
+
     /// <summary>延期效果正在释放；阻止输入、下一回合和提前胜负提交。</summary>
     public bool HasPendingBurstRelease => releasingBurst;
     /// <summary>爆炸、死亡触发及其连锁须排队；不包含已确认的行动自伤与状态计时。</summary>
@@ -72,7 +83,7 @@ public partial class BattleManager
 
     private void Update()
     {
-        if (BurstEffectsDeferred || !inBattle) return;
+        if (BurstEffectsDeferred || !inBattle || worldTimers.Count == 0) return;
         var ready = new List<BurstEvent>();
         for (int i = 0; i < worldTimers.Count;)
         {
@@ -93,17 +104,20 @@ public partial class BattleManager
     }
 
     /// <summary>支付成功后冻结已存在引信及爆炸物位置，不修改全局时间倍率。</summary>
-    public void FreezeBurstWorld()
+    public void FreezeBurstWorld(PlayerController owner = null)
     {
+        BurstOwner = owner != null ? owner : PlayerController;
         foreach (var entry in worldTimers) burstEvents.Enqueue(entry);
         worldTimers.Clear();
         FreezeExplosiveBodies();
+        PauseBurstAnimations();
     }
 
     /// <summary>退出聚能后按触发顺序释放；普通调度必须等待HasPendingBurstRelease变为false。</summary>
     public void ReleaseBurstEffects()
     {
         if (releasingBurst) return;
+        RestoreBurstAnimations();
         RestoreExplosiveBodies();
         if (burstEvents.Count == 0) { CompleteBurstOutcome(); return; }
         releasingBurst = true;
@@ -124,7 +138,8 @@ public partial class BattleManager
                 if (!entry.IsValid) continue;
                 using (entry.Action.Enter()) entry.Resolve();
                 // 不等待包含本队列的HasCombatPresentation，避免释放队列等待自身。
-                while (inBattle && (HasActionPresentation || moveManager.IsMoving || cameraController.IsPresentingHit)) yield return null;
+                while (inBattle && (HasActionPresentation || moveManager.IsMoving ||
+                    cameraController.IsPresentingHit || entry.IsPresenting)) yield return null;
             }
             completed = true;
         }
@@ -133,13 +148,20 @@ public partial class BattleManager
             activeBurstEvent = null;
             releasingBurst = false;
             burstRelease = null;
-            if (!completed) { burstEvents.Clear(); worldTimers.Clear(); pendingBurstOutcome = BattleOutcome.None; }
+            if (!completed)
+            {
+                BurstOwner = null;
+                burstEvents.Clear();
+                worldTimers.Clear();
+                pendingBurstOutcome = BattleOutcome.None;
+            }
         }
         if (inBattle) CompleteBurstOutcome();
     }
 
     private void CompleteBurstOutcome()
     {
+        BurstOwner = null;
         var outcome = pendingBurstOutcome;
         pendingBurstOutcome = BattleOutcome.None;
         if (!inBattle) return;
@@ -163,21 +185,31 @@ public partial class BattleManager
         Action fade = () =>
         {
             var renderer = piece.pieceDisplay?.pieceSpriteRenderer;
-            if (renderer == null) { piece.gameObject.SetActive(false); return; }
-            Tween tween = null;
-            tween = renderer.DOFade(0f, 0.8f).OnComplete(() =>
+            if (renderer == null)
             {
-                deathFades.Remove(tween);
-                if (piece != null) piece.gameObject.SetActive(false);
+                piece.gameObject.SetActive(false);
                 PlayerCheckWin();
-            }).OnKill(() => deathFades.Remove(tween));
-            deathFades.Add(tween);
+                return;
+            }
+            int life = piece.BattleLifeVersion;
+            var tween = renderer.DOFade(0f, 0.8f).OnComplete(() =>
+            {
+                if (piece == null || piece.BattleLifeVersion != life || !piece.isActiveAndEnabled) return;
+                piece.gameObject.SetActive(false);
+                PlayerCheckWin();
+            });
+            tween.SetLink(piece.gameObject, LinkBehaviour.KillOnDisable);
+            TrackDeathFade(tween);
         };
         if (!TryDeferBurstEffect(piece, fade)) fade();
     }
 
     private void ClearBurstEffects()
     {
+        BurstOwner = null;
+        var current = activeBurstEvent;
+        if (current != null && current.IsValid && current.Piece != null)
+            current.Piece.CancelReleasedPresentation();
         var routine = burstRelease;
         burstRelease = null;
         if (routine != null) StopCoroutine(routine);
@@ -189,6 +221,9 @@ public partial class BattleManager
         foreach (var tween in new List<Tween>(deathFades)) tween.Kill();
         deathFades.Clear();
         RestoreExplosiveBodies();
-        foreach (var display in FindObjectsOfType<PieceDisplay>()) display.CancelBurstFreeze();
+        RestoreBurstAnimations();
+        foreach (var piece in FindObjectsOfType<PieceController>())
+            if (piece.gameObject.scene == gameObject.scene) piece.ClearBurstHit();
+        AppleTraining?.CancelPendingTreeDeath();
     }
 }

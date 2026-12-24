@@ -45,7 +45,8 @@ public partial class EnemyController
         tagetLine.positionCount = targetLinePositions.Length;
         tagetLine.SetPositions(targetLinePositions);
         // 不修改共享材质，保留仇恨线底色；移动预览仅呼吸透明度和宽度。
-        float pulse = breathe ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / 1.2f) : 1f;
+        float clock = BattleScene.Ins?.BM?.ThreatPulseTime ?? Time.unscaledTime;
+        float pulse = breathe ? 0.5f + 0.5f * Mathf.Sin(clock * Mathf.PI * 2f / 1.2f) : 1f;
         float alpha = breathe ? Mathf.Lerp(0.35f, 1f, pulse) : 1f;
         var startColor = targetLineStartColor;
         var endColor = targetLineEndColor;

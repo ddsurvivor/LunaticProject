@@ -50,7 +50,8 @@ public class PieceDisplay : SerializedMonoBehaviour
     private bool capturedOpacity;
     private float initialOpacity; // 首次初始化时的预制体透明度，复用时保留原有美术配置。
     public bool BurstFrozen { get; private set; }
-    public bool IsPlayingOneShot => !BurstFrozen && playback != null && !playback.Loop && !playback.IsDone;
+    internal bool WorldPaused { get; set; } // 只暂停时钟，退出时保留当前帧内进度。
+    public bool IsPlayingOneShot => !WorldPaused && !BurstFrozen && playback != null && !playback.Loop && !playback.IsDone;
     private bool IsAction => state == PieceDisplayState.Attack || state == PieceDisplayState.Shoot || state == PieceDisplayState.Skill;
 
     /// <summary>棋子初始化时停止上一生命的动画及淡出，恢复首次初始化的精灵透明度。</summary>
@@ -73,6 +74,7 @@ public class PieceDisplay : SerializedMonoBehaviour
     public void ChangeDisplayState(PieceDisplayState next, bool back = false, float duration = -1f,
         UnityAction finish = null, int index = 0)
     {
+        if (BurstFrozen || WorldPaused && (playback != null || next != PieceDisplayState.Idle)) return;
         if (IsPlayingOneShot)
         {
             // 移动/选择结束的 Idle 请求不得剪掉攻击、受击或死亡动画。
@@ -161,17 +163,23 @@ public class PieceDisplay : SerializedMonoBehaviour
             dodgeOrigin = pieceSpriteRenderer.transform.localPosition;
             dodgeOffset = true;
         }
-        if (pieceSpriteRenderer != null && frames != null && frames.Count > 0)
+        if (pieceSpriteRenderer != null && frames != null && frames.Count > 0 && frames[0] != null)
             pieceSpriteRenderer.sprite = frames[0];
         return playback;
     }
 
-    private void Update() => AdvancePlayback(Time.deltaTime);
+    private void Update()
+    {
+        // 新启用或新生成的棋子在第一次推进前补登记。
+        if (!WorldPaused && BattleScene.Ins?.BM?.BurstWorldPaused == true)
+            BattleScene.Ins.BM.PausePieceDisplay(this);
+        AdvancePlayback(Time.deltaTime);
+    }
 
     /// <summary>推进正式动画时钟；编辑器仅对未绑定战斗回调的独立预览对象调用。</summary>
     public void AdvancePlayback(float deltaTime)
     {
-        if (BurstFrozen) return;
+        if (BurstFrozen || WorldPaused) return;
         var current = playback;
         if (current == null || current.IsDone || deltaTime <= 0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
         current.Elapsed += deltaTime;
@@ -186,7 +194,10 @@ public class PieceDisplay : SerializedMonoBehaviour
                 ((float)Math.Sin(progress * Math.PI) * 0.3f * direction);
         }
         if (count > 0)
-            pieceSpriteRenderer.sprite = current.Frames[current.Loop ? frame % count : Mathf.Min(frame, count - 1)];
+        {
+            var sprite = current.Frames[current.Loop ? frame % count : Mathf.Min(frame, count - 1)];
+            if (sprite != null) pieceSpriteRenderer.sprite = sprite;
+        }
 
         // 即使低帧率跳过出手帧，仍只发送一次出手事件。空动画在下一次有效更新正常出手。
         if (!current.HasReleased && (count == 0 || current.Elapsed >= current.ReleaseTime))
@@ -260,7 +271,11 @@ public class PieceDisplay : SerializedMonoBehaviour
         dodgeOffset = false;
     }
 
-    private void OnDisable() => StopAnimation();
+    private void OnDisable()
+    {
+        WorldPaused = false;
+        StopAnimation();
+    }
 
 
 }

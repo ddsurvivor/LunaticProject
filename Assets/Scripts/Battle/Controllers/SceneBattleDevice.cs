@@ -251,7 +251,7 @@ public sealed class SceneBattleDevice : PieceController
         };
     }
 
-    public override void Hurt() => pieceDisplay?.ChangeDisplayState(PieceDisplayState.Hit, true);
+    public override void Hurt() => pieceDisplay?.ChangeDisplayState(PieceDisplayState.Hit, !isDead);
 
     /// <summary>装置立即失去覆盖与碰撞，不触发棋子胜负、奖励或掉落；保留对象以完成报警回调。</summary>
     public override void Dead()
@@ -259,6 +259,11 @@ public sealed class SceneBattleDevice : PieceController
         if (destroying) return;
         destroying = true; focusTarget = null;
         foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
+        if (!BattleScene.Ins.BM.TryDeferBurstEffect(this, CompleteDestruction)) CompleteDestruction();
+    }
+
+    private void CompleteDestruction()
+    {
         foreach (var renderer in GetComponentsInChildren<Renderer>()) renderer.enabled = false;
         // 停止装置作用后保留精灵渲染，死亡序列播完再隐藏。
         if (pieceDisplay != null && pieceDisplay.pieceSpriteRenderer != null &&

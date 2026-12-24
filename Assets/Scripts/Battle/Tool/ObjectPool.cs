@@ -163,16 +163,25 @@ public class ObjectPool : MonoSingleton<ObjectPool>
             item.transform.SetParent(_transform);
             item.transform.localPosition = Vector3.zero;
             item.transform.localRotation = Quaternion.identity;
+            MarkActionEffect(item);
             item.SetActive(true);
             return item;
         }
 
         GameObject go = Instantiate(objectPoolSO.itemPrefabDic[_type], _transform);
+        MarkActionEffect(go);
         go.transform.localPosition = Vector3.zero;
         go.transform.localRotation = Quaternion.identity;
         itemPoolDic[_type].Add(go);
         //Debug.Log("生成了" + go);
         return go;
+    }
+
+    private static void MarkActionEffect(GameObject item)
+    {
+        if (!item.TryGetComponent<BattleEffectLifetime>(out var lifetime))
+            lifetime = item.AddComponent<BattleEffectLifetime>();
+        lifetime.ActionEffect = true;
     }
 
     public GameObject GenerateObject(ItemType _type, Vector3 _position, Quaternion _quaternion)

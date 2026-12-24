@@ -27,7 +27,7 @@ public partial class BattleManager
         {
             if (renderer.GetComponentInParent<Canvas>() != null) continue;
             var piece = renderer.GetComponentInParent<PieceController>();
-            bool selected = piece != null && selectedBurstActors.Contains(piece) && !piece.isDead;
+            bool selected = IsBurstActor(piece) && !piece.isDead;
             if (burstRendererMaterials.TryGetValue(renderer, out var previous))
             {
                 if (previous.Colored == selected) continue;
@@ -58,6 +58,8 @@ public partial class BattleManager
             {
                 var original = originals[i];
                 if (original == null) continue;
+                // 场地标记和仇恨线依赖自身着色器裁剪，替换会把圆盘显示成方片。
+                if (original.shader.name == "Lunatic/BattleRangeOutline") { applied[i] = original; continue; }
                 if (original.HasProperty("_GreyscaleLuminosity"))
                 {
                     applied[i] = new Material(original);

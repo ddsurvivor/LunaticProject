@@ -95,7 +95,9 @@ public partial class EnemyController : PieceController
     {
         BattleScene.Ins.TM.RequestHitStop();
         Debug.Log($"{this.name} 死亡");
+        int life = BattleLifeVersion;
         OnDead?.Invoke();
+        if (this == null || !isActiveAndEnabled || life != BattleLifeVersion) return;
         var action = BattleActionContext.Current; // 延期死亡事件可能此时才使黑衣人进入假死。
         var revive = GetComponent<SelfRevive>();
         if (isBurstHit && revive != null && revive.isFakeDead)
@@ -107,6 +109,11 @@ public partial class EnemyController : PieceController
         // 假死仍须获得自身普通回合，才能触发OnTurnStart绑定的复活事件。
         isActived = GetComponent<SelfRevive>()?.isFakeDead == true;
         enemyCanvas?.gameObject.SetActive(false);
+        if (pieceDisplay == null || !pieceDisplay.isActiveAndEnabled)
+        {
+            FinishEnemyDeath();
+            return;
+        }
         pieceDisplay.ChangeDisplayState(PieceDisplayState.Death, false, -1, () =>
         {
             using (action?.Enter()) FinishEnemyDeath();

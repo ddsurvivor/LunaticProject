@@ -99,6 +99,7 @@ public class SelfRevive : MonoBehaviour
                     // 先提交死亡，再停用对象，避免留下不可选中但仍被胜负统计为存活的身体。
                     piece.CompleteTrueDeath();
                 });
+                BattleScene.Ins.BM.TrackDeathFade(deathFade);
             });
         });
     }

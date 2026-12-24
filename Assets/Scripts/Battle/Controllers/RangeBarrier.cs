@@ -22,14 +22,17 @@ public sealed class RangeBarrier : PieceController
         Emitter = emitter;
         isPlayerPiece = false;
         Init(null, new PieceData { pieceName = "群体护盾", maxHealth = emitter.durability, speed = 0 });
-        var visual = pieceDisplay.pieceSpriteRenderer.transform;
-        float ratio = Radius / authoredRadius;
-        visual.localScale *= ratio;
-        visual.localPosition = (visual.localPosition + targetOffset) * ratio - targetOffset;
+        if (pieceDisplay != null && pieceDisplay.pieceSpriteRenderer != null)
+        {
+            var visual = pieceDisplay.pieceSpriteRenderer.transform;
+            float ratio = Radius / authoredRadius;
+            visual.localScale *= ratio;
+            visual.localPosition = (visual.localPosition + targetOffset) * ratio - targetOffset;
+        }
         isPlayerPiece = emitter.Owner.isPlayerPiece;
         transform.position = emitter.transform.position + targetOffset;
         BattleScene.Ins.BM.RangeBarriers.Add(this);
-        pieceDisplay.ChangeDisplayState(PieceDisplayState.Idle);
+        pieceDisplay?.ChangeDisplayState(PieceDisplayState.Idle);
     }
 
     private void LateUpdate()
@@ -38,7 +41,11 @@ public sealed class RangeBarrier : PieceController
         transform.position = Emitter.transform.position + targetOffset;
     }
 
-    public override void Hurt() { }
+    public override void Hurt()
+    {
+        if (pieceDisplay != null && pieceDisplay.hitSprite?.Count > 0)
+            pieceDisplay.ChangeDisplayState(PieceDisplayState.Hit, !isDead);
+    }
 
     /// <summary>独立耐久预览复用统一伤害公式，不创建另一套命中面板。</summary>
     public override void OnBeTarget(PieceController attacker, SkillPack skill)
@@ -62,13 +69,26 @@ public sealed class RangeBarrier : PieceController
         Emitter?.OnBarrierBroken(this);
         var battle = BattleScene.Ins?.BM;
         foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
-        System.Action play = () => pieceDisplay.ChangeDisplayState(PieceDisplayState.Death, finish: () => Destroy(gameObject));
-        if (battle == null || !battle.TryDeferBurstEffect(this, play)) play();
-        else pieceDisplay.FreezeBurstFirstFrame(PieceDisplayState.Death);
+        if (battle == null || !battle.TryDeferBurstEffect(this, PlayBreak)) PlayBreak();
     }
 
-    /// <summary>来源死亡、离场或复用时直接清理，不触发棋子死亡或掉落回调。</summary>
-    public void Dismiss() { dismissed = true; BattleScene.Ins?.BM?.RangeBarriers.Remove(this); Destroy(gameObject); }
+    private void PlayBreak()
+    {
+        if (pieceDisplay == null || !pieceDisplay.isActiveAndEnabled) Destroy(gameObject);
+        else pieceDisplay.ChangeDisplayState(PieceDisplayState.Death, finish: () => Destroy(gameObject));
+    }
+
+    /// <summary>来源离场时立即撤销防护，已排队的反馈完成后再移除盾面。</summary>
+    public void Dismiss()
+    {
+        if (broken || dismissed) return;
+        dismissed = true;
+        var battle = BattleScene.Ins?.BM;
+        foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
+        // 发射器先离场时，已排队的盾面反馈仍须播放。
+        if (battle == null || !HoldingBurstHit || !battle.TryDeferBurstEffect(this, () => Destroy(gameObject)))
+            Destroy(gameObject);
+    }
 
     protected override void OnDisable() { base.OnDisable(); BattleScene.Ins?.BM?.RangeBarriers.Remove(this); }
 }

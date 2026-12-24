@@ -151,6 +151,7 @@ public partial class PieceController : MonoBehaviour
         ResetCoverFeedback();
         StopMovementAudio();
         ReleaseSummonRegistration();
+        ClearBurstHit();
         CancelCombatAction();
         StopHitShake();
         _isAttacking = _isUsingSkill = false;
@@ -182,6 +183,9 @@ public partial class PieceController : MonoBehaviour
         StopMovementAudio();
         ReleaseSummonRegistration();
         BattleScene.Ins?.BM?.ReleaseExplosiveBody(transform);
+        BattleScene.Ins?.BM?.ReleasePieceAnimations(this);
+        ClearBurstHit();
+        GetComponent<ExplosiveBarrel>()?.ResetBarrel();
         BattleLifeVersion++;
         GetComponent<SelfRevive>()?.ResetForReuse();
         burstDeathQueued = false;
@@ -209,7 +213,8 @@ public partial class PieceController : MonoBehaviour
         }*/
 
         //Debug.Log(_pieceDisplay.name);
-        if(gameObject.activeInHierarchy) pieceDisplay?.ChangeDisplayState(PieceDisplayState.Idle);
+        if (gameObject.activeInHierarchy) pieceDisplay?.ChangeDisplayState(PieceDisplayState.Idle);
+        BattleScene.Ins?.BM?.PausePieceDisplay(pieceDisplay);
         if (pieceData != null)
         {
             _pieceData = pieceData;
@@ -596,6 +601,19 @@ public partial class PieceController : MonoBehaviour
         CheckResult check = CheckResult.None, bool waitForRecognition = false, bool isMemeReaction = false)
     {
         if (IsPerformingAction || isDead || !isActiveAndEnabled) return;
+        var battle = BattleScene.Ins.BM;
+        if (battle.PlayerController.isBursting && !battle.IsBurstActor(this))
+        {
+            // 在播放反击和创建弹道前排队，复用后的目标不承接旧攻击。
+            var captured = targets.ConvertAll(t => (target: t, life: t != null ? t.BattleLifeVersion : -1));
+            if (battle.TryDeferBurstEffect(this, () =>
+            {
+                var valid = captured.FindAll(t => t.target != null && t.target.BattleLifeVersion == t.life &&
+                    t.target.isActiveAndEnabled && !t.target.isDead).ConvertAll(t => t.target);
+                if (captured.Count == 0 || valid.Count > 0)
+                    BeginCombatAction(skill, valid, position, action, displayState, isFlank, check, waitForRecognition, isMemeReaction);
+            })) return;
+        }
         IsPerformingAction = true;
         combatVersion++;
         BattleScene.Ins.UM.pieceActionListPanel.gameObject.SetActive(false);
@@ -711,20 +729,58 @@ public partial class PieceController : MonoBehaviour
         fx.transform.rotation = Quaternion.Euler(45, -45, angle + 90f);
     }
 
-    /// <summary>棋子受击表现入口，特殊独立耐久目标可覆盖以避免角色受击动画。</summary>
-    public virtual void Hurt()
+    private MeshRenderer burstHitMarker; // 无受击图的目标借用现有场地标记。
+    private bool lethalBurstHit; // 只合并同一生命先前的直接受击，不吞掉其他来源致死前的反馈。
+    internal bool HoldingBurstHit { get; private set; }
+    internal Tween HitShake => hitShake;
+
+    internal void CancelReleasedPresentation()
+    {
+        StopHitShake();
+        pieceDisplay?.StopAnimation();
+    }
+
+    internal void ClearBurstHit()
+    {
+        lethalBurstHit = HoldingBurstHit = burstDeathQueued = false;
+        if (burstHitMarker != null) burstHitMarker.gameObject.SetActive(false);
+        pieceDisplay?.CancelBurstFreeze();
+    }
+
+    /// <summary>直接命中先登记受击，再由原死亡流程登记致死表现。扣血和通知不在回调内重算。</summary>
+    internal void HoldBurstHit(bool lethal)
     {
         var battle = BattleScene.Ins.BM;
-        if (!isPlayerPiece && battle.PlayerController.isBursting &&
-            battle.TryDeferBurstEffect(this, () => { if (!isDead) Hurt(); }))
+        if (!battle.TryDeferBurstEffect(this, () =>
         {
-            pieceDisplay?.FreezeBurstFirstFrame(PieceDisplayState.Hit);
-            return;
-        }
+            // 后续段致死时仅在致死位置播放一次受击。
+            if (!lethal && lethalBurstHit) return;
+            lethalBurstHit = false;
+            HoldingBurstHit = false;
+            if (burstHitMarker != null) burstHitMarker.gameObject.SetActive(false);
+            pieceDisplay?.StopAnimation();
+            Hurt();
+        })) return;
+        lethalBurstHit |= lethal;
+        if (HoldingBurstHit) return;
+        HoldingBurstHit = true;
+        StopHitShake();
+        pieceDisplay?.FreezeBurstFirstFrame(PieceDisplayState.Hit);
+        if (pieceDisplay == null || pieceDisplay.pieceSpriteRenderer == null ||
+            pieceDisplay.hitSprite == null || pieceDisplay.hitSprite.Count == 0 || pieceDisplay.hitSprite[0] == null)
+            BattleRangeStyle.ShowDisc(ref burstHitMarker, transform, transform.position + Vector3.up * .12f, .85f, BattleRangeStyle.Attack);
+    }
+
+    /// <summary>棋子受击表现入口；没有角色渲染器的爆炸物仍发送受击事件。</summary>
+    public virtual void Hurt()
+    {
         BattleScene.Ins.TM.RequestHitStop();
+        int life = BattleLifeVersion;
         OnHurt?.Invoke();
+        if (this == null || !isActiveAndEnabled || life != BattleLifeVersion) return;
         Debug.Log($"{this.name} 受伤");
-        pieceDisplay.ChangeDisplayState(PieceDisplayState.Hit, true);
+        if (pieceDisplay == null || !pieceDisplay.isActiveAndEnabled || pieceDisplay.pieceSpriteRenderer == null) return;
+        pieceDisplay.ChangeDisplayState(PieceDisplayState.Hit, !isDead);
 
         // TODO: 根据受伤的数值改变振动的强度
         StopHitShake();
@@ -744,6 +800,7 @@ public partial class PieceController : MonoBehaviour
         BattleScene.Ins?.BM?.timedMemeStatuses.ClearForPiece(this);
         CancelCombatAction();
         StopHitShake();
+        if (TryGetComponent<ExplosiveBarrel>(out var barrel) && barrel.selfDestroy) barrel.DisableTarget();
         if (DeferBurstDeath(CompleteDeath)) return;
         CompleteDeath();
     }
@@ -754,7 +811,6 @@ public partial class PieceController : MonoBehaviour
         if (burstDeathQueued) return true;
         if (!BattleScene.Ins.BM.TryDeferBurstEffect(this, () => { burstDeathQueued = false; complete(); })) return false;
         burstDeathQueued = true;
-        pieceDisplay?.FreezeBurstFirstFrame(PieceDisplayState.Death);
         return true;
     }
 
@@ -762,10 +818,12 @@ public partial class PieceController : MonoBehaviour
     {
         BattleScene.Ins.TM.RequestHitStop();
         Debug.Log($"{this.name} 死亡");
+        int life = BattleLifeVersion;
         OnDead?.Invoke();
-        //if (uiCanvas != null) uiCanvas.SetActive(false);
-        if(deadNotDelete) return;
-        if (pieceDisplay == null)
+        if (this == null || !isActiveAndEnabled || life != BattleLifeVersion) return;
+        // 普通桶由引信负责回收，提前停用会撤销刚刚登记的爆炸。
+        if (deadNotDelete || GetComponent<ExplosiveBarrel>()?.OwnsRecovery == true) return;
+        if (pieceDisplay == null || !pieceDisplay.isActiveAndEnabled)
         {
             gameObject.SetActive(false);
             return;

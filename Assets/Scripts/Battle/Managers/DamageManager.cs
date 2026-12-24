@@ -62,7 +62,8 @@ public sealed class DamageManager
         // 2. 仅实战掷骰；每个目标独立暴击，避免暴击传给后续目标。
         if (context.HitRate < 100 && BattleRandom.Range(1, 101) > context.HitRate)
         {
-            target.pieceDisplay.ChangeDisplayState(PieceDisplayState.Dodge, true, -1f);
+            if (!battle.PlayerController.isBursting || battle.IsBurstActor(target))
+                target.pieceDisplay?.ChangeDisplayState(PieceDisplayState.Dodge, true, -1f);
             battle.tipTextManager.ShowMiss(target.transform);
             return result;
         }
@@ -312,15 +313,17 @@ public sealed class DamageManager
             Mathf.Min(old.MinDamage, next.MinDamage), Mathf.Max(old.MaxDamage, next.MaxDamage));
     }
 
-    private BurstState CaptureBurst() => new BurstState
+    private BurstState CaptureBurst()
     {
-        Target = battle.PlayerController.burstTarget, Total = battle.PlayerController.totalDamage
-    };
+        var owner = battle.BurstOwner ?? battle.PlayerController;
+        return new BurstState { Target = owner.burstTarget, Total = owner.totalDamage };
+    }
 
     private void CommitBurst(BurstState state)
     {
-        battle.PlayerController.burstTarget = state.Target;
-        battle.PlayerController.totalDamage = state.Total;
+        var owner = battle.BurstOwner ?? battle.PlayerController;
+        owner.burstTarget = state.Target;
+        owner.totalDamage = state.Total;
     }
 
     private static int ApplyBurst(PieceController target, int damage, ref BurstState state)

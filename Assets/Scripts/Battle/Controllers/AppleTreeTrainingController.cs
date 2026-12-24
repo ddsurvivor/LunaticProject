@@ -26,7 +26,7 @@ public sealed class AppleTreeTrainingController : MonoBehaviour
         return burstHit ? appleTree.unitAttrCenter.CurHealth : Mathf.Min(damage, Mathf.Max(0, appleTree.unitAttrCenter.CurHealth - 1));
     }
 
-    /// <summary>生命归零后立即播放本树死亡帧，完成后才沿正式敌人死亡收尾及胜利入口提交。</summary>
+    /// <summary>生命归零后按队列播放本树死亡帧，完成后才沿正式敌人死亡收尾及胜利入口提交。</summary>
     internal bool TryPlayTreeDeath(PieceController target)
     {
         if (!isActiveAndEnabled || target != appleTree || !appleTree.isDead) return false;
@@ -35,7 +35,16 @@ public sealed class AppleTreeTrainingController : MonoBehaviour
         int version = ++treeDeathVersion, life = appleTree.BattleLifeVersion;
         var battle = BattleScene.Ins.BM;
         var action = BattleActionContext.Current; // 死亡动画结束后仍以致死行动提交被动和后续连锁。
-        appleTree.pieceDisplay.ChangeDisplayState(PieceDisplayState.Death, false, -1, () =>
+        if (!battle.TryDeferBurstEffect(appleTree, PlayDeath, action)) PlayDeath();
+        return true;
+
+        void PlayDeath()
+        {
+            if (!isActiveAndEnabled || version != treeDeathVersion || life != appleTree.BattleLifeVersion) return;
+            appleTree.pieceDisplay.ChangeDisplayState(PieceDisplayState.Death, finish: Complete);
+        }
+
+        void Complete()
         {
             if (!isActiveAndEnabled || version != treeDeathVersion || appleTree == null ||
                 life != appleTree.BattleLifeVersion || BattleScene.Ins?.BM != battle || GM.Ins.IsTransitioning) return;
@@ -43,8 +52,7 @@ public sealed class AppleTreeTrainingController : MonoBehaviour
             treeDeathCompleted = true;
             using (action?.Enter()) appleTree.CompleteDeathAfterAnimation();
             battle.PlayerWin();
-        });
-        return true;
+        }
     }
 
     /// <summary>每名角色普通回合结束回满存活的苹果树；聚能切换不经过此入口。</summary>
@@ -52,6 +60,11 @@ public sealed class AppleTreeTrainingController : MonoBehaviour
     {
         if (appleTree != null && !appleTree.isDead && !treeDeathPending && !AlarmPending)
             appleTree.unitAttrCenter.SetHealth(100f);
+    }
+
+    internal void CancelPendingTreeDeath()
+    {
+        if (treeDeathPending) ResetTreeDeath();
     }
 
     /// <summary>报警恢复快照时撤销已放弃分支的树死亡标记与旧回调。</summary>

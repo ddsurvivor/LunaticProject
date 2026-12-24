@@ -66,6 +66,11 @@ public class SpriteEffectPlayer : MonoBehaviour
         float elapsed = 0f;
         while (elapsed < duration)
         {
+            if (BattleScene.Ins?.BM?.ShouldPauseWorld(this) == true)
+            {
+                yield return null;
+                continue;
+            }
             elapsed += Time.deltaTime;
             float progress = elapsed / duration;
 

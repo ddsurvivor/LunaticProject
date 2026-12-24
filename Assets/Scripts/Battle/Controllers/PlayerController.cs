@@ -56,7 +56,9 @@ public class PlayerController : SerializedMonoBehaviour
             piece.Init(this, BattleScene.Ins.BM.pieceDataListSO.GetPieceData(piece.pieceID));
         }
 
-        BattleScene.Ins.UM.pieceInfoPanel.OnSelectPiece(pieces[0]);
+        // 敌方也复用本入口，场景名单可能含空位。
+        var firstPlayer = pieces.Find(piece => piece != null && piece.isPlayerPiece);
+        if (firstPlayer != null) BattleScene.Ins.UM.pieceInfoPanel.OnSelectPiece(firstPlayer);
         BattleScene.Ins.UM.ShowBurstReady(false);
     }
 
@@ -121,7 +123,7 @@ public class PlayerController : SerializedMonoBehaviour
     public void EnterBurstMode()
     {
         isBursting = true;
-        BattleScene.Ins.BM.FreezeBurstWorld();
+        BattleScene.Ins.BM.FreezeBurstWorld(this);
         totalDamage = 0;
         burstTarget = null;
         BattleScene.Ins.BM.ShowBurstGray(true);

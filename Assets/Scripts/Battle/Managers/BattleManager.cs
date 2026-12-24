@@ -129,13 +129,14 @@ public partial class BattleManager : MonoBehaviour
 
     /// <summary>攻击、受击、死亡和结算仍在播放；不含镜头，供镜头等待而不形成循环依赖。</summary>
     public bool HasActionPresentation => deathFades.Count > 0 || HasPendingBattleReactions || HasPendingRecognitionSettlement ||
-        HasPresentation(PlayerController.pieces) || HasPresentation(AIController.pieces) || HasPresentation(summonPieces) || HasPresentation(RangeBarriers);
+        HasPresentation(PlayerController.pieces) || HasPresentation(AIController.pieces) || HasPresentation(summonPieces) || HasPresentation(RangeBarriers) || HasPresentation(SceneBattleDevice.Active);
 
     private static bool HasPresentation(IEnumerable<PieceController> pieces)
     {
         foreach (var piece in pieces)
             if (piece != null && piece.gameObject.activeInHierarchy &&
-                (piece.IsPerformingAction || (piece.pieceDisplay != null && piece.pieceDisplay.IsPlayingOneShot))) return true;
+                (piece.IsPerformingAction || (piece.pieceDisplay != null && piece.pieceDisplay.isActiveAndEnabled &&
+                    piece.pieceDisplay.IsPlayingOneShot))) return true;
         return false;
     }
 
@@ -267,7 +268,7 @@ public partial class BattleManager : MonoBehaviour
                 else cameraController.FocusTarget(cameraTarget.transform, attacker.transform);
             };
             // 敌方受击首帧冻结时，命中镜头也须随表现释放，不能独占当前聚能输入。
-            if (!PlayerController.isBursting || cameraTarget.isPlayerPiece || !TryDeferBurstEffect(cameraTarget, focus)) focus();
+            if (!PlayerController.isBursting || IsBurstActor(cameraTarget) || !TryDeferBurstEffect(cameraTarget, focus)) focus();
         }
 
         // 处理聚能充能效果，多段伤害只充能一次
@@ -286,30 +287,20 @@ public partial class BattleManager : MonoBehaviour
         //BattleScene.Ins.BM.camera.FocusShake(validTargets[0].transform);
     }
 
+    private static bool IsEliminated(PlayerController side) =>
+        side.pieces.All(p => p == null || p.isDead) ||
+        side.keyPieces.Any(p => p != null) && side.keyPieces.All(p => p == null || p.isDead);
+
     public void PlayerCheckWin()
     {
         if (AppleTraining?.AlarmPending == true) return;
         if (BurstEffectsDeferred)
         {
-            if (PlayerController.pieces.All(p => p == null || p.isDead) || AIController.pieces.All(p => p == null || p.isDead)) cancelBurst = true;
+            if (IsEliminated(PlayerController) || IsEliminated(AIController)) cancelBurst = true;
             return;
         }
-        // 检查敌方是否全灭
-        bool allEnemyDead = true;
-        foreach (var piece in AIController.pieces)
-        {
-            if (!piece.isDead)
-            {
-                allEnemyDead = false;
-                break;
-            }
-        }
-
-        if (AIController.keyPieces.Count > 0 && AIController.keyPieces.All(k => k.isDead))
-        {
-            // 如果有关键棋子，且所有关键棋子都死了，也算敌方全灭
-            allEnemyDead = true;
-        }
+        // 场景名单允许空位，不能将缺失的关键棋子引用当作已击杀。
+        bool allEnemyDead = IsEliminated(AIController);
 
         Debug.Log($"判定敌人棋子全灭：{allEnemyDead}");
         if (allEnemyDead && Training != null && Training.HoldVictory()) allEnemyDead = false;
@@ -320,23 +311,7 @@ public partial class BattleManager : MonoBehaviour
             return;
         }
 
-        // 检查我方是否全灭
-        bool allPlayerDead = true;
-        foreach (var piece in PlayerController.pieces)
-        {
-            if (!piece.isDead)
-            {
-                allPlayerDead = false;
-                break;
-            }
-        }
-
-        if (PlayerController.keyPieces.Count > 0 && PlayerController.keyPieces.All(k => k.isDead))
-        {
-            allPlayerDead = true;
-        }
-
-        //Debug.Log($"检查我方棋子全灭：{allPlayerDead}");
+        bool allPlayerDead = IsEliminated(PlayerController);
         if (allPlayerDead)
         {
             PlayerLoss();

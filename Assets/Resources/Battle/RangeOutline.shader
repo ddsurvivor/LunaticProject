@@ -8,7 +8,7 @@ Shader "Lunatic/BattleRangeOutline"
         CGINCLUDE
         #include "UnityCG.cginc"
         sampler2D _MainTex;
-        float _Dash, _Flow, _Soft, _FillOnly;
+        float _Dash, _Flow, _Soft, _FillOnly, _LunaticThreatTime;
         fixed4 _DiscColor;
         struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
         struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
@@ -41,7 +41,7 @@ Shader "Lunatic/BattleRangeOutline"
             }
             // 仇恨线从敌人起笔，白色亮段沿归一化弧长移向目标。
             if (_Flow > 0)
-                c.rgb = lerp(c.rgb, 1, 1-smoothstep(0,0.12,abs(i.uv.x-frac(_Time.y*0.7))));
+                c.rgb = lerp(c.rgb, 1, 1-smoothstep(0,0.12,abs(i.uv.x-frac(_LunaticThreatTime*0.7))));
             return c;
         }
         fixed4 faded(v2f i) : SV_Target { fixed4 c=frag(i); c.a*=0.18; return c; }

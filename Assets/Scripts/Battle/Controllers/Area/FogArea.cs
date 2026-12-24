@@ -11,6 +11,13 @@ public class FogArea : InteractArea
     public GameObject hightlightEffect;
 
     private float delay = 0.8f;
+    internal Sequence Fade { get; private set; }
+
+    private void OnDisable()
+    {
+        Fade?.Kill();
+        Fade = null;
+    }
 
     /// <summary>
     /// 关闭迷雾效果
@@ -18,19 +25,17 @@ public class FogArea : InteractArea
     public override void TriggerAction(PieceController piece = null)
     {
         base.TriggerAction();
-        //fogEffect?.SetActive(false);
-        // fog effect 下的所有sprite renderer全部淡出，之后再关闭对象
+        // 淡出与关闭共用一条时间轴，聚能切入时保留各自剩余时间。
+        Fade?.Kill();
+        Fade = DOTween.Sequence().AppendInterval(delay);
         if (fogEffect != null)
-        {
-            SpriteRenderer[] renderers = fogEffect.GetComponentsInChildren<SpriteRenderer>();
-            foreach (var renderer in renderers)
-            {
-                renderer.DOFade(0, delay)
-                    .OnComplete(() => { renderer.gameObject.SetActive(false); });
-            }
-        }
-
-        DOVirtual.DelayedCall(delay, () => { gameObject.SetActive(false); });
+            foreach (var renderer in fogEffect.GetComponentsInChildren<SpriteRenderer>())
+                Fade.Insert(0, renderer.DOFade(0, delay).OnComplete(() =>
+                {
+                    if (renderer != null) renderer.gameObject.SetActive(false);
+                }));
+        Fade.OnComplete(() => { Fade = null; gameObject.SetActive(false); });
+        BattleScene.Ins.BM.PauseWorldTween(Fade);
 
         BattleScene.Ins.BM.AIController.OnScanFog(fogEffect);
         piece?.interactAreas.Remove(this);

@@ -31,7 +31,35 @@ public class ExplosiveBarrel : MonoBehaviour, IEnemyExplosiveTarget
     public bool CanBeTriggered => !_hasExploded && pieceController != null && !pieceController.isDead && gameObject.activeInHierarchy;
     public int CountThreatenedPlayers() => CanBeTriggered
         ? EnemyExplosiveTargets.CountPlayers(pieceController, transform.position, explosionRadius, effectLayer, skillPack) : 0;
-    private void OnEnable() { _hasExploded = false; EnemyExplosiveTargets.Active.Add(this); }
+    private readonly List<Collider> disabledColliders = new();
+
+    private void OnEnable()
+    {
+        ResetBarrel();
+        EnemyExplosiveTargets.Active.Add(this);
+    }
+
+    internal void ResetBarrel()
+    {
+        _hasExploded = false;
+        foreach (var collider in disabledColliders)
+            if (collider != null) collider.enabled = true;
+        disabledColliders.Clear();
+    }
+
+    internal void DisableTarget()
+    {
+        if (highlightEffect != null) highlightEffect.SetActive(false);
+        foreach (var collider in GetComponentsInChildren<Collider>())
+        {
+            if (!collider.enabled) continue;
+            disabledColliders.Add(collider);
+            collider.enabled = false;
+        }
+    }
+
+    internal bool OwnsRecovery => selfDestroy && _hasExploded;
+
     private void OnDisable()
     {
         EnemyExplosiveTargets.Active.Remove(this);
@@ -59,6 +87,7 @@ public class ExplosiveBarrel : MonoBehaviour, IEnemyExplosiveTarget
     {
         if (_hasExploded) return;
         _hasExploded = true;
+        if (selfDestroy) DisableTarget();
 
         var action = new BattleActionContext(pieceController, skillPack);
         // 引信回调沿用触发爆炸时的根行动，不继承爆炸发生时其他角色的行动。

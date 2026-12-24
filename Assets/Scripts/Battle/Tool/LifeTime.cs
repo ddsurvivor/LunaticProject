@@ -12,7 +12,11 @@ public class LifeTime : MonoBehaviour
         CancelExpiry();
         if (lifeTime <= 0f) return;
         expiry = DOVirtual.DelayedCall(lifeTime, () => gameObject.SetActive(false), false);
+        var battle = BattleScene.Ins?.BM;
+        if (battle != null && battle.ShouldPauseWorld(this)) battle.PauseWorldTween(expiry);
     }
+
+    internal Tween Expiry => expiry;
 
     public void CancelExpiry()
     {

@@ -129,7 +129,8 @@ public partial class UIManager : SerializedMonoBehaviour
         if (pc is RangeBarrier) return;
         pieceStatePanel.OpenPanel(pc);
         pieceStatePanel.UpdateDisplay();
-        pieceInfoPanel.OnSelectPiece(pc);
+        // 我方装置也有阵营标记，但没有可供角色头像栏读取的玩家档案。
+        if (!(pc is SceneBattleDevice)) pieceInfoPanel.OnSelectPiece(pc);
     }
 
     /// <summary>技能提示按顺序进入独立消息区，不覆盖正在显示的提示。</summary>

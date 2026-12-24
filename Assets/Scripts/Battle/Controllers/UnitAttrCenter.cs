@@ -353,10 +353,13 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         _curHealth -= attackPack.damage;
         // 2. 所有有效命中都显示伤害跳字，包括 0。
         System.Action showDamage = () => battle.tipTextManager.ShowDamage(transform, attackPack.damage, attackPack.isCritical);
-        if (pc.isPlayerPiece || !battle.PlayerController.isBursting || !battle.TryDeferBurstEffect(this, showDamage, source.Action)) showDamage();
+        if (!battle.PlayerController.isBursting || battle.IsBurstActor(pc) || !battle.TryDeferBurstEffect(this, showDamage, source.Action)) showDamage();
         if (_curHealth <= 0) _curHealth = 0;
         // 在生命变化回调与死亡事件前固定本段结果，嵌套被动不能篡改这次实际掉血。
         var result = new BattleDamageResult(pc, source, attackPack.damage, previousHealth, _curHealth);
+        bool holdHit = battle.PlayerController.isBursting && !battle.IsBurstActor(pc) &&
+            (source.IsBurstHit || pc is RangeBarrier && source.Action.IsBurst);
+        if (holdHit) pc.HoldBurstHit(result.Killed);
         if (!(pc is RangeBarrier)) BattleScene.Ins.BM.timedMemeStatuses.OnDamageCommitted(result);
         UpdateHpBar();
         NotifyHealthChanged(previousHealth);
@@ -383,14 +386,17 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         {
             if (pc == null) return result;
             
-            pc.Hurt();
+            // 周期等即时结算保留原扣血时机，未参与者的反馈不抢占当前姿势。
+            if (!holdHit && (!battle.PlayerController.isBursting || battle.IsBurstActor(pc) ||
+                !battle.TryDeferBurstEffect(pc, () => { if (!pc.isDead) pc.Hurt(); }, source.Action)))
+                pc.Hurt();
             
             // 3. 零伤害保留受击动画和特效，但不发送生命值变化通知。
 
             System.Action impact = () => ObjectPool.Ins.GenerateObject(
                 attackPack.damageType == DamageType.Melee ? ItemType.KINETIC_ATTACK : ItemType.ENERGY_ATTACK,
                 transform.position + Vector3.up * 5f, Quaternion.identity);
-            if (pc.isPlayerPiece || !battle.PlayerController.isBursting || !battle.TryDeferBurstEffect(this, impact, source.Action)) impact();
+            if (!battle.PlayerController.isBursting || battle.IsBurstActor(pc) || !battle.TryDeferBurstEffect(this, impact, source.Action)) impact();
         }
 
         BattleScene.Ins.UM.OnPieceStateChance(pc);

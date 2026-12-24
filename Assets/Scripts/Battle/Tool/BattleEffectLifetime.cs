@@ -20,5 +20,13 @@ public sealed class BattleEffectLifetime : MonoBehaviour
         pendingAgent = null;
     }
     private void Update() => RestorePendingAgent();
-    private void OnDisable() => Version++;
+    internal bool ActionEffect { get; set; }
+    internal event System.Action Disabled;
+
+    private void OnDisable()
+    {
+        Version++;
+        Disabled?.Invoke();
+        Disabled = null;
+    }
 }
