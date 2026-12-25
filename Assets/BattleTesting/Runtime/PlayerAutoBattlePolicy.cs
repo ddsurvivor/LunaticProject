@@ -76,6 +76,11 @@ namespace Lunatic.BattleTesting
                 return Decision(PlayerBattleCommandKind.Reload, actor.transform.position, "空弹匣装填");
             if (Allowed(actor, ActionType.Move) && CanPay(actor, ActionType.Move) && actor.unitAttrCenter.GetBuffStacks(BuffType.Bind) == 0)
             {
+                // 防止为了接近敌人耗尽本回合行动点，暴露在敌方火力下。
+                if (currentObjective != null && currentObjective.reserveAfterApproach > 0 &&
+                    actor.unitAttrCenter.CurMovePoint - ActionResourceCost.Query(actor, ActionType.Move).AP < currentObjective.reserveAfterApproach &&
+                    battle.Training?.AllowsAction(actor, ActionType.Wait) != false)
+                    return Decision(PlayerBattleCommandKind.EndTurn, actor.transform.position, "接敌后行动点不足，保持阵位");
                 var movement = ChooseMove(battle, actor, enemies, previousMoveOrigin);
                 if (movement != null) return movement;
             }

@@ -10,6 +10,8 @@ public partial class BattleManager
     public int PendingCurrencyReward => pendingCurrencyReward;
     /// <summary>本次胜利奖励是否已提交到当前会话档案；重开后重新计数。</summary>
     public bool RewardsCommitted => rewardsCommitted;
+    /// <summary>本场奖励全部写入档案后才计数，区别于提前占用的防重入标记。</summary>
+    public int RewardCommitCount { get; private set; }
 
     /// <summary>登记本场玩家棋子的货币收益；结算后、非本场棋子或无会话时拒绝。</summary>
     internal bool TryAddBattleCurrencyReward(PieceController owner, int amount)
@@ -53,5 +55,6 @@ public partial class BattleManager
         if (finishExp > 0)
             foreach (var player in GM.Ins.PLAYERPROFILE.player)
                 if (player != null && player.HP > 0) player.AccessAttribute(22, AttrOp.Add, finishExp);
+        RewardCommitCount++;
     }
 }

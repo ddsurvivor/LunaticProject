@@ -29,7 +29,11 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
     /// <summary>本场只读教学步骤；重开重新创建，永久已读记录不跳过强制操作。</summary>
     public TrainingStep Step { get; private set; } = TrainingStep.Waiting;
     /// <summary>步骤实际变化次数；等待同一阶段的提示更新不增加此值。</summary>
-    public int StepRevision { get; private set; }
+    public int StepRevision => stepHistory.Count;
+    private readonly List<TrainingStep> stepHistory = new(); // 同帧内可能依次进入增援、等待和装配。
+
+    /// <summary>返回本次尝试的实际阶段变更副本，索引从修订号 1 开始，不含初始等待和停用。</summary>
+    public TrainingStep[] CaptureStepHistory() => stepHistory.ToArray();
     /// <summary>最近一次步骤提示，供关卡观察器记录阶段变化时的原因上下文。</summary>
     public string LastStepReason { get; private set; }
     /// <summary>已经申请但尚未激活的增援波次；零表示没有待激活波次。</summary>
@@ -74,7 +78,8 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
         battle = owner;
         lifetime++;
         Step = TrainingStep.Waiting;
-        StepRevision = SecondWaveActivations = ThirdWaveActivations = 0;
+        stepHistory.Clear();
+        SecondWaveActivations = ThirdWaveActivations = 0;
         LastStepReason = null;
         movementApproach = GetMovementApproach();
         var movementAgent = qiuWu != null ? qiuWu.GetComponent<NavMeshAgent>() : null;
@@ -365,7 +370,7 @@ public sealed class SpaceStationTrainingController : MonoBehaviour
 
     private void SetStep(TrainingStep next, string text)
     {
-        if (Step != next) StepRevision++;
+        if (Step != next) stepHistory.Add(next);
         Step = next;
         LastStepReason = text;
         if (movementTarget != null) movementTarget.gameObject.SetActive(next == TrainingStep.Move && movementTargetValid);

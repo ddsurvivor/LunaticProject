@@ -12,6 +12,7 @@ namespace Lunatic.BattleTesting
         public InteractArea interaction;
         public bool prioritizeTravel;
         public int reserveAP, reserveMana; // 当前动作后必须留下的资源，不修改实际费用。
+        public int reserveAfterApproach; // 仅限制主动接敌后的剩余行动点，不限制出手和必经路线。
         public bool forbidFriendlyFire = true;
         public readonly List<LadderArea> knownLadders = new List<LadderArea>();
         public readonly HashSet<PieceController> protectedTargets = new HashSet<PieceController>();

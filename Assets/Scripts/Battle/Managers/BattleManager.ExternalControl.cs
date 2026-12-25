@@ -26,6 +26,11 @@ public sealed class BattleFlowSnapshot
     public BattleOutcome Outcome { get; internal set; }
     public bool ResultVisible { get; internal set; }
     public bool RewardsCommitted { get; internal set; }
+    public int RewardCommitCount { get; internal set; }
+    public bool LeavingBattle { get; internal set; }
+    public string TutorialId { get; internal set; }
+    public bool TutorialPageReady { get; internal set; }
+    public bool TutorialTransient { get; internal set; }
     public string[] PauseOwners { get; internal set; }
     public int StoryRunVersion { get; internal set; }
     public int PresentedStoryLine { get; internal set; }
@@ -61,6 +66,8 @@ public partial class BattleManager
         var scene = BattleScene.Ins;
         var reader = scene != null && scene.BM == this ? scene.UM?.logSystem : null;
         var training = Training;
+        var tutorial = tutorialManager?.tutorialPanel;
+        bool tutorialVisible = tutorial != null && tutorial.isActiveAndEnabled;
         return new BattleFlowSnapshot
         {
             ScenePath = gameObject.scene.path,
@@ -83,14 +90,19 @@ public partial class BattleManager
             Outcome = LastOutcome,
             ResultVisible = scene != null && scene.BM == this && scene.UM != null && scene.UM.IsResultVisible,
             RewardsCommitted = rewardsCommitted,
+            RewardCommitCount = RewardCommitCount,
+            LeavingBattle = leavingBattle,
             PauseOwners = scene != null && scene.BM == this && scene.TM != null ? scene.TM.CapturePauseOwners() : Array.Empty<string>(),
             StoryRunVersion = reader != null ? reader.StoryRunVersion : 0,
             PresentedStoryLine = reader != null ? reader.PresentedLineIndex : -1,
             StoryTyping = reader != null && reader.IsTextTyping,
-            TutorialVisible = tutorialManager?.tutorialPanel != null && tutorialManager.tutorialPanel.isActiveAndEnabled,
-            TutorialVersion = tutorialManager?.tutorialPanel != null ? tutorialManager.tutorialPanel.PresentationVersion : 0,
-            TutorialPage = tutorialManager?.tutorialPanel != null ? tutorialManager.tutorialPanel.CurrentPageIndex : -1,
-            TutorialPageCount = tutorialManager?.tutorialPanel != null ? tutorialManager.tutorialPanel.PageCount : 0,
+            TutorialVisible = tutorialVisible,
+            TutorialId = tutorialVisible ? tutorial.TutorialId : null,
+            TutorialTransient = tutorialVisible && tutorial.IsTransient,
+            TutorialPageReady = tutorialVisible && tutorial.IsPageReady,
+            TutorialVersion = tutorial != null ? tutorial.PresentationVersion : 0,
+            TutorialPage = tutorial != null ? tutorial.CurrentPageIndex : -1,
+            TutorialPageCount = tutorial != null ? tutorial.PageCount : 0,
             PendingReactions = HasPendingBattleReactions || HasPendingRecognitionSettlement,
             PendingBurstEvents = this.PendingBurstEvents
         };
