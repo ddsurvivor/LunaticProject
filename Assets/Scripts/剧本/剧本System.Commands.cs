@@ -328,7 +328,7 @@ public partial class 剧本System
 
                     if (go == null) continue; // 增加安全校验
                     var writer = go.GetComponent<打字机>();
-                    var option = writer.ShowOption();
+                    var option = writer.ShowOption(curChoiceId);
                     // 按钮由正文预制体提供，只有分支选项才参与点击。
                     writer._textComponent.color =
                         choiceList.Contains(curChoiceId) ? choiceSelectedColor : choiceColor;

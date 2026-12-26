@@ -287,9 +287,13 @@ public class 打字机 : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         ? new Color(0.937255f, 0.913725f, 0.819608f)
         : Color.white;
 
-    /// <summary>启用预置选项按钮，供剧本系统绑定本行的分支命令。</summary>
-    public Button ShowOption()
+    /// <summary>当前选项在剧本和存档中使用的 ID，正文和已关闭的选项为空。</summary>
+    public string ChoiceId { get; private set; }
+
+    /// <summary>绑定本行选项标识并启用预置按钮。</summary>
+    public Button ShowOption(string choiceId)
     {
+        ChoiceId = choiceId;
         optionButton.enabled = true;
         if (avgUI)
             outline.SetActive(true);
@@ -330,6 +334,7 @@ public class 打字机 : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     /// </summary>
     public void EndOption()
     {
+        ChoiceId = null;
         optionButton.enabled = false;
         _textComponent.raycastTarget = false;
         _textComponent.color = Color.gray;

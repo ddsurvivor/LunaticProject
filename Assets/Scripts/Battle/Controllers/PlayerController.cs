@@ -35,7 +35,8 @@ public class PlayerController : SerializedMonoBehaviour
     [ReadOnly] public PieceController burstTarget; // 当前聚能回合攻击的单一目标敌人
 
     [SerializeField] private UnityEngine.UI.Text burstAmount;
-    [Header("UI")] public Image burstChargeBarFill; // 聚能条填充部分
+    [Header("UI")] public Image burstChargeBarFill; // 角色信息区的聚能读数。
+    [SerializeField] private Image centralBurstFill; // 底部中央的聚能操作条。
 
     private float originWidth = 1842.2f;
 
@@ -171,18 +172,17 @@ public class PlayerController : SerializedMonoBehaviour
 
     private void UpdateBurstBar(bool instant = false)
     {
-        if (burstChargeBarFill != null)
+        float ratio = maxBurstCharge > 0 ? Mathf.Clamp01(burstCharge / maxBurstCharge) : 0f;
+        RefreshFill(burstChargeBarFill);
+        RefreshFill(centralBurstFill);
+
+        // 两处使用同一份充能进度，连续命中时取消上一段动画。
+        void RefreshFill(Image fill)
         {
-            burstChargeBarFill.DOKill();
-            float endWidth = (burstCharge / maxBurstCharge);
-            if (instant)
-            {
-                burstChargeBarFill.fillAmount = endWidth;
-            }
-            else
-            {
-                burstChargeBarFill.DOFillAmount(endWidth, 0.3f).SetDelay(0.3f);
-            }
+            if (fill == null) return;
+            fill.DOKill();
+            if (instant) fill.fillAmount = ratio;
+            else fill.DOFillAmount(ratio, 0.3f).SetDelay(0.3f);
         }
     }
 
