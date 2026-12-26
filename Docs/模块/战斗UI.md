@@ -13,7 +13,7 @@
 
 - 左上 [SpeedTimeline](../../Assets/Resources/UI/SpeedTimeline.prefab) 读取战斗回合和行动顺序，按参战人数收紧底板并为当前头像预留强调框空间，溢出数值使用模板内文本。右上 [BattleTimeControls](../../Assets/Resources/UI/BattleTimeControls.prefab) 绑定快进、设置及隐藏挂点。共享设置预制体的 ActivePause 默认禁用，战斗入口启用。
 - [PieceOverheadStatus](../../Assets/Resources/UI/PieceOverheadStatus.prefab) 采用 173 参考单位宽的姓名板，随画布等比缩放并将整块限制在屏幕安全区，玩家保留行动点，敌人和护盾使用短底图。状态行最多显示 6 格，更多条目在 [BattleOverheadStatus](../../Assets/Resources/UI/BattleOverheadStatus.prefab) 中每页显示 3 条。保留头顶投影、屏幕偏移和伤害预览。
-- [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 PieceInfo 与 burstPanel 共同组成左下角色信息区，保留聚能按钮及原有进度绑定。SkillNameDisplay 预置提示框。右下 LogPanel 已停用旧 Toggle，使用预置滚动区，点击标题可折叠或展开，折叠期间继续记录。
+- [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 PieceInfo 与 burstPanel 共同组成左下角色信息区，显示聚能数值与进度。底部中央 BurstGauge 使用原聚能切片和 BurstButton，按钮负责发动、取消请求及结束。两处进度由 PlayerController 按同一份充能量与容量刷新。SkillNameDisplay 预置提示框。右下 LogPanel 已停用旧 Toggle，使用预置滚动区，点击标题可折叠或展开，折叠期间继续记录。
 - 行动主菜单与二级分类共用一个 [BattleActionMenu](../../Assets/Resources/UI/BattleActionMenu.prefab)。Content 内预置 Submenu，在选中行下方展开并随主列表滚动。列表行复用 ActionButton 预制体，编号只表示顺序。开场遮罩优先使用预置 CanvasGroup，附加界面缺少该组件时暂时缩放隐藏，开场结束恢复。
 
 
@@ -215,7 +215,7 @@ Inspector 可直接调整背景色调/不透明度、底色、斜角尺寸、描
 B22 沿用现有 uGUI、胜负入口、场景重载和离场流程，集中处理消息避让及窗口生命周期。
 
 - 技能名、检定结果与聚能开始/结束提示进入同一顺序队列。待播最多 32 条，超限丢弃最旧的待播提示；每条提示同时写入原有的 15 条有界日志。提示不再并发叠加旧闪图或争用 Tween，暂停时停止轮播。
-- 获得通知使用独立区域，最多同时显示 3 条，其余排队等待，不因容量不足丢弃。修复经验池扩容误用物品预制体，以及停用后协程状态残留；通知不拦截射线，停用/离场会清理队列和池中动画。
+- 物品与组件通知由 ItemGetTipPanel 复用 hud_battle_menu_bg 底图，图标、数量、名称与描述在同一个框内。获得通知使用独立区域，最多同时显示 3 条，其余排队等待，不因容量不足丢弃。修复经验池扩容误用物品预制体，以及停用后协程状态残留；通知不拦截射线，停用/离场会清理队列和池中动画。
 - 日志复用原有 ScrollRect、视口和滚动条，整理内容布局、字体行距及最新内容跟随；阅读旧条目时保持位置。日志区位于通知下方、原日志开关上方。消息、通知、日志及头顶状态共同避让，并限制在安全区内。
 - Esc 打开独立暂停窗口，提供继续、重新开始和返回主菜单；再次 Esc 可取消暂停。原配置菜单也各自持有暂停，关闭其中一个不会恢复另一个窗口或显式暂停；暂停期间拦截棋子输入、程序化命令、聚能选择、AI 决策和速度队列推进。释放后保留原命中停顿的剩余时间及速度。
 - 开始动画可重复播放、取消和关闭；旧 Tween 不会继续隐藏新动画。战斗内开始窗口独立持有暂停，UI 按真实时间完成后释放。
