@@ -33,7 +33,8 @@ public partial class 剧本System
         EndReadingStory(onMap || inBattle);
         if (onMap) map.ApplyMapMusic();
         else if (inBattle) battle.ApplyBattleMusic();
-        HideReader();
+        if (onMap) HideReader(map.HideStoryBackdrop);
+        else HideReader();
     }
 
     /// <summary>结束阅读记录，按目标场景决定是否交接在播音乐。</summary>

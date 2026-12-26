@@ -28,7 +28,7 @@ public static class BattleRangeRules
         return delta.magnitude;
     }
 
-    /// <summary>高打低的远程定点施放距离为基础射程的 1.8 倍。自身范围、扇形和弧形的尺寸保持原配置。</summary>
+    /// <summary>仅高打低的远程定点施放距离使用全局倍率；自身范围、扇形和弧形的尺寸保持原配置。</summary>
     public static float CastRange(PieceController caster, SkillPack skill, Vector3 targetPosition,
         Vector3? originOverride = null)
     {
@@ -37,8 +37,9 @@ public static class BattleRangeRules
         if (caster == null || skill.layerSkill || !IsRanged(caster, skill) ||
             skill.rangeType != RangeType.Circle && skill.rangeType != RangeType.Grenade) return range;
         var origin = originOverride ?? caster.transform.position;
-        return origin.y - targetPosition.y + 0.00001f >= GM.Ins.DM.gameConstSO.HighGroundHeightThreshold
-            ? range * 1.8f : range;
+        var rules = GM.Ins.DM.gameConstSO;
+        return origin.y - targetPosition.y + 0.00001f >= rules.HighGroundHeightThreshold
+            ? range * rules.HighGroundRangeMultiplier : range;
     }
 
     /// <summary>按共享水平施放距离和 layerSkill 检查目标点；AOE 的受击者仍由正式形状查询决定。</summary>

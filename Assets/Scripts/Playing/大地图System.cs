@@ -125,12 +125,9 @@ public class 大地图System : SerializedMonoBehaviour
         if (GM.Ins.PLAYERPROFILE.isNewGame)
         {
             Debug.Log("检测到新游戏,开始第一章剧情");
-            大地图System.instance.开始剧情(firstNode);
+            if (blackFront != null) blackFront.SetActive(true);
+            开始剧情(firstNode);
             GM.Ins.PLAYERPROFILE.isNewGame = false;
-            blackFront.SetActive(true);
-            DOVirtual.DelayedCall(5.2f,()=>{
-                blackFront.SetActive(false);
-            });
         }
     }
     
@@ -166,7 +163,9 @@ public class 大地图System : SerializedMonoBehaviour
         是可以点击地图事件 = true;
         instance = this;
         defaultDaytimeSystem = daytimeSystem;
+        // Playing 在 GM 淡出转场之前先遮住地图，AVG 仍使用专用入场遮罩。
         if (startupMapCover != null) startupMapCover.SetActive(true);
+        else if (blackFront != null) blackFront.SetActive(true);
     }
 
     private void Start()
@@ -201,7 +200,14 @@ public class 大地图System : SerializedMonoBehaviour
         {
             ApplyMapMusic();
             HideStartupMapCover();
+            HideStoryBackdrop();
         }
+    }
+
+    /// <summary>只在剧情确实交还地图时撤下黑底，切换剧本或场景时保持遮挡。</summary>
+    internal void HideStoryBackdrop()
+    {
+        if (blackFront != null) blackFront.SetActive(false);
     }
 
     /// <summary>剧情准备好后移除入场遮罩；无需播放剧情时直接显示地图。</summary>
@@ -354,11 +360,8 @@ public class 大地图System : SerializedMonoBehaviour
     {
         if (endLog != "")
         {
-            blackFront.SetActive(true);
-            大地图System.instance.开始剧情(endLog);
-            DOVirtual.DelayedCall(5.2f,()=>{
-                blackFront.SetActive(false);
-            });
+            if (blackFront != null) blackFront.SetActive(true);
+            开始剧情(endLog);
         }
     }
     

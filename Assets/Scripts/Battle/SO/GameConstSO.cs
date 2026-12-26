@@ -60,6 +60,10 @@ public class GameConstSO : SerializedScriptableObject
     private float highGroundHeightThreshold = 1f; // 用户确认：至少高出一世界单位，包含等于边界。
     public float HighGroundHeightThreshold => Mathf.Max(0.01f, highGroundHeightThreshold);
 
+    [SerializeField, LabelText("高打低射程倍率"), Min(1f)]
+    private float highGroundRangeMultiplier = 1.5f;
+    public float HighGroundRangeMultiplier => Mathf.Max(1f, highGroundRangeMultiplier);
+
     /// <summary>按场景掩体等级读取全局减伤；未配置的旧场景沿一级处理。</summary>
     public int GetCoverDamageReduction(int level) => Mathf.Clamp(level <= 1 ? coverLevelOneReduction
         : level == 2 ? coverLevelTwoReduction : coverLevelThreeReduction, 0, 100);

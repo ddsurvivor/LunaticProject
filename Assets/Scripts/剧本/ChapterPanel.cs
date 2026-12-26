@@ -29,6 +29,7 @@ public class ChapterPanel : MonoBehaviour
         fadeTweener?.Kill(); // 如果之前有正在进行的淡入淡出动画，先停止它
         gameObject.SetActive(true);
         checkContinuePanel.SetActive(false); // 隐藏继续或保存面板
+        StopAllCoroutines();
         StartCoroutine(PlayVideoAndExecute(singleChapterVideo, () =>
         {
             ExecuteShowChapter(chapterName, fadeDuration, displayDuration);
@@ -40,43 +41,71 @@ public class ChapterPanel : MonoBehaviour
         fadeTweener?.Kill(); // 如果之前有正在进行的淡入淡出动画，先停止它
         gameObject.SetActive(true);
         checkContinuePanel.SetActive(false); // 隐藏继续或保存面板
+        StopAllCoroutines();
         StartCoroutine(PlayVideoAndExecute(multiChapterVideo, () =>
         {
             ExecuteShowChapters(strings, fadeDuration, displayDuration);
         }));
     }
-    // 播放视频的协程
+    private bool videoFailed;
+
+    private void OnVideoError(VideoPlayer source, string message)
+    {
+        videoFailed = true;
+        Debug.LogWarning($"章节视频播放失败，跳过视频：{message}", this);
+    }
+
+    private void StopVideo()
+    {
+        if (videoPlayer != null)
+        {
+            videoPlayer.errorReceived -= OnVideoError;
+            videoPlayer.Stop();
+        }
+        if (videoRawImageUI != null) videoRawImageUI.SetActive(false);
+    }
+
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        StopVideo();
+        fadeTweener?.Kill();
+    }
+
     private IEnumerator PlayVideoAndExecute(VideoClip clip, System.Action onVideoEnd)
     {
-        if (videoPlayer != null && clip != null && videoRawImageUI != null)
+        StopVideo();
+        chapterText.text = string.Empty;
+        if (videoPlayer != null && videoPlayer.isActiveAndEnabled && clip != null && videoRawImageUI != null)
         {
-            // 激活视频 UI 控件
-            videoRawImageUI.SetActive(true);
-            
-            // 设置并准备视频
+            videoFailed = false;
+            videoPlayer.errorReceived += OnVideoError;
             videoPlayer.clip = clip;
             videoPlayer.Prepare();
-            
-            // 等待视频准备完成
-            while (!videoPlayer.isPrepared)
-            {
+
+            // 解码器可能既不报错也不完成准备，等待期间不显示未写入的渲染纹理。
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!videoFailed && !videoPlayer.isPrepared && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            }
 
-            // 开始播放视频
-            videoPlayer.Play();
-
-            // 等待视频播放结束
-            while (videoPlayer.isPlaying)
+            if (!videoFailed && videoPlayer.isPrepared)
             {
-                yield return null;
+                videoPlayer.Play();
+                deadline = Time.realtimeSinceStartup + (float)clip.length + 5f;
+                while (!videoFailed && Time.realtimeSinceStartup < deadline)
+                {
+                    if (videoPlayer.frame >= 0)
+                    {
+                        if (!videoPlayer.isPlaying) break;
+                        if (!videoRawImageUI.activeSelf) videoRawImageUI.SetActive(true);
+                    }
+                    yield return null;
+                }
             }
-
-            // 隐藏视频 UI 控件
-            videoRawImageUI.SetActive(false);
+            if (!videoFailed && Time.realtimeSinceStartup >= deadline)
+                Debug.LogWarning($"章节视频超时，跳过视频：{clip.name}", this);
+            StopVideo();
         }
-
-        // 执行原本的章节逻辑
         onVideoEnd?.Invoke();
     }
 
@@ -88,7 +117,7 @@ public class ChapterPanel : MonoBehaviour
         chapterText.color =
             new Color(chapterText.color.r, chapterText.color.g, chapterText.color.b, 0f); // 初始透明
         chapterText.text = chapterName;
-        fadeTweener = DOTween.Sequence();
+        fadeTweener = DOTween.Sequence().SetUpdate(true);
         fadeTweener.AppendInterval(startDelay);
         fadeTweener.Append(chapterText.DOFade(1f, fadeDuration).SetEase(Ease.Linear));
         fadeTweener.AppendInterval(displayDuration);
@@ -102,7 +131,7 @@ public class ChapterPanel : MonoBehaviour
         
         chapterText.color =
             new Color(chapterText.color.r, chapterText.color.g, chapterText.color.b, 0f); // 初始透明
-        fadeTweener = DOTween.Sequence();
+        fadeTweener = DOTween.Sequence().SetUpdate(true);
         fadeTweener.AppendInterval(startDelay);
         foreach (var str in strings)
         {
@@ -118,7 +147,7 @@ public class ChapterPanel : MonoBehaviour
     public void OnClickContinue()
     {
         // 淡出隐藏整体面板
-        _canvasGroup.DOFade(0f, 0.5f).OnComplete(() =>
+        _canvasGroup.DOFade(0f, 0.5f).SetUpdate(true).OnComplete(() =>
         {
             this.gameObject.SetActive(false);
             checkContinuePanel.SetActive(false);
