@@ -5,10 +5,17 @@ public static class DamageCalculator
 {
     public const int MinDice = 4;
     public const int MaxDice = 24;
+    private const int ArmorBypassThreshold = 18; // 每段非显式暴击伤害约有 20% 的概率无视护甲。
 
+    /// <summary>返回伤害判定用的 4D6 点数，边界点数用同一组骰子判定大成功。</summary>
     public static int Roll4D6()
     {
-        return BattleRandom.Range(1, 7) + BattleRandom.Range(1, 7) + BattleRandom.Range(1, 7) + BattleRandom.Range(1, 7);
+        int firstPair = BattleRandom.Range(1, 7) + BattleRandom.Range(1, 7);
+        int secondPair = BattleRandom.Range(1, 7) + BattleRandom.Range(1, 7);
+        int total = firstPair + secondPair;
+
+        // 18 点以上有 206 种组合。17 点时两对必不相等，按大小平分 104 种组合，共 258/1296。
+        return total == ArmorBypassThreshold - 1 && firstPair > secondPair ? ArmorBypassThreshold : total;
     }
 
     public static int CalculateActualDamage(int atk, int def, bool isCrit, int critMultiplierPct)
@@ -16,14 +23,15 @@ public static class DamageCalculator
         return CalculateDamage(atk, def, isCrit, critMultiplierPct, isCrit ? MinDice : Roll4D6());
     }
 
+    /// <summary>用实战掷出的判定点数或预览枚举值结算单段伤害，不消耗随机数。</summary>
     public static int CalculateDamage(int atk, int def, bool isCrit, int critMultiplierPct, int dice)
     {
-        // 1. 暴击和暗骰大成功都使用同一倍率，并无视护甲。
+        // 显式暴击与暗骰大成功共用倍率，攻防差只影响其余判定。
         if (critMultiplierPct == 0) critMultiplierPct = 100;
-        int check = atk + dice - def;
-        if (isCrit || check > 24) return (int)Math.Floor(atk * (critMultiplierPct / 100f));
+        if (isCrit || dice >= ArmorBypassThreshold) return (int)Math.Floor(atk * (critMultiplierPct / 100f));
 
-        // 2. 检定失败造成 20% 伤害，普通成功扣除护甲。
+        // 检定失败造成 20% 伤害，普通成功扣除护甲。
+        int check = atk + dice - def;
         if (check < 6) return (int)Math.Floor(atk * 0.2f);
         return Math.Max(0, atk - def);
     }
