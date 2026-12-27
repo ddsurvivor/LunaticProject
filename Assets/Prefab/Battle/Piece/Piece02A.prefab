@@ -72,8 +72,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1f1b39480b97431895efad6ba8c311d5, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   unitAttrCenter: {fileID: 8316052724586748498}
   healthBar: {fileID: 910000000000100016}
   healthShadowBar: {fileID: 910000000000100012}
@@ -133,8 +133,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 0.15, g: 0.15, b: 0.15, a: 1}
   m_RaycastTarget: 0
@@ -285,8 +285,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 0.11764707, g: 0.57254905, b: 0.86274517, a: 1}
   m_RaycastTarget: 0
@@ -361,7 +361,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2170547298069917552}
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -0.14, y: 0.05, z: -2.01}
+  m_LocalPosition: {x: -0.22, y: -0.17, z: -2.01}
   m_LocalScale: {x: 0.4, y: 0.4, z: 0.4}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -568,8 +568,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e31223f60745470abab958396a8aa0a2, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   piece: {fileID: 9066005200974287038}
   sprite: {fileID: 483877422434799169}
   obstacleLayer:
@@ -660,7 +660,7 @@ SpriteRenderer:
   m_Size: {x: 1, y: 1}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
-  m_WasSpriteAssigned: 1
+  m_WasSpriteAssigned: 0
   m_MaskInteraction: 1
   m_SpriteSortPoint: 0
 --- !u!1 &8316052724586748503
@@ -725,10 +725,12 @@ MonoBehaviour:
   _actionListPanel: {fileID: 6403729914605623310}
   pieceDisplay: {fileID: 9066005200974287038}
   _pieceData:
+    buffImmunities: 
+    debuffResistance: 0
     memeBodyType: 0
     memeTargetTags: []
-    innateMemeIds:
-    permanentMemeImmunities:
+    innateMemeIds: 
+    permanentMemeImmunities: 
     speed: 10
     turnPortrait: {fileID: 0}
     turnPortraitIsFullBody: 0
@@ -749,15 +751,16 @@ MonoBehaviour:
     maxHealth: 0
     maxMovePoint: 0
     moveRange: 0
-    meleeSkillId:
-    rangedSkillId:
+    meleeSkillId: 
+    rangedSkillId: 
     initialSkillIds: []
     meleeAtk:
-      skillId:
+      skillId: 
       skillName: 
-      memeIds:
+      memeIds: 
       enemySkillRole: 0
       description: 
+      hackDevice: 0
       mpCost: 0
       target: 0
       rangeType: 0
@@ -770,6 +773,7 @@ MonoBehaviour:
       skillVFXType: 0
       isRotate: 0
       bulletVFXType: 0
+      projectileSpeed: 0
       attackPacks: []
       atkTimes: 1
       buffPacks: []
@@ -782,11 +786,12 @@ MonoBehaviour:
       layerSkill: 0
       isRecognitionCheck: 0
     rangedAtk:
-      skillId:
+      skillId: 
       skillName: 
-      memeIds:
+      memeIds: 
       enemySkillRole: 0
       description: 
+      hackDevice: 0
       mpCost: 0
       target: 0
       rangeType: 0
@@ -799,6 +804,7 @@ MonoBehaviour:
       skillVFXType: 0
       isRotate: 0
       bulletVFXType: 0
+      projectileSpeed: 0
       attackPacks: []
       atkTimes: 1
       buffPacks: []
@@ -827,6 +833,7 @@ MonoBehaviour:
   playerData:
     skills:
       initialized: 0
+      adultGreenHackGranted: 0
       learned: []
       equipped: []
     pieceId: 0
@@ -848,11 +855,12 @@ MonoBehaviour:
     damageType: 0
     isCritical: 0
   _skillPack:
-    skillId:
+    skillId: 
     skillName: 
-    memeIds:
+    memeIds: 
     enemySkillRole: 0
     description: 
+    hackDevice: 0
     mpCost: 0
     target: 0
     rangeType: 0
@@ -865,6 +873,7 @@ MonoBehaviour:
     skillVFXType: 0
     isRotate: 0
     bulletVFXType: 0
+    projectileSpeed: 0
     attackPacks: []
     atkTimes: 1
     buffPacks: []
@@ -1155,11 +1164,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 56f2af82d91b5174789152dc9ad9d86a, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   serializationData:
     SerializedFormat: 2
-    SerializedBytes:
+    SerializedBytes: 
     ReferencedUnityObjects:
     - {fileID: 21300000, guid: 60a0f031a1e99f6428a5379f16d6223c, type: 3}
     - {fileID: 21300000, guid: 40aa5e236426b3d4fb8eb0327b969309, type: 3}
@@ -1181,7 +1190,7 @@ MonoBehaviour:
     - {fileID: 21300000, guid: c4d1fc814540b3d4e82168f659da9c26, type: 3}
     - {fileID: 21300000, guid: 54f9bfab122499348b516324f5d060b7, type: 3}
     - {fileID: 21300000, guid: a88c2d31d5137ab4cb588fab76864829, type: 3}
-    SerializedBytesString:
+    SerializedBytesString: 
     Prefab: {fileID: 0}
     PrefabModificationsReferencedUnityObjects: []
     PrefabModifications: []
@@ -1190,101 +1199,101 @@ MonoBehaviour:
       Entry: 7
       Data: 0|System.Collections.Generic.List`1[[System.Collections.Generic.List`1[[UnityEngine.Sprite,
         UnityEngine.CoreModule]], mscorlib]], mscorlib
-    - Name:
+    - Name: 
       Entry: 12
       Data: 2
-    - Name:
+    - Name: 
       Entry: 7
       Data: 1|System.Collections.Generic.List`1[[UnityEngine.Sprite, UnityEngine.CoreModule]],
         mscorlib
-    - Name:
+    - Name: 
       Entry: 12
       Data: 7
-    - Name:
+    - Name: 
       Entry: 10
       Data: 0
-    - Name:
+    - Name: 
       Entry: 10
       Data: 1
-    - Name:
+    - Name: 
       Entry: 10
       Data: 2
-    - Name:
+    - Name: 
       Entry: 10
       Data: 3
-    - Name:
+    - Name: 
       Entry: 10
       Data: 4
-    - Name:
+    - Name: 
       Entry: 10
       Data: 5
-    - Name:
+    - Name: 
       Entry: 10
       Data: 6
-    - Name:
+    - Name: 
       Entry: 13
-      Data:
-    - Name:
+      Data: 
+    - Name: 
       Entry: 8
-      Data:
-    - Name:
+      Data: 
+    - Name: 
       Entry: 7
       Data: 2|System.Collections.Generic.List`1[[UnityEngine.Sprite, UnityEngine.CoreModule]],
         mscorlib
-    - Name:
+    - Name: 
       Entry: 12
       Data: 13
-    - Name:
+    - Name: 
       Entry: 10
       Data: 7
-    - Name:
+    - Name: 
       Entry: 10
       Data: 8
-    - Name:
+    - Name: 
       Entry: 10
       Data: 9
-    - Name:
+    - Name: 
       Entry: 10
       Data: 10
-    - Name:
+    - Name: 
       Entry: 10
       Data: 11
-    - Name:
+    - Name: 
       Entry: 10
       Data: 12
-    - Name:
+    - Name: 
       Entry: 10
       Data: 13
-    - Name:
+    - Name: 
       Entry: 10
       Data: 14
-    - Name:
+    - Name: 
       Entry: 10
       Data: 15
-    - Name:
+    - Name: 
       Entry: 10
       Data: 16
-    - Name:
+    - Name: 
       Entry: 10
       Data: 17
-    - Name:
+    - Name: 
       Entry: 10
       Data: 18
-    - Name:
+    - Name: 
       Entry: 10
       Data: 19
-    - Name:
+    - Name: 
       Entry: 13
-      Data:
-    - Name:
+      Data: 
+    - Name: 
       Entry: 8
-      Data:
-    - Name:
+      Data: 
+    - Name: 
       Entry: 13
-      Data:
-    - Name:
+      Data: 
+    - Name: 
       Entry: 8
-      Data:
+      Data: 
   pieceSpriteRenderer: {fileID: 8316052725672642768}
   overheadAnchor: {fileID: 8851174282315955681}
   idleSprite:
@@ -1327,6 +1336,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: fb2bd0b663ea06a458acb65f7fc03204, type: 3}
   - {fileID: 21300000, guid: dafe46190abea954782fba61a719e87a, type: 3}
   - {fileID: 21300000, guid: cd19a2ea750501b4b93371b11f37b148, type: 3}
+  releaseTimings: []
 --- !u!195 &-3095907144829450374
 NavMeshAgent:
   m_ObjectHideFlags: 0
