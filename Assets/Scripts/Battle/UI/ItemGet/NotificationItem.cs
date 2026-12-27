@@ -65,8 +65,13 @@ public class NotificationItem : MonoBehaviour
         }
         canvasGroup.alpha = 1;
 
-        // 2. 停留展示 (1.5秒)
-        yield return new WaitForSecondsRealtime(1.5f);
+        // 剧情快跳可能在首条经验提示开始后立即开店，遮挡期间不消耗可见时长。
+        float remaining = 1.5f;
+        while (remaining > 0f)
+        {
+            yield return null;
+            if (!NotificationManager.CoveredByShop) remaining -= Time.unscaledDeltaTime;
+        }
 
         // 3. 淡出 (0.3秒)
         elapsed = 0;

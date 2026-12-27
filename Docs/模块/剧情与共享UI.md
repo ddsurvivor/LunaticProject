@@ -1,5 +1,7 @@
 # 剧情与共享 UI
 
+PR3 市场的[购物教学](../策划配置/剧情指令手册.md#cmd-shop)由剧本指令传入本次交易模式。阅读器在教学期间暂停推进，InventoryPanel 使用库存副本并在结算前复核购入清单。教学期间 NotificationManager 暂停发出新通知，NotificationItem 暂停停留计时。经验值提示 LevelUpTipPanel 复用道具提示的 hud_battle_menu_bg 底图。
+
 章节页使用[章节界面原图](../../Assets/A美术/最新UI包0518/CG界面/章节界面.png)，需保留其 GUID。Playing 入场时先显示地图上方、剧情下方的全屏黑底。有战后剧情时保留到阅读器关闭并交还地图，无剧情时在初始化后撤下。章节视频准备最多等待 5 秒，播放超过片长加 5 秒或收到解码错误时跳过视频，继续标题与存档选择。
 
 Playing 的 GAMEOVER 使用[失败面板](../../Assets/Prefab/UI/失败.prefab)。GG1 是背景，GG3 供按钮反馈复用，两张图及其原 GUID 都需保留。

@@ -173,6 +173,9 @@ public class NotificationManager : MonoBehaviour
 
     #endregion
 
+    internal static bool CoveredByShop => 大地图System.instance != null &&
+        大地图System.instance.inventoryPanel != null && 大地图System.instance.inventoryPanel.IsGiftLessonOpen;
+
     public int PendingNotificationCount => dataQueue.Count;
     public int ActiveNotificationCount => pool.FindAll(x => x != null && x.gameObject.activeSelf).Count +
         expPool.FindAll(x => x != null && x.gameObject.activeSelf).Count;
@@ -205,7 +208,7 @@ public class NotificationManager : MonoBehaviour
 
         while (dataQueue.Count > 0)
         {
-            while (ActiveNotificationCount >= 3 || (BattleScene.Ins != null && BattleScene.Ins.TM.IsPaused))
+            while (CoveredByShop || ActiveNotificationCount >= 3 || (BattleScene.Ins != null && BattleScene.Ins.TM.IsPaused))
                 yield return null;
             NotificationData data = dataQueue.Dequeue();
             NotificationItem uiItem = GetPooledItem(data.type == NotificationType.Exp);

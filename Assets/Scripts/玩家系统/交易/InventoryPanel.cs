@@ -20,16 +20,56 @@ public class InventoryPanel : UIPanel
     private ShopData shop; // 只修改本次打开的商店副本
     private int discountPercent;
     private bool buying;
+    /// <summary>教学层遮住地图通知时，通知队列和展示时间都应暂停。</summary>
+    public bool IsGiftLessonOpen => giftLesson && isActiveAndEnabled;
+
+    private bool giftLesson; // 仅作用于本次 PR3 市场交易。
+    private int lessonSibling = -1; // 关闭教学时恢复普通商店的显示层级。
+    private Image lessonBackdrop;
+    private Outline lessonFocus;
+    private bool CanAffordGift => Data(ItemName.礼盒) is ItemData gift &&
+        GM.Ins.PLAYERPROFILE.coins >= UnitPrice(gift, true);
     private ItemName? inspected;
     private List<ItemPack> Stock => buying ? shop.itemPacks : GM.Ins.PLAYERPROFILE.itemPacks;
     private List<ItemPack> Cart => buying ? buyingList : sellingList;
     private static ItemData Data(ItemName name) => GM.Ins.marketSystem.marketItemListSO.GetData(name);
 
     /// <summary>打开新交易，先设置库存和折扣，再触发面板刷新。</summary>
-    public void ShowShop(ShopData shopData, int discountPercent = 100)
+    public void ShowShop(ShopData shopData, int discountPercent = 100, bool guideGift = false)
     {
         shop = shopData.Clone();
         this.discountPercent = discountPercent;
+        ClearLesson();
+        giftLesson = guideGift;
+        if (giftLesson)
+        {
+            // 限制本次库存副本，原商店仍可用于自由交易。
+            var gift = Find(shop.itemPacks, ItemName.礼盒);
+            if (gift == null || gift.itemNum < 1 || Data(ItemName.礼盒) == null)
+            {
+                Debug.LogError("市场教学缺少礼盒库存或道具配置");
+                return;
+            }
+            // 沟通检定的升级通知和商店同属剧本画布，教学期间让清单保持在上层。
+            lessonSibling = transform.GetSiblingIndex();
+            transform.SetAsLastSibling();
+            if (lessonBackdrop == null)
+            {
+                lessonBackdrop = new GameObject("GiftLessonBackdrop", typeof(Image)).GetComponent<Image>();
+                var rect = lessonBackdrop.rectTransform;
+                rect.SetParent(transform, false);
+                rect.SetAsFirstSibling();
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                lessonBackdrop.color = new Color(0.05f, 0.08f, 0.12f, 1f);
+            }
+            lessonBackdrop.gameObject.SetActive(true);
+            shop.itemPacks.Clear();
+            shop.itemPacks.Add(new ItemPack(ItemName.礼盒, 1));
+        }
+        sell.interactable = !giftLesson;
+        cancel.interactable = true;
         buyingList.Clear();
         sellingList.Clear();
         title.text = $"商人  No.{shop.shopId:D2}";
@@ -48,15 +88,44 @@ public class InventoryPanel : UIPanel
         confirm.onClick.AddListener(OnConfirmButtonClicked);
     }
 
+    private void ClearLesson()
+    {
+        giftLesson = false;
+        if (lessonSibling >= 0)
+        {
+            transform.SetSiblingIndex(lessonSibling);
+            lessonSibling = -1;
+        }
+        if (lessonBackdrop != null) lessonBackdrop.gameObject.SetActive(false);
+        if (lessonFocus != null) lessonFocus.enabled = false;
+    }
+
+    private void FocusStep(GameObject target)
+    {
+        if (lessonFocus != null) lessonFocus.enabled = false;
+        lessonFocus = target.GetComponent<Outline>() ?? target.AddComponent<Outline>();
+        lessonFocus.effectColor = new Color(1f, 0.73f, 0.23f);
+        lessonFocus.effectDistance = new Vector2(3f, -3f);
+        lessonFocus.enabled = true;
+    }
+
     private void OnDisable()
     {
+        ClearLesson();
         buyingList.Clear();
         sellingList.Clear();
     }
 
+    /// <summary>教学结算前不允许取消，余额不足时保留退出入口。</summary>
+    public override void ClosePanel()
+    {
+        if (giftLesson && CanAffordGift) return;
+        base.ClosePanel();
+    }
+
     private void Switch(bool purchase)
     {
-        if (buying == purchase) return;
+        if (giftLesson || buying == purchase) return;
         SetMode(purchase);
         UpdateDisplay();
     }
@@ -85,6 +154,7 @@ public class InventoryPanel : UIPanel
     /// <summary>按当前来源库存限制选中数量，确认前不转移物品。</summary>
     public void Change(ItemName name, int delta)
     {
+        if (giftLesson && (name != ItemName.礼盒 || !buying || !CanAffordGift)) return;
         Inspect(name);
         var available = Find(Stock, name);
         var pack = Find(Cart, name);
@@ -146,6 +216,16 @@ public class InventoryPanel : UIPanel
         merchantMoney.text = Balance("商人信用点", shop.coins, net);
         playerMoney.text = Balance("持有信用点", GM.Ins.PLAYERPROFILE.coins, -net);
         summary.text = $"买入 {Count(buyingList)} 件   售出 {Count(sellingList)} 件";
+        if (giftLesson)
+        {
+            bool selected = buyingList.Count == 1;
+            FocusStep(!CanAffordGift ? cancel.gameObject : selected ? confirm.gameObject : stockCells[0].gameObject);
+            title.text = selected ? "购物教学  2 / 2" : "购物教学  1 / 2";
+            stockTitle.text = !CanAffordGift ? "// 礼盒 ×1" : selected ? "// 礼盒已加入清单" : "// 点击下方礼盒 ×1";
+            cancel.interactable = !CanAffordGift;
+            summary.text = !CanAffordGift ? "信用点不足，请点击取消" :
+                selected ? $"礼盒 ×1   共 {net:N0} 信用点\n点击「确认交易」完成购买" : "点击礼盒，加入购入清单";
+        }
         if (issue != null) summary.text += $"\n<color=#FF937D>{issue}</color>";
         confirm.interactable = issue == null && (buyingList.Count + sellingList.Count > 0);
     }
@@ -189,6 +269,9 @@ public class InventoryPanel : UIPanel
     private string Quote(out long net)
     {
         net = 0;
+        if (giftLesson && (!buying || sellingList.Count != 0 || buyingList.Count > 1 ||
+            buyingList.Count == 1 && (buyingList[0].itemName != ItemName.礼盒 || buyingList[0].itemNum != 1)))
+            return "本次仅可购买礼盒 ×1";
         var profile = GM.Ins.PLAYERPROFILE;
         if (!Accumulate(buyingList, shop.itemPacks, true, ref net) ||
             !Accumulate(sellingList, profile.itemPacks, false, ref net)) return "库存或价格已变化，请调整清单";
@@ -212,7 +295,7 @@ public class InventoryPanel : UIPanel
     /// <summary>重新检查双方库存与玩家余额，通过后结算并清空两个页签。</summary>
     public void OnConfirmButtonClicked()
     {
-        if (buyingList.Count + sellingList.Count == 0) return;
+        if (!isActiveAndEnabled || buyingList.Count + sellingList.Count == 0) return;
         if (Quote(out long net) != null)
         {
             UpdateDisplay();
@@ -235,6 +318,12 @@ public class InventoryPanel : UIPanel
         }
         profile.CostMoney((int)net);
         shop.coins += (int)net;
+        if (giftLesson)
+        {
+            // OnDisable 清空清单，避免重复点击再次结算。
+            base.ClosePanel();
+            return;
+        }
         buyingList.Clear();
         sellingList.Clear();
         UpdateDisplay();

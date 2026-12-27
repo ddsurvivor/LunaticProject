@@ -711,8 +711,8 @@ public partial class 剧本System
                     int.TryParse(prams[0], out result);
                 }
 
-                // 显示商店面板
-                GM.Ins.marketSystem.OpenMarketPanel(result, discount);
+                bool guideGift = result == 1 && IsGiftStory;
+                GM.Ins.marketSystem.OpenMarketPanel(result, discount, guideGift);
             }
 
             if (key.Contains(Center.Command_Close))

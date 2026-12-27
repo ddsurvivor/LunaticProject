@@ -157,10 +157,14 @@ public partial class 剧本System : MonoBehaviour
                 .SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 起始生成偏移);
     }
 
+    private bool IsGiftStory => curPartName == "PR3-1-1-A-1" || curPartName == "PR3-1-1-A-2";
+    private bool WaitingForGift => IsGiftStory && 大地图System.instance != null &&
+        大地图System.instance.inventoryPanel != null && 大地图System.instance.inventoryPanel.IsGiftLessonOpen;
+
     [ContextMenu("下一句")]
     public void Next()
     {
-        if (HistoryOpen || readerAudioStopped || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || 已储存剧本 == null) return;
+        if (WaitingForGift || HistoryOpen || readerAudioStopped || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || 已储存剧本 == null) return;
         autoPlayElapsed = 0f;
         进度条.normalizedPosition = new Vector2(0, -1f);
         if (已阅读 >= 已储存剧本.Length)
@@ -192,8 +196,11 @@ public partial class 剧本System : MonoBehaviour
     /// <summary>跳过一行正文并保留其指令副作用；选项和控制行交回正常推进入口。</summary>
     public void SkipNext()
     {
-        if (readerAudioStopped || isWaitingForChoice || 已储存剧本 == null || 已阅读 >= 已储存剧本.Length - 1)
+        if (WaitingForGift || readerAudioStopped || isWaitingForChoice || 已储存剧本 == null || 已阅读 >= 已储存剧本.Length - 1)
             return;
+
+        // 在商店行之前停止快跳，由 Next 正常打开教学并显示同一行对白。
+        if (IsGiftStory && 当前事件?.Contains(Center.Command_Shop) == true) return;
 
         // 保留指令行，由 OnClickSkip 退出循环后通过 Next 正常执行并显示选项。
         if (当前说话内容.Contains(Center.Tag_notspawn) ||
@@ -212,7 +219,7 @@ public partial class 剧本System : MonoBehaviour
     /// <summary>停止旧音效并静默跳过正文，保留剧情状态与音乐指令，遇到选项或场景切换时停止。</summary>
     public void OnClickSkip(int num = 0)
     {
-        if (HistoryOpen || readerAudioStopped || isSkippingStory || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || GM.Ins.IsTransitioning ||
+        if (WaitingForGift || HistoryOpen || readerAudioStopped || isSkippingStory || !isActiveAndEnabled || IsReaderHiding || isWaitingForChoice || GM.Ins.IsTransitioning ||
             已储存剧本 == null || 已阅读 >= 已储存剧本.Length) return;
         StopAutoPlay();//停止自动播放
         Debug.Log($"跳过{已储存剧本.Length - 已阅读}条剧本，遇到选项时停止");

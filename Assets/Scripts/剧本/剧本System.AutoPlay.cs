@@ -38,7 +38,7 @@ public partial class 剧本System
     /// <summary>切换自动播放。开启时立即推进一句。</summary>
     public void ToggleAutoPlay()
     {
-        if (HistoryOpen || IsReaderHiding) return;
+        if (WaitingForGift || HistoryOpen || IsReaderHiding) return;
         isAutoPlay = !isAutoPlay;
         autoPlayElapsed = 0f;
         SyncPlaybackButtons();
@@ -117,7 +117,7 @@ public partial class 剧本System
 
     private void Update()
     {
-        if (HistoryOpen || IsReaderHiding) return;
+        if (WaitingForGift || HistoryOpen || IsReaderHiding) return;
         if (UpdateReaderInput()) return;
 
         // 使用随组件启停的计时，避免面板隐藏后残留已被 Unity 停止的协程引用。
