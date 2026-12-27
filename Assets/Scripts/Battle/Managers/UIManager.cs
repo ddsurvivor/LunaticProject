@@ -41,6 +41,8 @@ public partial class UIManager : SerializedMonoBehaviour
     public Image checkFail;// 检定失败
     public NotificationManager notificationManager;
     [SerializeField] private Transform undoMoveBtn;
+    private CustomAdvancedButton undoButton;
+    private Text undoLabel;
 
     public Dictionary<KeyCode, GameObject> keyPanelDic = new();
     
@@ -214,8 +216,18 @@ public partial class UIManager : SerializedMonoBehaviour
         notificationManager.PushNotification(itemData);
     }
     
+    /// <summary>撤销入口保留固定位置，仅在有合法移动快照时允许操作。</summary>
     public void ShowUndoMoveButton(bool show)
     {
-        undoMoveBtn.gameObject.SetActive(show && BattleScene.Ins.BM.Training?.RestrictsCommands != true);
+        if (undoMoveBtn == null) return;
+        bool available = show && BattleScene.Ins.BM.Training?.RestrictsCommands != true;
+        if (undoButton == null)
+        {
+            undoMoveBtn.gameObject.SetActive(available);
+            return;
+        }
+        undoButton.SetInteractable(available);
+        if (undoLabel != null) undoLabel.color = available ? Color.white : new Color32(156, 163, 173, 255);
+        if (!undoMoveBtn.gameObject.activeSelf) undoMoveBtn.gameObject.SetActive(true);
     }
 }

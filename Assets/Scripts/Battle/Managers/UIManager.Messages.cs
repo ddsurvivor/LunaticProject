@@ -29,9 +29,48 @@ public partial class UIManager
         {
             var rect = logPanel.transform as RectTransform;
             rect.SetParent(messageCanvas.transform, false);
-            PlaceMessageRect(rect, new Vector2(1, 0), new Vector2(-32, 16), new Vector2(248, 192));
+            PlaceMessageRect(rect, new Vector2(1, 0), new Vector2(-32, 196), new Vector2(280, 34));
             logPanel.EnsureScrolling();
+            PositionLogActions(rect);
             logPanel.ClearLog();
+        }
+    }
+
+    private void PositionLogActions(RectTransform log)
+    {
+        // 标题底边固定在距屏底 196 处。两个操作中心分别距屏底 70、150，正文只向上增高。
+        if (burstButton != null && burstButton.transform is RectTransform button)
+        {
+            var gauge = BattleScene.Ins.BM.PlayerController.BurstGauge;
+            var burst = gauge != null && button.parent == gauge && gauge != messageCanvas.transform ? gauge : button;
+            burst.SetParent(log, false);
+            burst.anchorMin = burst.anchorMax = new Vector2(.5f, 0f);
+            // 现由战报的 CanvasGroup 遮蔽，开场结束时不再还原旧的独立缩放。
+            openingHudScales.Remove(burst);
+            var image = burstButton.targetGraphic;
+            float width = button.rect.width; // 去掉切片两侧不可点击的透明边缘。
+            if (image != null) width -= image.raycastPadding.x + image.raycastPadding.z;
+            burst.localScale = Vector3.one * (log.rect.width / Mathf.Max(1f, width));
+            float offset = burst == button ? 0f : button.anchoredPosition.y * burst.localScale.y;
+            burst.anchoredPosition = new Vector2(0f, -126f - offset);
+        }
+        if (undoMoveBtn is RectTransform undo)
+        {
+            undo.SetParent(log, false);
+            undo.anchorMin = undo.anchorMax = new Vector2(1f, 0f);
+            undo.anchoredPosition = new Vector2(-90f, -46f);
+            openingHudScales.Remove(undo);
+            undo.localScale = new Vector3(.265f, .25f, 1f);
+            undoButton = undo.GetComponent<CustomAdvancedButton>();
+            undoLabel = undo.GetComponentInChildren<UnityEngine.UI.Text>(true);
+            if (undoLabel != null)
+            {
+                undoLabel.fontSize = 82;
+                undoLabel.rectTransform.sizeDelta = new Vector2(640f, 176f);
+                undoLabel.rectTransform.anchoredPosition = new Vector2(0f, 25f);
+                undoLabel.text = undoLabel.font.HasCharacter('↶') ? "↶  撤销移动" : "←  撤销移动";
+            }
+            ShowUndoMoveButton(false);
         }
     }
 

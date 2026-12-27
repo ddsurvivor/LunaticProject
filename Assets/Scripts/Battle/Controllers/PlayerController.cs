@@ -36,7 +36,8 @@ public class PlayerController : SerializedMonoBehaviour
 
     [SerializeField] private UnityEngine.UI.Text burstAmount;
     [Header("UI")] public Image burstChargeBarFill; // 角色信息区的聚能读数。
-    [SerializeField] private Image centralBurstFill; // 底部中央的聚能操作条。
+    [SerializeField] private Image centralBurstFill; // 右下角固定的聚能操作条，沿用原序列化引用。
+    internal RectTransform BurstGauge => centralBurstFill != null ? centralBurstFill.transform.parent as RectTransform : null;
 
     private float originWidth = 1842.2f;
 
@@ -162,7 +163,14 @@ public class PlayerController : SerializedMonoBehaviour
         if (burstAmount != null) burstAmount.text = amount;
         if (label != null) label.text = isBursting ? "结束聚能" : battle.BurstInputPending
             ? "取消聚能请求" : BurstCooldown > 0
-            ? $"聚能冷却 {BurstCooldown}" : burstAmount != null ? "聚能" : $"聚能 {amount}";
+            ? $"聚能冷却 {BurstCooldown}" : $"聚能  {amount}";
+        if (centralBurstFill != null)
+        {
+            centralBurstFill.color = Color.white;
+            if (button.interactable && !battle.BurstInputPending && burstCharge >= maxBurstCharge && maxBurstCharge > 0)
+                centralBurstFill.DOFade(.65f, .85f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine)
+                    .SetLink(centralBurstFill.gameObject);
+        }
     }
 
     /// <summary>保留旧按钮序列化入口；速度模式自动交棒，此入口不执行操作。</summary>

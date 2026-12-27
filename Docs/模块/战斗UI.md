@@ -13,7 +13,7 @@
 
 - 左上 [SpeedTimeline](../../Assets/Resources/UI/SpeedTimeline.prefab) 读取战斗回合和行动顺序，按参战人数收紧底板并为当前头像预留强调框空间，溢出数值使用模板内文本。右上 [BattleTimeControls](../../Assets/Resources/UI/BattleTimeControls.prefab) 绑定快进、设置及隐藏挂点。共享设置预制体的 ActivePause 默认禁用，战斗入口启用。
 - [PieceOverheadStatus](../../Assets/Resources/UI/PieceOverheadStatus.prefab) 采用 173 参考单位宽的姓名板，随画布等比缩放并将整块限制在屏幕安全区，玩家保留行动点，敌人和护盾使用短底图。状态行最多显示 6 格，更多条目在 [BattleOverheadStatus](../../Assets/Resources/UI/BattleOverheadStatus.prefab) 中每页显示 3 条。保留头顶投影、屏幕偏移和伤害预览。
-- [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 PieceInfo 与 burstPanel 共同组成左下角色信息区，显示聚能数值与进度。底部中央 BurstGauge 使用原聚能切片和 BurstButton，按钮负责发动、取消请求及结束。两处进度由 PlayerController 按同一份充能量与容量刷新。SkillNameDisplay 预置提示框。右下 LogPanel 已停用旧 Toggle，使用预置滚动区，点击标题可折叠或展开，折叠期间继续记录。
+- [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 PieceInfo 与 burstPanel 共同组成左下角色信息区，显示聚能数值与进度。[UIManager.InitializeMessageLanes](../../Assets/Scripts/Battle/Managers/UIManager.Messages.cs) 以右下角为基准布局。聚能操作条与战报同宽 280，距右 32，中心距底 70，显示充能量与容量，满槽可发动时呼吸高亮。撤销移动居上靠右，中心距底 150，无法撤销时置灰。战报标题底边距底 196，高 34，正文向上展开 180，最新记录靠近标题。展开和收起都不移动按钮。两处进度由 PlayerController 按同一份充能量与容量刷新。SkillNameDisplay 预置提示框。右下 LogPanel 已停用旧 Toggle，使用预置滚动区，点击标题可折叠或展开，折叠期间继续记录。
 - 行动主菜单与二级分类共用一个 [BattleActionMenu](../../Assets/Resources/UI/BattleActionMenu.prefab)。Content 内预置 Submenu，在选中行下方展开并随主列表滚动。列表行复用 ActionButton 预制体，编号只表示顺序。开场遮罩优先使用预置 CanvasGroup，附加界面缺少该组件时暂时缩放隐藏，开场结束恢复。
 
 

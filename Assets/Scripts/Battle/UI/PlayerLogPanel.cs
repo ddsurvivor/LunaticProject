@@ -162,22 +162,44 @@ public class PlayerLogPanel : MonoBehaviour
     [SerializeField] private UnityEngine.UI.ScrollRect logScroll;
     [SerializeField] private Button collapseButton;
     [SerializeField] private Text collapseLabel;
+    private const float HeadingHeight = 34f;
+    private const float BodyHeight = 180f;
 
     /// <summary>绑定预置日志视口，折叠时继续接收本场消息。</summary>
     public void EnsureScrolling()
     {
         if (logScroll == null || collapseButton == null) return;
+        // 标题贴住面板底边，短日志也从标题上方开始堆叠。
+        var heading = (RectTransform)collapseButton.transform;
+        heading.anchorMin = heading.pivot = Vector2.zero;
+        heading.anchorMax = Vector2.right;
+        heading.anchoredPosition = Vector2.zero;
+        heading.sizeDelta = new Vector2(0f, HeadingHeight);
+        var body = (RectTransform)logScroll.transform;
+        body.offsetMin = new Vector2(12f, HeadingHeight + 8f);
+        body.offsetMax = new Vector2(-12f, -8f);
+        var content = logScroll.content;
+        content.anchorMin = Vector2.zero;
+        content.anchorMax = Vector2.right;
+        content.pivot = new Vector2(.5f, 0f);
+        content.anchoredPosition = Vector2.zero;
         collapseButton.onClick.RemoveListener(ToggleLog);
         collapseButton.onClick.AddListener(ToggleLog);
         gameObject.SetActive(true);
+        SetExpanded(logScroll.gameObject.activeSelf);
     }
 
     private void ToggleLog()
     {
-        bool expand = !logScroll.gameObject.activeSelf;
+        SetExpanded(!logScroll.gameObject.activeSelf);
+    }
+
+    private void SetExpanded(bool expand)
+    {
         logScroll.gameObject.SetActive(expand);
         collapseLabel.text = expand ? "▼  收起" : "▲  展开";
-        ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expand ? 192 : 34);
+        ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+            HeadingHeight + (expand ? BodyHeight : 0f));
         if (expand)
         {
             LayoutRebuilder.ForceRebuildLayoutImmediate(logScroll.content);
@@ -210,7 +232,8 @@ public class PlayerLogPanel : MonoBehaviour
         sb.Clear();
         foreach (var log in logEntries)
         {
-            sb.AppendLine(log);
+            if (sb.Length > 0) sb.AppendLine();
+            sb.Append(log);
         }
 
         bool followLatest = logScroll == null || logScroll.verticalNormalizedPosition < .05f;
