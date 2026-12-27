@@ -23,6 +23,7 @@ public partial class AIController
 
     private bool TryBehaviorTurn(PieceController actor)
     {
+        if (actor is EnemyController enemy) SelectEnemySkills(enemy);
         if ((!actor.MemeState.Violent || actor.MemeState.Inverted || actor.MemeState.AttackForbidden) && TryBehaviorRecovery(actor)) return true;
         var battle = BattleScene.Ins.BM;
         var candidates = battle.SpeedParticipants().Where(t => BattleRelations.CanAttack(actor, t))
@@ -33,7 +34,7 @@ public partial class AIController
         {
             if (TryBehaviorCast(actor, target, actor.pieceData.MeleeAttack, PlayerBattleCommandKind.Melee) ||
                 TryBehaviorCast(actor, target, actor.pieceData.RangedAttack, PlayerBattleCommandKind.Ranged)) return true;
-            foreach (var skill in actor.availableSkills)
+            foreach (var skill in actor is EnemyController ? decisionSkills : actor.availableSkills)
                 if (BattleRelations.IsOffensive(skill) && TryBehaviorCast(actor, target, skill, PlayerBattleCommandKind.Skill)) return true;
             // 暴力优先追逐可达的原友军，不为近处的其他敌人放弃优先目标。
             var offset = actor.transform.position - target.transform.position;
@@ -51,7 +52,7 @@ public partial class AIController
         var targets = battle.SpeedParticipants().Where(t => BattleRelations.CanSupport(actor, t)).ToList();
         foreach (var target in targets.OrderByDescending(t => battle.timedMemeStatuses.NeededCures(t) != MemeCureTag.None)
                      .ThenBy(t => t.unitAttrCenter.CurHealth / (float)t.unitAttrCenter.MaxHealth))
-            foreach (var skill in actor.availableSkills)
+            foreach (var skill in actor is EnemyController ? decisionSkills : actor.availableSkills)
             {
                 if (skill == null || BattleRelations.IsOffensive(skill)) continue;
                 bool cure = (skill.memeCureTags & battle.timedMemeStatuses.NeededCures(target)) != 0;

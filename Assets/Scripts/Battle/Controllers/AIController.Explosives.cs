@@ -3,12 +3,13 @@ using UnityEngine;
 public partial class AIController
 {
     /// <summary>当前可执行的环境攻击机会，不为引爆绕路；爆炸命中人数优先，保留行动类型偏好。</summary>
-    private bool TryCreateExplosivePlan(EnemyController piece, out AttackPlan plan)
+    private bool TryCreateExplosivePlan(EnemyController piece, out AttackPlan plan, bool preview = false)
     {
         plan = null;
         if (piece == null || !piece.attackExplosives || piece.pieceData == null ||
             piece.IsPerformingAction || piece.ResolveStrategy().Action == EnemyAIType.Special) return false;
         var strategy = piece.ResolveStrategy();
+        var skills = preview ? piece.availableSkills : decisionSkills;
         AttackPlan best = null;
         int bestCount = 0;
         float bestDistance = float.PositiveInfinity;
@@ -31,8 +32,8 @@ public partial class AIController
                 candidate = new AttackPlan { Target = explosive.Piece, Skill = skill, Action = action,
                     Strategy = strategy, Explosive = explosive };
             }
-            if ((strategy.Action == EnemyAIType.SkillUser || strategy.Action == EnemyAIType.HealingSupport) && piece.availableSkills != null)
-                foreach (var skill in piece.availableSkills)
+            if ((strategy.Action == EnemyAIType.SkillUser || strategy.Action == EnemyAIType.HealingSupport) && skills != null)
+                foreach (var skill in skills)
                     if (IsOffensiveSkill(skill)) Consider(skill, ActionType.Skill);
             bool preferRanged = EnemyBehaviorRules.PreferRanged(piece, strategy.Action, distance);
             if (!EnemyBehaviorRules.IsShooter(strategy.Action) &&

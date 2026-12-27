@@ -29,19 +29,18 @@ public partial class AIController
         }
 
         bool crowd = (mode == EnemyAIType.DamageHunterAOE || mode == EnemyAIType.DamageHunterRangedSkill) && HasMultiTargetAttack(piece, target);
-        bool lowTarget = mode == EnemyAIType.DamageHunterRangedSkill && piece.availableSkills != null &&
+        bool lowTarget = mode == EnemyAIType.DamageHunterRangedSkill && decisionSkills.Count > 0 &&
             BattleScene.Ins.BM.PlayerController.pieces.Any(p => IsValidTarget(piece, p) &&
             EnemyBehaviorRules.BelowHealth(p, piece.executeHealthRatio) &&
-            piece.availableSkills.Any(s => IsOffensiveSkill(s) && CanExecuteAttack(piece, p, s)));
+            decisionSkills.Any(s => IsOffensiveSkill(s) && CanExecuteAttack(piece, p, s)));
         if (mode == EnemyAIType.DamageHunterAOE && crowd && TryModeSkill(piece, target, null, true, allowMove)) return true;
         if (mode == EnemyAIType.DamageHunterRangedSkill)
         {
             if ((crowd || lowTarget) && TryModeSkill(piece, lowTarget ? FindLowHealthSkillTarget(piece) ?? target : target,
                 null, crowd && !lowTarget, false)) return true;
-            if (far && BattleRandom.Value < 1f / 3f && TryModeSkill(piece, target, EnemySkillRole.RangedAttack, false, allowMove)) return true;
+            if (far && TryModeSkill(piece, target, EnemySkillRole.RangedAttack, false, allowMove)) return true;
         }
         if (mode == EnemyAIType.DamageHunterMeleeSkill && distance < EnemyBehaviorRules.MaximumRange(piece, target.transform.position) * 0.5f &&
-            BattleRandom.Value < 1f / 3f &&
             TryModeSkill(piece, target, EnemySkillRole.MeleeAttack, false, allowMove)) return true;
         if ((mode == EnemyAIType.SkillUser || mode == EnemyAIType.HealingSupport) &&
             TryModeSkill(piece, target, null, false, allowMove)) return true;
@@ -67,14 +66,13 @@ public partial class AIController
 
     private bool TryModeSkill(EnemyController piece, PieceController target, EnemySkillRole? role, bool multiOnly, bool allowMove)
     {
-        if (piece.availableSkills == null) return false;
+        if (decisionSkills.Count == 0) return false;
         // 优先执行当前能命中的技能，再考虑移动后施放，避免忽略眼前可用的群攻。
         for (int pass = 0; pass < (allowMove ? 2 : 1); pass++)
-            foreach (var skill in piece.availableSkills)
+            foreach (var skill in decisionSkills)
             {
                 if (!IsOffensiveSkill(skill) || EnemyBehaviorRules.SkillRole(piece, skill) == EnemySkillRole.Healing ||
-                    role.HasValue && EnemyBehaviorRules.SkillRole(piece, skill) != role.Value ||
-                    !piece.unitAttrCenter.HasMana(skill.mpCost)) continue;
+                    role.HasValue && EnemyBehaviorRules.SkillRole(piece, skill) != role.Value) continue;
                 if (multiOnly && CountSkillHits(piece, target, skill) < 2) continue;
                 if (pass == 0 && !CanExecuteAttack(piece, target, skill)) continue;
                 var plan = new AttackPlan { Target = target, Skill = skill, Action = ActionType.Skill, Strategy = piece.ResolveStrategy() };
@@ -86,16 +84,16 @@ public partial class AIController
     private bool HasMultiTargetAttack(EnemyController piece, PieceController target)
     {
         if (CountSkillHits(piece, target, piece.pieceData.MeleeAttack) > 1 || CountSkillHits(piece, target, piece.pieceData.RangedAttack) > 1) return true;
-        return piece.availableSkills != null && piece.availableSkills.Any(s => IsOffensiveSkill(s) &&
-            piece.unitAttrCenter.HasMana(s.mpCost) && CountSkillHits(piece, target, s) > 1);
+        return decisionSkills.Any(s => IsOffensiveSkill(s) &&
+            CountSkillHits(piece, target, s) > 1);
     }
 
     private static int CountSkillHits(EnemyController piece, PieceController target, SkillPack skill)
     {
         if (!EnemyAttackPosition.IsAOE(skill)) return 0;
-        if (!piece.maximizeAOETargets) return SkillTargeting.Query(piece, skill, target.transform.position)
+        if (!EnemyAttackPosition.NeedsAim(piece, skill)) return SkillTargeting.Query(piece, skill, target.transform.position)
             .Count(t => t.isPlayerPiece != piece.isPlayerPiece);
-        return EnemyAttackPosition.IsAOE(skill) && EnemyAttackPosition.TryFind(piece, target, skill, out var aim)
+        return EnemyAttackPosition.TryFind(piece, target, skill, out var aim)
             ? SkillTargeting.Query(piece, skill, aim).Count(t => t.isPlayerPiece != piece.isPlayerPiece) : 0;
     }
 
@@ -103,14 +101,14 @@ public partial class AIController
     {
         return BattleScene.Ins.BM.PlayerController.pieces.Where(p => IsValidTarget(piece, p) &&
             EnemyBehaviorRules.BelowHealth(p, piece.executeHealthRatio) &&
-            piece.availableSkills.Any(s => IsOffensiveSkill(s) && CanExecuteAttack(piece, p, s)))
+            decisionSkills.Any(s => IsOffensiveSkill(s) && CanExecuteAttack(piece, p, s)))
             .OrderBy(p => p.unitAttrCenter.CurHealth).FirstOrDefault();
     }
 
     private bool TryHealingPriority(EnemyController piece, EnemyStrategy strategy)
     {
         if ((!piece.prioritizeHealing && strategy.Action != EnemyAIType.HealingSupport) || healedThisTurn.Contains(piece) ||
-            piece.availableSkills == null || !CanAfford(piece, ActionType.Skill)) return false;
+            !CanAfford(piece, ActionType.Skill)) return false;
         if (pendingAttacks.TryGetValue(piece, out var pending) && pending.Support)
         {
             pendingAttacks.Remove(piece);
@@ -122,10 +120,10 @@ public partial class AIController
             Vector3.Distance(piece.transform.position, p.transform.position) <= piece.unitAttrCenter.MoveRange)
             .OrderBy(p => p.unitAttrCenter.CurHealth / (float)p.unitAttrCenter.MaxHealth);
         foreach (var ally in allies)
-            foreach (var skill in piece.availableSkills)
+            foreach (var skill in decisionSkills)
             {
                 if (EnemyBehaviorRules.SkillRole(piece, skill) != EnemySkillRole.Healing ||
-                    !piece.unitAttrCenter.HasMana(skill.mpCost) || !IsSupportTarget(piece, ally, skill)) continue;
+                    !IsSupportTarget(piece, ally, skill)) continue;
                 // 自动治疗尚在生效时不重复覆盖，优先把回复机会让给其他伤员。
                 if (skill.buffPacks != null && skill.buffPacks.Any(b => b != null && b.operation == BuffOperation.Apply && b.buffType == BuffType.AutoHeal) &&
                     ally.unitAttrCenter.GetBuffStacks(BuffType.AutoHeal) != 0) continue;
@@ -160,12 +158,12 @@ public partial class AIController
         return SkillTargeting.Query(piece, skill, target.transform.position).Contains(target);
     }
 
-    private static bool CanUseCurrentLayerAttack(EnemyController piece, PieceController target)
+    private bool CanUseCurrentLayerAttack(EnemyController piece, PieceController target)
     {
         if (EnemyBehaviorRules.IsMeleeOnly(piece.ResolveStrategy().Action)) return false;
         if (piece.unitAttrCenter.AmmoCount > 0 && CanExecuteAttack(piece, target, piece.pieceData?.RangedAttack)) return true;
-        return piece.availableSkills != null && piece.availableSkills.Any(skill => IsOffensiveSkill(skill) &&
-            piece.unitAttrCenter.HasMana(skill.mpCost) && CanExecuteAttack(piece, target, skill));
+        return decisionSkills.Any(skill => IsOffensiveSkill(skill) &&
+            CanExecuteAttack(piece, target, skill));
     }
 
     private static bool NeedsClearShot(EnemyController piece) => piece.ResolveStrategy().Action == EnemyAIType.WeakestDefenseShooter;

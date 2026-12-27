@@ -12,7 +12,7 @@ public partial class AIController
         if (previewPiece == null && pendingAttacks.TryGetValue(enemy, out var plan) &&
             plan.Strategy.Matches(enemy.ResolveStrategy()) && IsValidTarget(enemy, plan.Target))
             return plan.Target;
-        if (previewPiece == null && TryCreateExplosivePlan(enemy, out var explosivePlan)) return explosivePlan.Target;
+        if (previewPiece == null && TryCreateExplosivePlan(enemy, out var explosivePlan, preview: true)) return explosivePlan.Target;
         return CheckEnemyTarget(enemy, previewPiece, previewPosition);
     }
 

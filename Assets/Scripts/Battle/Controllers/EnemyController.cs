@@ -203,7 +203,7 @@ public partial class EnemyController : PieceController
     private bool TryGetAttackPosition(PieceController target, SkillPack skill, out Vector3 position)
     {
         position = transform.position;
-        if (maximizeAOETargets && EnemyAttackPosition.IsAOE(skill))
+        if (EnemyAttackPosition.NeedsAim(this, skill))
             return EnemyAttackPosition.TryFind(this, target, skill, out position);
         if (!SkillTargeting.IsValid(this, target, skill)) return false;
         position = target.transform.position;

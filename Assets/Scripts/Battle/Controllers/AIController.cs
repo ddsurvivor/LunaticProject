@@ -156,6 +156,8 @@ public partial class AIController : PlayerController
         }
         if (!EnemyBehaviorRules.IsShooter(strategy.Action)) retreatAfterShot.Remove(aiPiece);
 
+        SelectEnemySkills(aiPiece);
+
         // 关卡专用撤退不受通用治疗和残血撤离接管。
         if (strategy.Action == EnemyAIType.Special)
         {
@@ -206,9 +208,9 @@ public partial class AIController : PlayerController
             return TryApproach(aiPiece, target.transform.position, aiPiece.GetRange(false));
         }
 
-        // 4. 技能型优先本回合可施放的技能；无可用技能时按混合型处理。
+        // 4. 技能型未触发或无法施放时按混合型处理。
         if (strategy.Action == EnemyAIType.SkillUser &&
-            (TrySkillPlan(aiPiece, target) || actionAttempted)) return true;
+            (TryModeSkill(aiPiece, target, null, false, true) || actionAttempted)) return true;
 
         // 5. 混合型优先本回合能完成的近战，再考虑射击，最后接近目标。
         if (TryAttackPlan(aiPiece, NormalPlan(aiPiece, target, false)) || actionAttempted) return true;
@@ -218,7 +220,7 @@ public partial class AIController : PlayerController
 
     private bool TryRangeBarrier(EnemyController piece)
     {
-        var skill = piece.availableSkills?.FirstOrDefault(s => s?.skillEffects?.Contains(SkillEffect.RangeBarrier) == true);
+        var skill = decisionSkills.FirstOrDefault(s => s?.skillEffects?.Contains(SkillEffect.RangeBarrier) == true);
         if (skill == null || !piece.SkillAvailable(skill) || piece.unitAttrCenter.CurMovePoint < piece.unitAttrCenter.GetSkillAPCost(skill) || piece.IsPerformingAction) return false;
         actionAttempted = true;
         if (piece.unitAttrCenter.TryCostSkill(skill))
@@ -240,29 +242,29 @@ public partial class AIController : PlayerController
         };
     }
 
-    private bool TrySkillPlan(EnemyController piece, PieceController target)
+    private const int EnemySkillChance = 35; // 每次新行动决策的总技能概率（百分比）。
+    private readonly List<SkillPack> decisionSkills = new(); // 仅供当前敌人的同步决策使用。
+
+    private void SelectEnemySkills(EnemyController piece)
     {
-        if (piece.availableSkills == null) return false;
-        // 先找原地可用技能，再找需要移动的技能；不再用概率跳过可用技能。
-        for (int pass = 0; pass < 2; pass++)
-        {
-            foreach (var skill in piece.availableSkills)
-            {
-                if (!IsOffensiveSkill(skill) || !piece.unitAttrCenter.HasMana(skill.mpCost)) continue;
-                if (pass == 0 && !CanExecuteAttack(piece, target, skill)) continue;
-                var plan = new AttackPlan { Target = target, Skill = skill, Action = ActionType.Skill,
-                    Strategy = piece.ResolveStrategy() };
-                if (TryAttackPlan(piece, plan) || actionAttempted) return true;
-            }
-        }
-        return false;
+        decisionSkills.Clear();
+        if (piece.availableSkills == null || piece.unitAttrCenter.ManaPoint <= 0) return;
+        if (pendingAttacks.TryGetValue(piece, out var committed) && committed.Action == ActionType.Skill) return;
+        foreach (var skill in piece.availableSkills)
+            if (skill != null && piece.unitAttrCenter.CurMovePoint >= piece.unitAttrCenter.GetSkillAPCost(skill) &&
+                piece.SkillAvailable(skill)) decisionSkills.Add(skill);
+
+        // 所有目标和策略分支共享一次判定。已承诺的移动后施放由 pendingAttacks 单独续接。
+        if (decisionSkills.Count == 0) return;
+        if (BattleRandom.Range(0, 100) >= EnemySkillChance) decisionSkills.Clear();
+        else Shuffle(decisionSkills);
     }
 
     private bool TryAttackPlan(EnemyController piece, AttackPlan plan, bool allowMove = true)
     {
         if (plan.Skill == null) return false;
         if (plan.Explosive != null && !EnemyExplosiveTargets.CanAttack(piece, plan.Explosive, plan.Skill)) return false;
-        if (plan.Action == ActionType.Skill && !piece.unitAttrCenter.HasMana(plan.Skill.mpCost)) return false;
+        if (plan.Action == ActionType.Skill && (piece.unitAttrCenter.ManaPoint <= 0 || !piece.SkillAvailable(plan.Skill))) return false;
         bool needsReload = plan.Action == ActionType.RangedAttack && piece.unitAttrCenter.AmmoCount <= 0;
         if (needsReload && piece.unitAttrCenter.MaxAmmoCount <= 0) return false;
         if (!allowMove && needsReload && EnemyBehaviorRules.ShouldFlee(piece)) return false;
@@ -276,9 +278,11 @@ public partial class AIController : PlayerController
             {
                 if (plan.Action == ActionType.Skill)
                 {
-                    if (!piece.unitAttrCenter.HasMana(plan.Skill.mpCost)) return;
+                    // 行动扣点可能改变能量，启动技能时仍需保留本次费用。
+                    int cost = piece.unitAttrCenter.GetSkillManaCost(plan.Skill);
+                    if (!piece.unitAttrCenter.HasMana(cost)) return;
                     piece.StartSkillAttack(plan.Skill);
-                    if (!piece.unitAttrCenter.CostMana(plan.Skill.mpCost)) return;
+                    if (!piece.unitAttrCenter.CostMana(cost)) return;
                     if (plan.Support) piece.CastSupportSkill(plan.Target, plan.Skill);
                     else if (plan.Explosive != null) piece.CastOnExplosive(plan.Explosive, plan.Skill, plan.Action);
                     else piece.CastSkillOnTarget(plan.Target, plan.Skill);
@@ -297,6 +301,10 @@ public partial class AIController : PlayerController
                 }
             });
         }
+
+        // 已能覆盖目标却找不到安全落点时换招，避免为同一次危险攻击反复移动。
+        if (!plan.Support && plan.Skill.target == SkillTarget.All &&
+            SkillTargeting.Query(piece, plan.Skill, plan.Target.transform.position).Contains(plan.Target)) return false;
 
         // 预留施放和必要装填费用，避免移动后没有资源完成计划。
         if (!allowMove || !CanAfford(piece, plan.Action) || !CanMove(piece)) return false;
@@ -332,7 +340,7 @@ public partial class AIController : PlayerController
 
     private static bool CanExecuteAttack(EnemyController piece, PieceController target, SkillPack skill)
     {
-        if (piece.maximizeAOETargets && EnemyAttackPosition.IsAOE(skill))
+        if (EnemyAttackPosition.NeedsAim(piece, skill))
             return EnemyAttackPosition.TryFind(piece, target, skill, out _);
         return target != null && SkillTargeting.Query(piece, skill, target.transform.position).Contains(target);
     }
@@ -483,7 +491,7 @@ public partial class AIController : PlayerController
         return false;
     }
 
-    private static void Shuffle(List<MoveCandidate> candidates)
+    private static void Shuffle<T>(List<T> candidates)
     {
         for (int i = candidates.Count - 1; i > 0; i--)
         {

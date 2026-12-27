@@ -7,6 +7,11 @@ public static class EnemyAttackPosition
     public static bool IsAOE(SkillPack skill) => skill != null &&
         (skill.target == SkillTarget.EnemyAll || skill.target == SkillTarget.All);
 
+    /// <summary>全阵营范围攻击即使关闭多目标优化，也要为当前目标寻找安全落点。</summary>
+    public static bool NeedsAim(EnemyController caster, SkillPack skill) =>
+        IsAOE(skill) && (caster.maximizeAOETargets || skill.target == SkillTarget.All);
+
+    /// <summary>只返回能命中敌对目标且不会误伤的落点，失败时由行动规划换招。</summary>
     public static bool TryFind(EnemyController caster, PieceController preferredTarget, SkillPack skill,
         out Vector3 position)
     {
@@ -21,6 +26,7 @@ public static class EnemyAttackPosition
         Vector3 sum = Vector3.zero;
         foreach (var target in players)
         {
+            if (!caster.maximizeAOETargets && target != preferredTarget) continue;
             if (!SkillTargeting.IsValid(caster, target, skill)) continue;
             targets.Add(target);
             samples.Add(target.transform.position);
@@ -56,29 +62,59 @@ public static class EnemyAttackPosition
                 samples.Add(origin + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * skill.rangeValue);
             }
         }
-        int bestCount = 0, bestFriendlyCount = int.MaxValue;
+        int bestCount = 0;
         bool bestIncludesPreferred = false;
-        foreach (var sample in samples)
+        Vector3 bestAim = origin;
+        void Consider(Vector3 sample)
         {
             Vector3 aim = BattleRangeRules.ClampPosition(caster, skill, sample);
-            int count = 0, friendlyCount = 0;
+            int count = 0;
             bool includesPreferred = false;
             foreach (var hit in SkillTargeting.Query(caster, skill, aim))
             {
-                if (hit.isPlayerPiece == caster.isPlayerPiece) { friendlyCount++; continue; }
+                if (!BattleRelations.CanAttack(caster, hit)) return;
                 count++;
                 if (hit == preferredTarget) includesPreferred = true;
             }
-            if (count == 0 || count < bestCount) continue;
-            if (count == bestCount && (bestIncludesPreferred && !includesPreferred ||
-                bestIncludesPreferred == includesPreferred && friendlyCount >= bestFriendlyCount)) continue;
+            if (!caster.maximizeAOETargets && !includesPreferred) return;
+            if (count == 0 || count < bestCount ||
+                count == bestCount && (bestIncludesPreferred || !includesPreferred)) return;
             bestCount = count;
             bestIncludesPreferred = includesPreferred;
-            bestFriendlyCount = friendlyCount;
-            position = aim;
-            // Nova 以自身为中心，改变选点不会增加命中数。
-            if (skill.rangeType == RangeType.Nova) break;
+            bestAim = aim;
         }
+
+        foreach (var sample in samples)
+        {
+            Consider(sample);
+            if (skill.rangeType == RangeType.Nova || bestCount == targets.Count) break;
+        }
+
+        // 将爆心向目标外侧偏移，让目标留在爆炸边缘。最终仍按实际碰撞体判定。
+        if (skill.target == SkillTarget.All && bestCount < targets.Count &&
+            (skill.rangeType == RangeType.Grenade || skill.rangeType == RangeType.Circle))
+        {
+            bool grenade = skill.rangeType == RangeType.Grenade;
+            float radius = grenade ? skill.explodeRadius : SkillTargeting.SingleTargetRadius;
+            int directions = grenade ? 16 : 8;
+            foreach (var target in targets)
+            {
+                if (!grenade && !BattleRangeRules.CanReach(caster, skill, origin, target)) continue;
+                Vector3 center = target.transform.position;
+                Vector3 away = center - origin;
+                away.y = 0f;
+                away = away.sqrMagnitude > 0.001f ? away.normalized : Vector3.forward;
+                for (int i = 0; i < directions && bestCount < targets.Count; i++)
+                {
+                    Vector3 direction = Quaternion.AngleAxis(i * 360f / directions, Vector3.up) * away;
+                    // 爆炸边缘只需覆盖实体，无需覆盖脚底中心，贴身投掷时为施放者留出间隙。
+                    float width = Mathf.Max(0f, radius - BattleRangeRules.BodyDistance(center + direction * radius, target));
+                    Consider(center + direction * (radius + width) * 0.95f);
+                    if (grenade && bestCount < targets.Count) Consider(center + direction * radius * 0.75f);
+                }
+            }
+        }
+        position = bestAim;
         return bestCount > 0;
     }
 }
