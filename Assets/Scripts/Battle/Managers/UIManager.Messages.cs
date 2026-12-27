@@ -90,11 +90,26 @@ public partial class UIManager
         notices.Enqueue(message);
     }
 
-    /// <summary>聚能提示使用消息区；旧闪图立即清理，不遮挡选人或连续弹出。</summary>
+    /// <summary>播放聚能发动或解除的逐帧动画，保留消息队列和战报，不拦截操作。</summary>
     public void ShowBurstNotice(bool entering)
     {
+        // 连续切换时先取消旧淡出，避免上一次回调关闭新动画。
         foreach (var flash in new[] { burstStart, burstEnd })
-            if (flash != null) { flash.DOKill(); flash.raycastTarget = false; flash.gameObject.SetActive(false); }
+            if (flash != null) { flash.DOKill(); flash.gameObject.SetActive(false); }
+        if (IsResultVisible) return;
+
+        var image = entering ? burstStart : burstEnd;
+        if (image != null && image.TryGetComponent<Animator>(out var animator) && animator.runtimeAnimatorController != null)
+        {
+            image.raycastTarget = false;
+            image.color = Color.white;
+            image.gameObject.SetActive(true);
+            animator.Play(0, 0, 0f);
+            animator.Update(0f);
+            float duration = animator.GetCurrentAnimatorStateInfo(0).length; // 与当前片段共用游戏时钟。
+            image.DOFade(0f, duration * .2f).SetDelay(duration * .8f)
+                .SetEase(Ease.Linear).OnComplete(() => image.gameObject.SetActive(false));
+        }
         EnqueueNotice(entering ? "聚能开始" : "聚能结束");
     }
 

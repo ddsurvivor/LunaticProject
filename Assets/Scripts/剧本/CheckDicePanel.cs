@@ -17,7 +17,9 @@ public class CheckDicePanel : MonoBehaviour
     }
     [Header("骰子六面图片")] public Sprite[] diceSprites; // 0-5分别代表1-6点
     public RectTransform bgPanel;// 背景
-    private float w = 900f;
+    private const float WidthPerDie = 900f; // 底板为每颗骰子预留的局部宽度。
+    private RectTransform diceRoot;
+    private Vector3 originalScale; // 每次从预制体比例重新计算，避免重复缩小。
 
     //[Header("判定结果图片")]
     //public Sprite successSprite;
@@ -61,8 +63,16 @@ public class CheckDicePanel : MonoBehaviour
             diceImages[i].gameObject.SetActive(i < diceCount);
         }
 
-        bgPanel.sizeDelta = new Vector2(w*diceCount, bgPanel.sizeDelta.y);// 修改尺寸
-        //blur.SetActive(true);
+        if (diceRoot == null)
+        {
+            diceRoot = (RectTransform)diceImages[0].transform.parent;
+            originalScale = bgPanel.localScale;
+        }
+        // 布局组宽度也要随数量增长，否则超出原宽度的骰子只向右排。
+        float rowWidth = WidthPerDie * diceCount;
+        diceRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, rowWidth);
+        bgPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, rowWidth);
+        FitDiceRow();
         // 播放音效
         if (rollSound != null)
         {
@@ -71,6 +81,24 @@ public class CheckDicePanel : MonoBehaviour
 
         // 开始滚动动画
         StartCoroutine(RollDiceCoroutine(diceCount, diceResult, isSuccess));
+    }
+
+    private void OnRectTransformDimensionsChange()
+    {
+        if (diceRoot != null && isActiveAndEnabled) FitDiceRow();
+    }
+
+    private void FitDiceRow()
+    {
+        // 剧情阅读器的骰子偏左，以较近的边界限制整排宽度。
+        var bounds = ((RectTransform)transform).rect;
+        float center = bgPanel.localPosition.x;
+        float available = 2f * Mathf.Min(center - bounds.xMin, bounds.xMax - center);
+        float width = bgPanel.rect.width * originalScale.x;
+        if (available <= 0f || width <= 0f) return;
+
+        float factor = Mathf.Min(1f, available * 0.96f / width);
+        diceRoot.localScale = bgPanel.localScale = originalScale * factor;
     }
 
     private IEnumerator RollDiceCoroutine(int diceCount, int[] diceResult, bool isSuccess)
