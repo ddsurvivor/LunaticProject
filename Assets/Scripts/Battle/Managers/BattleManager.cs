@@ -20,6 +20,14 @@ public partial class BattleManager : MonoBehaviour
     public AppleTreeTrainingController AppleTraining { get; private set; }
     public AIController AIController;
     public PlayerController PlayerController;
+
+    /// <summary>按当前档案对象匹配参战棋子，少年与成年使用同一队员槽。</summary>
+    internal PieceController FindPlayerPiece(Player player)
+    {
+        if (!inBattle || player == null) return null;
+        return PlayerController.pieces.Find(p => p != null && ReferenceEquals(p.playerData, player));
+    }
+
     [FormerlySerializedAs("camera")] public CameraController cameraController;
     public BuffManager buffManager;
     public SkillManager skillManager;

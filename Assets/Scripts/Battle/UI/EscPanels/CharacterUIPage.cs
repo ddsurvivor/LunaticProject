@@ -53,8 +53,8 @@ public class CharacterUIPage : UIPanel
     {
         this.player = player;
         this.unitID = unitID;
-        // TODO: 这里可以根据 player数据 获取对应的 PieceData
-        pieceData = GM.Ins.DM.pieceDataListSO.GetPieceData(unitID);
+        pieceData = BattleScene.Ins?.BM?.FindPlayerPiece(player)?.pieceData
+            ?? GM.Ins.DM.pieceDataListSO.GetPieceData(unitID);
         RefreshUI();
         Open();
         //gameObject.SetActive(true);
@@ -193,17 +193,12 @@ public class CharacterUIPage : UIPanel
         // 刷新属性面板
         if(pieceData == null) return;
 
-        // 0生命，1能量，2攻击，3暴击，4对抗
-        battleRowList[0].UpdateInfo("生命", pieceData.maxHealth + player.AccessAttribute(2, AttrOp.Get)*2, 200);
-        battleRowList[1].UpdateInfo("能量", pieceData.maxMana +(int)(player.AccessAttribute(0, AttrOp.Get)*2f), 100);
-        //ATK += 
-        //CON += (int)(playerData.AccessAttribute(4, AttrOp.Get) * 0.5f);
-        battleRowList[2].UpdateInfo("攻击", (int)(player.AccessAttribute(1, AttrOp.Get) * 0.5f), 100);
-        battleRowList[3].UpdateInfo("暴击"
-            , pieceData.critRate + (player.AccessAttribute(3, AttrOp.Get) +
-                                    player.AccessAttribute(4, AttrOp.Get)) * 2, 100);
-        battleRowList[4].UpdateInfo("对抗", (int)(player.AccessAttribute(4, AttrOp.Get) * 0.5f), 100);
-        
+        var stats = UnitAttrCenter.PreviewPlayerAttributes(player, pieceData);
+        battleRowList[0].UpdateInfo("生命", stats.health, 200);
+        battleRowList[1].UpdateInfo("能量", stats.mana, 100);
+        battleRowList[2].UpdateInfo("攻击", stats.attack, 100);
+        battleRowList[3].UpdateInfo("暴击", stats.crit, 100);
+        battleRowList[4].UpdateInfo("对抗", stats.counter, 100);
     }
 
     void InitPanel()
@@ -250,60 +245,19 @@ public class CharacterUIPage : UIPanel
 
     private void PreviewAttrChange()
     {
-        // 0意志，1作战，2体能，3沟通，4模式识别
-        int newWill = player.AccessAttribute(0, AttrOp.Get) + rowList[0].PendingAdd;
-        int newCombat = player.AccessAttribute(1, AttrOp.Get) + rowList[1].PendingAdd;
-        int newPhysique = player.AccessAttribute(2, AttrOp.Get) + rowList[2].PendingAdd;
-        int newCommunication = player.AccessAttribute(3, AttrOp.Get) + rowList[3].PendingAdd;
-        int newPatternRecognition = player.AccessAttribute(4, AttrOp.Get) + rowList[4].PendingAdd;
-
-        // 0生命，1能量，2攻击，3暴击，4对抗
-        if (rowList[2].PendingAdd > 0)
+        int Pending(int index) => rowList[index].PendingAdd;
+        var next = UnitAttrCenter.PreviewPlayerAttributes(player, pieceData, Pending);
+        void Show(int index, int value, int added)
         {
-            battleRowList[0].ShowPreview( pieceData.maxHealth + (int)(newPhysique*2f), 200);
+            var row = battleRowList[index];
+            if (added > 0) row.ShowPreview(value, index == 0 ? 200 : 100);
+            else row.ClosePreview();
         }
-        else
-        {
-            battleRowList[0].ClosePreview();
-        }
-
-        if (rowList[0].PendingAdd > 0)
-        {
-            battleRowList[1].ShowPreview(pieceData.maxMana+ (int)(newWill*2f), 100);
-        }
-        else
-        {
-            battleRowList[1].ClosePreview();
-        }
-
-        if (rowList[1].PendingAdd > 0)
-        {
-            battleRowList[2].ShowPreview((int)(newCombat * 0.5f), 100);
-            
-        }
-        else
-        {
-            battleRowList[2].ClosePreview();
-        }
-
-        if (rowList[3].PendingAdd > 0 || rowList[4].PendingAdd > 0)
-        {
-            battleRowList[3].ShowPreview(
-             pieceData.critRate + (newCommunication+ newPatternRecognition) * 2, 100);
-        }
-        else
-        {
-            battleRowList[3].ClosePreview();
-        }
-
-        if ( rowList[4].PendingAdd > 0)
-        {
-            battleRowList[4].ShowPreview((int)(newPatternRecognition * 0.5f), 100);
-        }
-        else
-        {
-            battleRowList[4].ClosePreview();
-        }
+        Show(0, next.health, Pending(2));
+        Show(1, next.mana, Pending(0));
+        Show(2, next.attack, Pending(1));
+        Show(3, next.crit, Pending(3) + Pending(4));
+        Show(4, next.counter, Pending(4));
     }
 
     private void ClosePreview()
@@ -316,9 +270,9 @@ public class CharacterUIPage : UIPanel
     }
     
 
+    /// <summary>确认加点并按差值更新当前参战棋子，沿用现有存档时机。</summary>
     public void ApplyPoints()
     {
-        // 1. 修改副本数据
         player.SkillPoints = tempPoints;
         for (int i = 0; i < rowList.Count; i++)
         {
@@ -326,16 +280,8 @@ public class CharacterUIPage : UIPanel
             player.AccessAttribute(i, AttrOp.Add, added); // 使用 Add 模式
             rowList[i].Commit();
         }
-
-
-        //GM.Ins.PLAYERPROFILE.player[unitID] = playerData;
-        // 2. 【重点：存档回写】
-        // 在这里将修改后的 playerData 结构体存入你的存档系统或全局管理器
-        // SaveToDisk(playerData); 
+        BattleScene.Ins?.BM?.FindPlayerPiece(player)?.RefreshPlayerAttributeBonuses();
         RefreshUI();
-        //InitPanel(); // 重新初始化界面显示，确保数值更新
-        //ShowPanel(player,unitID); // 刷新主界面显示
-        Debug.Log("数据已更新至结构体并触发保存逻辑");
     }
 
     public void ResetPoints()

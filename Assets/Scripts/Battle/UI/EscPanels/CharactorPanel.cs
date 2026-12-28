@@ -15,16 +15,17 @@ public class CharactorPanel : UIPanel
     private void Start()
     {
         player = GM.Ins.PLAYERPROFILE.GetPlayer(0);
-        SetPlayer(player, 1);
+        SetPlayer(player, player.GetPieceIdForSlot(0));
     }
 
     public void SetPlayer(Player player, int unitID)
     {
         this.player = player;
         this.unitID = unitID;
-        pieceData = GM.Ins.DM.pieceDataListSO.GetPieceData(unitID);
+        var actor = BattleScene.Ins?.BM?.FindPlayerPiece(player);
+        pieceData = actor?.pieceData ?? GM.Ins.DM.pieceDataListSO.GetPieceData(unitID);
         //RefreshUI();
-        avatarImage.sprite = Resources.Load<Sprite>("CG/" + player.spriteName);
+        avatarImage.sprite = AttributeMember.LoadIllustration(player, actor?.pieceData);
         nameText.text = player.NAME;
         pieceInfoPanel.SetPlayer(player, pieceData);
         MemeLoadoutPanel.EnsureCharacterEntry(this);

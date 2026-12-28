@@ -60,6 +60,13 @@ public class Player
     public int curMana;// 当前能量
     public int deadCount;// 死亡次数
     public string spriteName;
+
+    /// <summary>战外队员槽与战斗共用角色存档，按剧情切换后的立绘区分成年棋子。</summary>
+    public int GetPieceIdForSlot(int slot)
+    {
+        int id = slot + 1;
+        return spriteName == $"PC0{id}01" ? id + 100 : id;
+    }
     
     [ShowInInspector]private int skillPoints; // 当前可用点数
     [ShowInInspector]private int level;

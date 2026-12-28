@@ -31,17 +31,15 @@ public class BattleStartUIPanel : MonoBehaviour
         if (scene != null && scene.UM != null && scene.UM.battleStartUIPanel == this)
         {
             pauseClock = scene.TM; pauseClock.AcquirePause(this);
-            originalIcon = startIcon.GetComponent<UnityEngine.UI.Image>();
+        }
+
+        // 大地图转场和战斗场内共用标题，仅场内持有暂停。
+        if (battleTitle != null)
+        {
+            originalIcon = startIcon.GetComponent<Image>();
             if (originalIcon != null) { originalIconEnabled = originalIcon.enabled; originalIcon.enabled = false; }
-            /*if (battleTitle == null)
-            {
-                var node = new GameObject("BattleStartTitle", typeof(RectTransform)); node.transform.SetParent(startIcon, false);
-                var rect = (RectTransform)node.transform; rect.sizeDelta = new Vector2(700, 100);
-                battleTitle = node.AddComponent<UnityEngine.UI.Text>();
-                battleTitle.font = scene.UM.skillNamText.font; battleTitle.fontSize = 48;
-                battleTitle.alignment = TextAnchor.MiddleCenter; battleTitle.raycastTarget = false;
-            }*/
-            battleTitle.text = "战斗开始"; battleTitle.gameObject.SetActive(true);
+            battleTitle.text = "作战开始";
+            battleTitle.gameObject.SetActive(true);
         }
         float duration = Mathf.Max(.05f, totalDuration);
         animationSequence = DOTween.Sequence().SetUpdate(true);
