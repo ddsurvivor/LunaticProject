@@ -10,10 +10,12 @@ public class CheckDicePanel : MonoBehaviour
     private object WaitForDiceSeconds(float seconds) => UseUnscaledTime
         ? (object)new WaitForSecondsRealtime(seconds) : new WaitForSeconds(seconds);
     public bool IsRolling { get; private set; }
+    /// <summary>覆盖滚动和结果停留两阶段，未能启动或停用时立即解除战斗等待。</summary>
+    public bool IsPresenting { get; private set; }
     private void OnDisable()
     {
         StopAllCoroutines();
-        IsRolling = false;
+        IsRolling = IsPresenting = false;
     }
     [Header("骰子六面图片")] public Sprite[] diceSprites; // 0-5分别代表1-6点
     public RectTransform bgPanel;// 背景
@@ -53,8 +55,17 @@ public class CheckDicePanel : MonoBehaviour
     public void ShowResult(int diceCount, int[] diceResult, bool isSuccess)
     {
         StopAllCoroutines();
-        IsRolling = true;
+        IsRolling = IsPresenting = false;
         gameObject.SetActive(true);
+        // 隐藏父节点或缺失骰面时跳过展示，已掷出的结果仍可结算。
+        if (!isActiveAndEnabled || diceCount <= 0 || diceResult == null || diceResult.Length < diceCount ||
+            diceSprites == null || diceSprites.Length == 0 || System.Array.Exists(diceSprites, face => face == null) ||
+            diceImages == null || diceImages.Count < diceCount || diceImages.Exists(image => image == null) ||
+            bgPanel == null || success == null || fail == null)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
         success.gameObject.SetActive(false);
         fail.gameObject.SetActive(false);
         // 隐藏所有骰子对象
@@ -65,27 +76,34 @@ public class CheckDicePanel : MonoBehaviour
 
         if (diceRoot == null)
         {
-            diceRoot = (RectTransform)diceImages[0].transform.parent;
+            diceRoot = diceImages[0].transform.parent as RectTransform;
+            if (diceRoot == null)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
             originalScale = bgPanel.localScale;
         }
+        diceRoot.gameObject.SetActive(true);
         // 布局组宽度也要随数量增长，否则超出原宽度的骰子只向右排。
         float rowWidth = WidthPerDie * diceCount;
         diceRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, rowWidth);
         bgPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, rowWidth);
         FitDiceRow();
-        // 播放音效
-        if (rollSound != null)
-        {
-            AudioSource.PlayClipAtPoint(rollSound, Camera.main.transform.position);
-        }
-
-        // 开始滚动动画
+        PlaySound(rollSound);
         StartCoroutine(RollDiceCoroutine(diceCount, diceResult, isSuccess));
+    }
+
+    private static void PlaySound(AudioClip clip)
+    {
+        if (clip == null) return;
+        var camera = Camera.main;
+        if (camera != null) AudioSource.PlayClipAtPoint(clip, camera.transform.position);
     }
 
     private void OnRectTransformDimensionsChange()
     {
-        if (diceRoot != null && isActiveAndEnabled) FitDiceRow();
+        if (diceRoot != null && bgPanel != null && isActiveAndEnabled) FitDiceRow();
     }
 
     private void FitDiceRow()
@@ -103,63 +121,43 @@ public class CheckDicePanel : MonoBehaviour
 
     private IEnumerator RollDiceCoroutine(int diceCount, int[] diceResult, bool isSuccess)
     {
-        float timer = 0f;
-
-        // 滚动动画
-        while (timer < rollDuration)
+        IsRolling = IsPresenting = true;
+        try
         {
+            // 非法时长或零间隔不能让战斗一直等待骰子。
+            float interval = rollSpeed >= 0.001f && !float.IsInfinity(rollSpeed) ? rollSpeed : 0.1f;
+            float duration = float.IsInfinity(rollDuration) ? 1f : rollDuration;
+            for (float timer = 0f; timer < duration; timer += interval)
+            {
+                for (int i = 0; i < diceCount; i++)
+                    diceImages[i].sprite = diceSprites[Random.Range(0, diceSprites.Length)];
+                yield return WaitForDiceSeconds(interval);
+            }
+
             for (int i = 0; i < diceCount; i++)
             {
-                int randomFace = Random.Range(0, diceSprites.Length);
-                diceImages[i].sprite = diceSprites[randomFace];
+                int face = Mathf.Clamp(diceResult[i] - 1, 0, diceSprites.Length - 1);
+                diceImages[i].sprite = diceSprites[face];
             }
 
-            timer += rollSpeed;
-            yield return WaitForDiceSeconds(rollSpeed);
-        }
+            success.SetActive(isSuccess);
+            fail.SetActive(!isSuccess);
+            PlaySound(isSuccess ? successSound : failSound);
+            if (BattleScene.Ins != null)
+                BattleScene.Ins.UM?.ShowCheckResult(isSuccess);
+            else if (checkSuccess != null && checkFail != null)
+                ShowCheckResult(isSuccess);
 
-        // 显示最终结果
-        for (int i = 0; i < diceCount; i++)
-        {
-            int face = Mathf.Clamp(diceResult[i] - 1, 0, diceSprites.Length - 1);
-            diceImages[i].sprite = diceSprites[face];
+            IsRolling = false;
+            if (closeDelay > 0f && !float.IsInfinity(closeDelay)) yield return WaitForDiceSeconds(closeDelay);
         }
-
-        // 显示判定结果图片
-        if (isSuccess)
+        finally
         {
-            success.gameObject.SetActive(true);
-            fail.gameObject.SetActive(false);
-            if (successSound != null)
-            {
-                AudioSource.PlayClipAtPoint(successSound, Camera.main.transform.position);
-            }
+            IsRolling = IsPresenting = false;
+            if (isActiveAndEnabled) gameObject.SetActive(false);
         }
-        else
-        {
-            success.gameObject.SetActive(false);
-            fail.gameObject.SetActive(true);
-            // 播放音效
-            if (failSound != null)
-            {
-                AudioSource.PlayClipAtPoint(failSound, Camera.main.transform.position);
-            }
-        }
-
-        if (BattleScene.Ins != null)
-        {
-            BattleScene.Ins.UM.ShowCheckResult(isSuccess);
-        }
-        else
-        {
-            ShowCheckResult(isSuccess);
-        }
-        IsRolling = false;
-        yield return WaitForDiceSeconds(closeDelay);
-        // 关闭界面
-        gameObject.SetActive(false);
     }
-    
+
     public void ShowCheckResult(bool success)
     {
         // 显示检定结果对应图片，并进行淡入淡出

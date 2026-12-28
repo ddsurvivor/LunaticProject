@@ -248,7 +248,8 @@ public partial class AIController : PlayerController
     private void SelectEnemySkills(EnemyController piece)
     {
         decisionSkills.Clear();
-        if (piece.availableSkills == null || piece.unitAttrCenter.ManaPoint <= 0) return;
+        // 零能量仍可使用只消耗行动点的护盾，实际费用由 SkillAvailable 判定。
+        if (piece.availableSkills == null) return;
         if (pendingAttacks.TryGetValue(piece, out var committed) && committed.Action == ActionType.Skill) return;
         foreach (var skill in piece.availableSkills)
             if (skill != null && piece.unitAttrCenter.CurMovePoint >= piece.unitAttrCenter.GetSkillAPCost(skill) &&
@@ -264,7 +265,7 @@ public partial class AIController : PlayerController
     {
         if (plan.Skill == null) return false;
         if (plan.Explosive != null && !EnemyExplosiveTargets.CanAttack(piece, plan.Explosive, plan.Skill)) return false;
-        if (plan.Action == ActionType.Skill && (piece.unitAttrCenter.ManaPoint <= 0 || !piece.SkillAvailable(plan.Skill))) return false;
+        if (plan.Action == ActionType.Skill && !piece.SkillAvailable(plan.Skill)) return false;
         bool needsReload = plan.Action == ActionType.RangedAttack && piece.unitAttrCenter.AmmoCount <= 0;
         if (needsReload && piece.unitAttrCenter.MaxAmmoCount <= 0) return false;
         if (!allowMove && needsReload && EnemyBehaviorRules.ShouldFlee(piece)) return false;

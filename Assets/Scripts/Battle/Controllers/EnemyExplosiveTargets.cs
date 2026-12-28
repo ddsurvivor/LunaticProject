@@ -53,8 +53,9 @@ public static class EnemyExplosiveTargets
             !BattleRangeRules.CanReach(enemy, skill, enemy.transform.position, barrel)) return false;
         var hits = SkillTargeting.Query(enemy, attack, barrel.transform.position);
         if (!hits.Contains(barrel)) return false;
-        // 允许直接命中选定的桶，仍要排除榴弹本身对其他友方的误伤。
-        if (skill.target == SkillTarget.All && hits.Exists(hit => hit != barrel && !BattleRelations.CanAttack(enemy, hit)))
+        // 允许命中选定的桶，除无人机自爆外排除攻击本身对其他友方的误伤。
+        if (skill.target == SkillTarget.All && !EnemyAttackPosition.IsDroneExplosion(enemy, skill) &&
+            hits.Exists(hit => hit != barrel && !BattleRelations.CanAttack(enemy, hit)))
             return false;
         var damage = BattleScene.Ins?.BM?.damageManager?.PreviewSkill(enemy, barrel, attack);
         return damage != null && damage.HitRate > 0 && damage.Total.MaxDamage > 0;

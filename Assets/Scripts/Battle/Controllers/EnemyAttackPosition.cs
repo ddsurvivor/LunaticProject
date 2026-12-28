@@ -11,7 +11,11 @@ public static class EnemyAttackPosition
     public static bool NeedsAim(EnemyController caster, SkillPack skill) =>
         IsAOE(skill) && (caster.maximizeAOETargets || skill.target == SkillTarget.All);
 
-    /// <summary>只返回能命中敌对目标且不会误伤的落点，失败时由行动规划换招。</summary>
+    /// <summary>仅自爆无人机的自爆攻击可以主动波及自身或友军。</summary>
+    internal static bool IsDroneExplosion(EnemyController caster, SkillPack skill) =>
+        caster.pieceID == 1011 && skill.additionalEffects?.Exists(effect => effect is SelfExplosionEffect) == true;
+
+    /// <summary>查找可命中敌对目标的落点，普通攻击和技能排除误伤。</summary>
     public static bool TryFind(EnemyController caster, PieceController preferredTarget, SkillPack skill,
         out Vector3 position)
     {
@@ -62,6 +66,7 @@ public static class EnemyAttackPosition
                 samples.Add(origin + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * skill.rangeValue);
             }
         }
+        bool selfDestruct = IsDroneExplosion(caster, skill);
         int bestCount = 0;
         bool bestIncludesPreferred = false;
         Vector3 bestAim = origin;
@@ -72,7 +77,12 @@ public static class EnemyAttackPosition
             bool includesPreferred = false;
             foreach (var hit in SkillTargeting.Query(caster, skill, aim))
             {
-                if (!BattleRelations.CanAttack(caster, hit)) return;
+                if (!BattleRelations.CanAttack(caster, hit))
+                {
+                    // 自爆允许波及友军，但不能仅为命中友军而发动。
+                    if (selfDestruct) continue;
+                    return;
+                }
                 count++;
                 if (hit == preferredTarget) includesPreferred = true;
             }
