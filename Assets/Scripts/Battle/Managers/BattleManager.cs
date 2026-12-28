@@ -524,18 +524,27 @@ public partial class BattleManager : MonoBehaviour
     }
 
 
+    /// <summary>每次换轮扣减治疗区寿命，到期时一并关闭触发器和地面图案，不追加自动治疗。</summary>
     public void CheckAllArea()
     {
         for (var index = areaList.Count - 1; index >= 0; index--)
         {
             var area = areaList[index];
-            area.AddBuff();
-            area.turnsDuration--;
-            if (area.turnsDuration <= 0)
+            if (area == null || !area.gameObject.activeSelf)
             {
-                area.gameObject.SetActive(false);
                 areaList.RemoveAt(index);
+                continue;
             }
+
+            area.turnsDuration--;
+            if (area.turnsDuration > 0)
+            {
+                area.AddBuff();
+                continue;
+            }
+
+            areaList.RemoveAt(index);
+            area.gameObject.SetActive(false);
         }
     }
 

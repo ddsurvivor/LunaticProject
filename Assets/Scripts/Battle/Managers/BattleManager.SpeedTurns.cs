@@ -106,6 +106,8 @@ public partial class BattleManager
                 int round = (speedQueue.Ticks - 1) / 10 + 1;
                 if (round != _turnNumber)
                 {
+                    // 首次进入第 1 轮不扣时，之后在新一轮装置和剧情触发前清理治疗区。
+                    if (_turnNumber > 0) CheckAllArea();
                     _turnNumber = round;
                     SceneBattleDevice.OnWorldRound(this);
                     battleDialogueManager?.TriggerTurnNumStart(round);
