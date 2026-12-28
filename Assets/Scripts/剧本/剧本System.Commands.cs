@@ -79,8 +79,9 @@ public partial class 剧本System
         if(tar == null || tar.Length <= 0) return;
         Debug.Log($"进行指令{tar}");
         var face = tar.Split(Center.Plot指令分隔符);
+        var storyMap = 大地图System.instance?.剧情 == this ? 大地图System.instance : null;
         // 选项行和跳回原选项组的奖励共用领取记录，普通正文与战斗日志不参与。
-        var choiceProfile = 大地图System.instance?.剧情 == this ? GM.Ins?.PLAYERPROFILE : null;
+        var choiceProfile = storyMap != null ? GM.Ins?.PLAYERPROFILE : null;
         bool returnsToChoice = choiceProfile?.choiceReturnCommand != null &&
             Array.Exists(face, part => part.Trim() == choiceProfile.choiceReturnCommand);
         string rewardChoiceId = isChoice || returnsToChoice ? choiceProfile?.selectedChoiceId : null;
@@ -594,14 +595,15 @@ public partial class 剧本System
                 }
             }
 
-            if (key.Contains(Center.Command_Cgactive)) //开关CG
+            if (command == Center.Command_Cgactive) //开关CG
             {
                 var prams = 指令切割(key);
-                if (prams.Length >= 1)
+                if (prams != null && prams.Length >= 1 && int.TryParse(prams[0], out int cgActive))
                 {
-                    int.TryParse(prams[0], out int cgActive);
                     BG.gameObject.SetActive(cgActive == 1);
                     BG_black.gameObject.SetActive(cgActive == 1);
+                    if (cgActive == 0 && storyMap != null && !readerAudioStopped && !IsReaderHiding)
+                        storyMap.ShowMapBehindStory();
                 }
             }
 
@@ -837,6 +839,8 @@ public partial class 剧本System
                 {
                     string sceneName = prams[0];
                     if (!GM.Ins.CanLoadScene(sceneName)) continue;
+                    // LOADSCENE 等阅读器淡出后才启动转场，先补上这段时间的黑底。
+                    if (storyMap != null) storyMap.ShowStoryBackdrop();
                     bool keepMusic = GM.IsStoryMusicTarget(sceneName);
                     EndReadingStory(keepMusic);
                     HideReader(() => GM.Ins.LoadPlayingScene(sceneName, keepMusic));

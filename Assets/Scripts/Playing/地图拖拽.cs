@@ -30,10 +30,10 @@ public class 地图拖拽 : MonoBehaviour, IBeginDragHandler, IDragHandler, IScr
 
     private void Awake() { 初始化(); }
 
-    // 也处理窗口尺寸变化、地图切换以及剧情动画结束后的缩放重置。
+    // 剧情中的地图仍需适配窗口及入场缩放，拖动和滚轮继续受输入开关限制。
     private void LateUpdate()
     {
-        if (!大地图System.是可以点击地图事件 || !初始化()) return;
+        if (!大地图System.CanFitMapBounds || !初始化()) return;
         保证覆盖范围();
         目标.anchoredPosition = 范围限制(目标.anchoredPosition);
     }

@@ -36,6 +36,8 @@ public class 大地图System : SerializedMonoBehaviour
     private string firstNode = "PR0";
 
     public static bool 是可以点击地图事件;
+    /// <summary>地图作为剧情背景时仍需适配窗口，不能据此放行玩家输入。</summary>
+    internal static bool CanFitMapBounds => 是可以点击地图事件 || (instance != null && instance.mapBehindStory);
 
     #region 进入剧情视觉反馈
 
@@ -66,6 +68,9 @@ public class 大地图System : SerializedMonoBehaviour
     public EndingCreditsPlayer endingCreditsPlayer;
 
     public GameObject blackFront;//黑幕
+    private bool storyBackdropRequested; // 入场黑底可在剧情明确以地图为背景时暂时让开。
+    private bool mapBehindStory;
+    private GameObject storyCGCover;
     private string retryStory; // 失败前最后一次选择所在的剧本。
     private SavePanel failureLoadPanel; // 只在失败页读取存档时创建。
 
@@ -125,7 +130,7 @@ public class 大地图System : SerializedMonoBehaviour
         if (GM.Ins.PLAYERPROFILE.isNewGame)
         {
             Debug.Log("检测到新游戏,开始第一章剧情");
-            if (blackFront != null) blackFront.SetActive(true);
+            ShowStoryBackdrop();
             开始剧情(firstNode);
             GM.Ins.PLAYERPROFILE.isNewGame = false;
         }
@@ -165,7 +170,7 @@ public class 大地图System : SerializedMonoBehaviour
         defaultDaytimeSystem = daytimeSystem;
         // Playing 在 GM 淡出转场之前先遮住地图，AVG 仍使用专用入场遮罩。
         if (startupMapCover != null) startupMapCover.SetActive(true);
-        else if (blackFront != null) blackFront.SetActive(true);
+        else ShowStoryBackdrop();
     }
 
     private void Start()
@@ -204,10 +209,52 @@ public class 大地图System : SerializedMonoBehaviour
         }
     }
 
-    /// <summary>只在剧情确实交还地图时撤下黑底，切换剧本或场景时保持遮挡。</summary>
+    /// <summary>仅地图阅读器的 CGACTIVE(0) 可显示地图，阅读期间仍拦截地图输入。</summary>
+    internal void ShowMapBehindStory()
+    {
+        是可以点击地图事件 = false;
+        mapBehindStory = true;
+        // 只收起 CG 专用底图，保留阅读器的透明「遮挡BG」拦截射线。
+        if (storyCGCover == null)
+            storyCGCover = 剧情.BG.transform.parent.Find("CG遮挡BG")?.gameObject;
+        if (storyCGCover != null) storyCGCover.SetActive(false);
+        // 直接读档进入首行时，半屏 CG 的黑底可能还没被普通 CG 收起。
+        var halfRoot = 剧情.HALFCG != null ? 剧情.HALFCG.transform.parent : null;
+        if (halfRoot != null && halfRoot.name == "cgRoot") halfRoot.gameObject.SetActive(false);
+    }
+
+    private void RestoreStoryCGCover()
+    {
+        mapBehindStory = false;
+        if (storyCGCover != null) storyCGCover.SetActive(true);
+    }
+
+    /// <summary>入场或即将淡出阅读器切场时，先遮住下方地图。</summary>
+    internal void ShowStoryBackdrop()
+    {
+        storyBackdropRequested = true;
+        RestoreStoryCGCover();
+        if (blackFront != null) blackFront.SetActive(true);
+    }
+
+    /// <summary>无后续剧情或阅读器完全关闭时，才将操作权交还地图。</summary>
     internal void HideStoryBackdrop()
     {
-        if (blackFront != null) blackFront.SetActive(false);
+        RestoreStoryCGCover();
+        storyBackdropRequested = false;
+        是可以点击地图事件 = true;
+    }
+
+    private void LateUpdate()
+    {
+        // CG、FULLCG 和 CGACTIVE(1) 都会重新启用 BG，NEXT 换表则沿用原来的背景。
+        if (mapBehindStory && (剧情.BG.gameObject.activeSelf || !剧情.gameObject.activeSelf))
+            RestoreStoryCGCover();
+
+        // 战斗入场会立即关闭阅读器，读档也可直接发起转场。渲染前以转场状态为准。
+        var gm = GM.Ins;
+        bool covered = (gm != null && gm.IsTransitioning) || (storyBackdropRequested && !mapBehindStory);
+        if (blackFront != null && blackFront.activeSelf != covered) blackFront.SetActive(covered);
     }
 
     /// <summary>剧情准备好后移除入场遮罩；无需播放剧情时直接显示地图。</summary>
@@ -360,7 +407,7 @@ public class 大地图System : SerializedMonoBehaviour
     {
         if (endLog != "")
         {
-            if (blackFront != null) blackFront.SetActive(true);
+            ShowStoryBackdrop();
             开始剧情(endLog);
         }
     }
