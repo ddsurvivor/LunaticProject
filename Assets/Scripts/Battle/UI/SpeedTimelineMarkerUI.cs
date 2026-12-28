@@ -26,7 +26,6 @@ public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSyst
     public UnityEngine.UI.Image Portrait => portrait;
     private Sprite boundSprite;
     private Vector2 viewportSize;
-    private Rect contentBounds;
     private bool fullBody;
     private TurnPortraitFraming framing;
     private bool cachedOverride;
@@ -102,9 +101,17 @@ public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSyst
             cachedFraction = framing.upperBodyFraction;
             cachedOffset = framing.offset;
         }
+        FramePortrait(portrait, viewportSize, fullBody, framing);
+    }
+
+    /// <summary>行动条和队员卡按同一套棋子构图裁切头像。</summary>
+    internal static void FramePortrait(UnityEngine.UI.Image portrait, Vector2 viewportSize, bool fullBody, TurnPortraitFraming framing)
+    {
+        var boundSprite = portrait.sprite;
+        bool custom = framing != null && framing.useOverride;
         // 默认全图值作为自动区域的占位；旧的非默认区域保留，只有显式整图选项才包含全部留白。
         Rect fullRect = new(0, 0, 1, 1);
-        contentBounds = custom && framing.useFullSpriteRect ? fullRect
+        Rect contentBounds = custom && framing.useFullSpriteRect ? fullRect
             : custom && framing.contentRect != fullRect ? ClampBounds(framing.contentRect) : GetContentBounds(boundSprite);
         if (boundSprite == null) return;
         if (!custom && fullBody && TryFramePortrait(portrait, viewportSize)) return;

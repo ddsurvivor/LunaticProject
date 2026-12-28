@@ -35,7 +35,7 @@ public class SkillPointPanel : MonoBehaviour
         if(!hasInited) InitPanel();
         gameObject.SetActive(true);
         nameText.text = playerData.NAME;
-        portraitImage.sprite = Resources.Load<Sprite>("CG/" + playerData.spriteName);
+        portraitImage.sprite = AttributeMember.LoadIllustration(playerData, BattleScene.Ins?.BM?.FindPlayerPiece(playerData)?.pieceData);
         tempPoints = playerData.SkillPoints;
         levelText.text = playerData.Level.ToString();
         pointsText.text = tempPoints.ToString();
@@ -90,9 +90,9 @@ public class SkillPointPanel : MonoBehaviour
     
 
     // --- 极简的 Apply 功能 ---
+    /// <summary>确认加点并按差值更新当前参战棋子，沿用现有存档时机。</summary>
     public void ApplyPoints()
     {
-        // 1. 修改副本数据
         playerData.SkillPoints = tempPoints;
         for (int i = 0; i < rowList.Count; i++)
         {
@@ -100,14 +100,8 @@ public class SkillPointPanel : MonoBehaviour
             playerData.AccessAttribute(i, AttrOp.Add, added); // 使用 Add 模式
             rowList[i].Commit();
         }
-
-        
-        //GM.Ins.PLAYERPROFILE.player[unitID] = playerData;
-        // 2. 【重点：存档回写】
-        // 在这里将修改后的 playerData 结构体存入你的存档系统或全局管理器
-        // SaveToDisk(playerData); 
-        characterUIPage.ShowPanel(playerData,unitID); // 刷新主界面显示
-        Debug.Log("数据已更新至结构体并触发保存逻辑");
+        BattleScene.Ins?.BM?.FindPlayerPiece(playerData)?.RefreshPlayerAttributeBonuses();
+        characterUIPage.ShowPanel(playerData, unitID);
     }
 
     public void ResetPoints()

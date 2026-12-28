@@ -29,11 +29,9 @@ public sealed partial class MemeLoadoutPanel : MonoBehaviour
     public static MemeLoadoutPanel OpenCharacter(CharactorPanel page)
     {
         if (page == null || page.player == null || page.nameText == null) return null;
-        PieceController piece = null;
-        var battle = BattleScene.Ins?.BM;
-        if (battle != null && battle.IsBattleRunning)
-            piece = battle.PlayerController.pieces.Find(p => p != null && ReferenceEquals(p.playerData, page.player));
-        return Open(page.player, page.pieceData, piece, page.nameText);
+        var piece = BattleScene.Ins?.BM?.FindPlayerPiece(page.player);
+        var data = piece != null ? piece.pieceData : page.pieceData;
+        return Open(page.player, data, piece, page.nameText);
     }
 
     /// <summary>物资页只提供战外装配，战斗中仍通过棋子行动入口换装。</summary>
@@ -43,7 +41,7 @@ public sealed partial class MemeLoadoutPanel : MonoBehaviour
         var players = GM.Ins.PLAYERPROFILE.player;
         int index = target == null ? Array.FindIndex(players, p => p != null) : Array.IndexOf(players, target);
         if (index < 0) return null;
-        return Open(players[index], GM.Ins.DM.pieceDataListSO.GetPieceData(index + 1), null, menu, menu);
+        return Open(players[index], GM.Ins.DM.pieceDataListSO.GetPieceData(players[index].GetPieceIdForSlot(index)), null, menu, menu);
     }
 
     private static MemeLoadoutPanel Open(Player player, PieceData data, PieceController actor, Component template, SuppliesPanel menu = null)

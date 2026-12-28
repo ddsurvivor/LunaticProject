@@ -1,5 +1,12 @@
 # 战斗 UI
 
+<a name="b145"></a>
+## 战斗开场与转场遮罩
+
+各关共用 [BattleScene](../../Assets/Prefab/Battle/BattleScene.prefab) 的 UI 布局。相机、棋子、波次、剧情触发和胜负奖励随关卡保存。PR0 训练场保留开场面板显示设置。
+大地图和战斗内的“作战开始”共用 [BattleStartPanel](../../Assets/Prefab/UI/BattleStartPanel.prefab) 下的 `Image (1) / Text (Legacy)`。改字体用 Text 组件的 Font，播放时 BattleStartUIPanel 会重写文字内容。面板根与 BG 贴齐 Canvas 四边，标题仍居中摆放并保留原偏移。
+常驻转场使用单例的 TransPanel/Canvas/Black。AVG 的遮挡BG、剧本阅读器新的 CGroot/Black 也随父级拉伸。
+
 <a name="b117-hud"></a>
 ## B117 战斗指示
 
@@ -99,7 +106,7 @@ B77装置影响范围由`ClickManager.DeviceRange`接入既有悬停入口，独
 
 ## 模块入口与复用范围
 
-战斗转场仍使用三处原有资源。BattleStartPanel 的两张 Image 引用「战斗开始背景-2」和「战斗开始」。常驻单例 TransPanel 使用「背景」作底部渐变、两根 bar 共用「进度条」，logo 使用「EVERNIGHT IMPERATIVE 3」。BattleScene 的 TrunImage 引用「组 51@4x」和「组 52@4x」的切片。开场扫视的 skipBtn 复用 fillBtn，默认、悬浮、点击分别引用「常用按钮」目录下对应的通用按钮图片。上述文件位于旧 UI 目录，替换前须核对预制体引用和切片编号。
+大地图进战转场与战斗场内开场动画均显示「作战开始」，播放时隐藏底图中的旧字，保留结算面板文案。战斗转场仍使用三处原有资源。BattleStartPanel 的两张 Image 引用「战斗开始背景-2」和「战斗开始」。常驻单例 TransPanel 使用「背景」作底部渐变、两根 bar 共用「进度条」，logo 使用「EVERNIGHT IMPERATIVE 3」。BattleScene 的 TrunImage 引用「组 51@4x」和「组 52@4x」的切片。开场扫视的 skipBtn 复用 fillBtn，默认、悬浮、点击分别引用「常用按钮」目录下对应的通用按钮图片。上述文件位于旧 UI 目录，替换前须核对预制体引用和切片编号。
 
 更新：2026-11-05。用户最新要求跳过剩余面板，后续迁移停止；已完成的 U14/U15 保留，其他项目不计完成。分支：`dev_feature`。B35 第一阶段完成入口盘点、共享模块现状、迁移矩阵及执行顺序；第二步将 U14 暂停窗口、第三步将 U15 结果窗口接入真实嵌套 AVG 模块模板。B35 整体保持进行中，尚未批量替换窗口或宣称全量视觉统一。
 

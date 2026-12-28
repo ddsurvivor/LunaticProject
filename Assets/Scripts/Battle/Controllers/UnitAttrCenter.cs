@@ -171,6 +171,28 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         }
     }
 
+    /// <summary>加点预览沿用场内实际数值及关卡修正，战外从当前形态的基础值计算。</summary>
+    internal static (int health, int mana, int attack, int crit, int counter, int ap) PreviewPlayerAttributes(
+        Player player, PieceData data, System.Func<int, int> pending = null)
+    {
+        var unit = BattleScene.Ins?.BM?.FindPlayerPiece(player)?.unitAttrCenter;
+        int Value(int i) => player.AccessAttribute(i, AttrOp.Get);
+        int Add(int i) => pending?.Invoke(i) ?? 0;
+        int Half(int i, int? current)
+        {
+            int value = Value(i);
+            // 先对总值取整，再求差，保证奇数点跨档时正确增加。
+            return (current ?? value / 2) + (value + Add(i)) / 2 - value / 2;
+        }
+
+        int health = unit?.MaxHealth ?? data.maxHealth + Value(2) * 2;
+        int mana = unit?.MaxManaPoint ?? data.maxMana + Value(0) * 2;
+        int crit = unit != null ? unit.critRate + SceneBattleDevice.CriticalBonus(unit.pc)
+            : data.critRate + (Value(3) + Value(4)) * 2;
+        return (health + Add(2) * 2, mana + Add(0) * 2, Half(1, unit?.ATK),
+            Mathf.Clamp(crit + (Add(3) + Add(4)) * 2, 0, 100), Half(4, unit?.CON), unit?.MaxMovePoint ?? data.maxMovePoint);
+    }
+
     private int playerAttackBonus, playerConstitutionBonus;
 
     public void SetData(PieceData pieceData, Player playerData = null)
@@ -196,7 +218,7 @@ public class UnitAttrCenter : SerializedMonoBehaviour
             ATK += playerAttackBonus;
             CON += playerConstitutionBonus;
             // 其他属性调整可以在这里添加
-            critRate += (playerData.AccessAttribute(3, AttrOp.Get) + playerData.AccessAttribute(4, AttrOp.Get) ) * 2; // 技巧每点增加1%暴击率
+            critRate += (playerData.AccessAttribute(3, AttrOp.Get) + playerData.AccessAttribute(4, AttrOp.Get) ) * 2; // 沟通和模式识别每点增加 2 个百分点暴击率
         }
         _curHealth = _maxHealth;
         _manaPoint = _maxManaPoint;

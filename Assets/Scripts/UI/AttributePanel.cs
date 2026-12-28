@@ -63,6 +63,7 @@ public sealed class AttributePanel : MonoBehaviour
         var players = GM.Ins.PLAYERPROFILE.player;
         slot = index;
         selected = players[index];
+        var battle = BattleScene.Ins?.BM;
         int count = 0;
         for (int i = 0; i < players.Length; i++)
         {
@@ -72,12 +73,14 @@ public sealed class AttributePanel : MonoBehaviour
             var card = cards[count];
             card.gameObject.SetActive(true);
             ((RectTransform)card.transform).anchoredPosition = new Vector2(0, -86 * count++);
-            card.Bind(players[i], i == slot, () => { if (slot != id) Select(id); });
+            // 每张卡单独匹配，避免混合队伍沿用当前选中角色的形态。
+            var piece = battle?.FindPlayerPiece(players[i])?.pieceData;
+            card.Bind(players[i], i == slot, () => { if (slot != id) Select(id); }, piece: piece);
+            if (i == slot) portrait.sprite = AttributeMember.LoadIllustration(selected, piece);
         }
         for (int i = count; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
         roster.content.sizeDelta = new Vector2(roster.content.sizeDelta.x, count * 86);
         caption.text = $"{selected.NAME}  <size=24>Lv.{selected.Level}</size>";
-        portrait.sprite = Resources.Load<Sprite>("CG/" + selected.spriteName);
         portrait.enabled = portrait.sprite != null;
         int required = selected.Level >= 30 ? -1 : GM.Ins.DM.levelUpConfig.GetRequiredExpForLevel(selected.Level + 1);
         experience.text = required > 0 ? $"{selected.Exp} / {required} EXP" : "已满级";
@@ -116,6 +119,7 @@ public sealed class AttributePanel : MonoBehaviour
         for (int i = 0; i < pending.Length; i++)
             if (pending[i] > 0) selected.AccessAttribute(i, AttrOp.Add, pending[i]);
         selected.SkillPoints -= cost;
+        BattleScene.Ins?.BM?.FindPlayerPiece(selected)?.RefreshPlayerAttributeBonuses();
         Select(slot);
     }
 
@@ -148,18 +152,19 @@ public sealed class AttributePanel : MonoBehaviour
                     j < filled ? new Color32(236,166,47,255) : new Color32(38,52,73,255);
         }
 
-        // 与角色详情页使用相同的槽位编号，按 UnitAttrCenter 的基础战斗属性预览。
-        var data = GM.Ins.DM.pieceDataListSO.GetPieceData(slot + 1);
+        // 按当前形态的棋子配置预览进战属性。
+        var data = BattleScene.Ins?.BM?.FindPlayerPiece(selected)?.pieceData
+            ?? GM.Ins.DM.pieceDataListSO.GetPieceData(selected.GetPieceIdForSlot(slot));
         if (data == null)
         {
             health.text = energy.text = critical.text = action.text = "—";
             return;
         }
-        int Get(int i) => selected.AccessAttribute(i, AttrOp.Get);
-        health.text = Preview(data.maxHealth + Get(2) * 2, pending[2] * 2);
-        energy.text = Preview(data.maxMana + Get(0) * 2, pending[0] * 2);
-        int crit = Mathf.Clamp(data.critRate + (Get(3) + Get(4)) * 2, 0, 100);
-        critical.text = Preview(crit, Mathf.Min(100 - crit, (pending[3] + pending[4]) * 2), "%");
-        action.text = data.maxMovePoint.ToString();
+        var current = UnitAttrCenter.PreviewPlayerAttributes(selected, data);
+        var next = UnitAttrCenter.PreviewPlayerAttributes(selected, data, i => pending[i]);
+        health.text = Preview(current.health, next.health - current.health);
+        energy.text = Preview(current.mana, next.mana - current.mana);
+        critical.text = Preview(current.crit, next.crit - current.crit, "%");
+        action.text = current.ap.ToString();
     }
 }

@@ -40,7 +40,7 @@ public class CharacterUnitUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
         playerData = GM.Ins.PLAYERPROFILE.GetPlayer(unitID);
         nameText.text = playerData.NAME;
         levelText.text = playerData.Level.ToString();
-        portraitImage.sprite = Resources.Load<Sprite>("CG/" + playerData.spriteName);
+        portraitImage.sprite = AttributeMember.LoadIllustration(playerData, BattleScene.Ins?.BM?.FindPlayerPiece(playerData)?.pieceData);
         // portraitImage.sprite = ... (根据需要赋值)
     }
 
@@ -89,8 +89,9 @@ public class CharacterUnitUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
         // 打开技能面板
         //skillPointPanel.ShowPanel(unitID);
         unitPanel.SetActive(false);
-        characterUIPage.ShowPanel(playerData, unitID+1);
-        charactorPanel.SetPlayer(playerData, unitID+1);
+        int pieceId = playerData.GetPieceIdForSlot(unitID);
+        characterUIPage.ShowPanel(playerData, pieceId);
+        charactorPanel.SetPlayer(playerData, pieceId);
         GM.Ins.AM.PlayAudio(AudioCueType.Click);
     }
 }

@@ -50,16 +50,19 @@ public sealed partial class MemeLoadoutPanel
 
         // 战斗与角色详情入口绑定原角色，只有队伍菜单可切换队员。
         int memberCount = 0;
-        foreach (var person in menu != null ? profile.player : new[] { player })
+        for (int slot = 0; slot < profile.player.Length; slot++)
         {
+            var person = profile.player[slot];
+            if (menu == null && person != player) continue;
             if (person == null) continue;
             var card = Instantiate(memberPrefab, members.content, false);
             ((RectTransform)card.transform).anchoredPosition = new Vector2(0, -86 * memberCount++);
             int used = person.memeSlots?.Take(MemeEquipment.SlotCount).Count(id => id > 0) ?? 0;
+            var piece = person == player ? data : GM.Ins.DM.pieceDataListSO.GetPieceData(person.GetPieceIdForSlot(slot));
             card.Bind(person, person == player, () =>
             {
                 if (menu != null && person != player) menu.ShowMemes(person);
-            }, $"{used}/{MemeEquipment.SlotCount}");
+            }, $"{used}/{MemeEquipment.SlotCount}", piece);
         }
         members.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, memberCount * 86);
         int unlocked = 0;

@@ -55,9 +55,10 @@ namespace Lunatic.BattleTesting
             var enemies = battle.SpeedParticipants().Where(p => p.isPlayerPiece != actor.isPlayerPiece &&
                 SkillTargeting.IsValid(actor, p, SkillTarget.Enemy)).ToList();
             PlayerAutoBattleDecision best = null;
-            ConsiderAttack(battle, actor, actor.pieceData?.meleeAtk, PlayerBattleCommandKind.Melee, enemies, ref best);
+            // 与正式命令共用技能库解析，兼容旧存档的内嵌普攻。
+            ConsiderAttack(battle, actor, actor.pieceData?.MeleeAttack, PlayerBattleCommandKind.Melee, enemies, ref best);
             if (actor.unitAttrCenter.AmmoCount > 0)
-                ConsiderAttack(battle, actor, actor.pieceData?.rangedAtk, PlayerBattleCommandKind.Ranged, enemies, ref best);
+                ConsiderAttack(battle, actor, actor.pieceData?.RangedAttack, PlayerBattleCommandKind.Ranged, enemies, ref best);
             if (settings.useSkills && actor.availableSkills != null)
                 foreach (var skill in actor.availableSkills)
                 {
@@ -72,7 +73,7 @@ namespace Lunatic.BattleTesting
                 if (travel != null) return travel;
             }
             if (enemies.Count > 0 && actor.unitAttrCenter.AmmoCount == 0 && actor.unitAttrCenter.MaxAmmoCount > 0 &&
-                actor.pieceData?.rangedAtk != null && Allowed(actor, ActionType.RangedAttack) && CanPay(actor, ActionType.Reload))
+                actor.pieceData?.RangedAttack != null && Allowed(actor, ActionType.RangedAttack) && CanPay(actor, ActionType.Reload))
                 return Decision(PlayerBattleCommandKind.Reload, actor.transform.position, "空弹匣装填");
             if (Allowed(actor, ActionType.Move) && CanPay(actor, ActionType.Move) && actor.unitAttrCenter.GetBuffStacks(BuffType.Bind) == 0)
             {
@@ -175,7 +176,7 @@ namespace Lunatic.BattleTesting
                         return new PlayerAutoBattleDecision { command = new PlayerBattleCommand { kind = PlayerBattleCommandKind.Climb, ladder = ladder }, reason = "通过梯子接近其他层敌人" };
                     goals.Add((near, "接近梯子"));
                 }
-            var attacks = new List<SkillPack> { actor.pieceData?.meleeAtk, actor.pieceData?.rangedAtk };
+            var attacks = new List<SkillPack> { actor.pieceData?.MeleeAttack, actor.pieceData?.RangedAttack };
             if (settings.useSkills && actor.availableSkills != null) attacks.AddRange(actor.availableSkills.Where(s => s != null &&
                 EnemyBehaviorRules.IsOffensive(s) && CanPaySkill(actor, s)));
             foreach (var enemy in enemies)
@@ -204,11 +205,17 @@ namespace Lunatic.BattleTesting
             return best;
         }
 
+        private static float OccupancyRadius(PieceController piece)
+        {
+            // 苹果树等静态目标没有导航组件，按默认占位半径检查。
+            return piece.TryGetComponent<NavMeshAgent>(out var agent) ? agent.radius : 0.5f;
+        }
+
         private static bool Occupied(BattleManager battle, PieceController actor, Vector3 point)
         {
-            float radius = actor.GetComponent<NavMeshAgent>()?.radius ?? 0.5f;
+            float radius = OccupancyRadius(actor);
             return battle.SpeedParticipants().Any(p => p != actor && Mathf.Abs(point.y - p.transform.position.y) < 1f &&
-                Vector3.Distance(point, p.transform.position) < radius + (p.GetComponent<NavMeshAgent>()?.radius ?? 0.5f));
+                Vector3.Distance(point, p.transform.position) < radius + OccupancyRadius(p));
         }
 
         private bool CanPaySkill(PieceController actor, SkillPack skill) => actor.SkillAvailable(skill) &&
