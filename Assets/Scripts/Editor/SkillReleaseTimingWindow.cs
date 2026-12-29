@@ -160,7 +160,7 @@ public class SkillReleaseTimingWindow : EditorWindow
         {
             int index = Mathf.Max(0, i - skillStart);
             var frames = targetDisplay?.GetFrames(groups[i], index);
-            bool fallback = groups[i] == PieceDisplayState.Dodge && frames != null && frames == targetDisplay.idleSprite;
+            bool fallback = groups[i] == PieceDisplayState.Dodge && frames != null && frames != targetDisplay.dodgeSprite;
             names[i + 1] += $" · {frames?.Count ?? 0} 帧" + (fallback ? "（待机回退）" : "");
             if (previewGroup == groups[i] && previewIndex == index) selected = i + 1;
         }

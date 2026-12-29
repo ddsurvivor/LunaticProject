@@ -58,8 +58,12 @@ public partial class BattleManager
             {
                 var original = originals[i];
                 if (original == null) continue;
-                // 场地标记和仇恨线依赖自身着色器裁剪，替换会把圆盘显示成方片。
-                if (original.shader.name == "Lunatic/BattleRangeOutline") { applied[i] = original; continue; }
+                // 范围标记和棋子描边依赖专用裁剪。通用灰化会把描边采样的整张精灵再画一次。
+                if (original.shader.name == "Lunatic/BattleRangeOutline" || original.shader.name == "Lunatic/Battle/PieceOutline")
+                {
+                    applied[i] = original;
+                    continue;
+                }
                 if (original.HasProperty("_GreyscaleLuminosity"))
                 {
                     applied[i] = new Material(original);

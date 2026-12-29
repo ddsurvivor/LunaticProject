@@ -44,6 +44,8 @@ public class PieceDisplay : SerializedMonoBehaviour
     private PieceDisplayState state;
     private Vector3 dodgeOrigin; // 闪避位移前的位置，结束或中断时必须恢复。
     private bool dodgeOffset;
+    private int dodgeStartFrame; // 避免发起闪避当帧再次消耗整帧时间。
+    private float dodgeDistance; // 仅移动显示层，按图宽限制闪身幅度。
     private bool pendingReaction;
     private PieceDisplayState pendingReactionState;
     private bool pendingReactionReturns;
@@ -110,7 +112,11 @@ public class PieceDisplay : SerializedMonoBehaviour
             case PieceDisplayState.Attack: return meleeSprites;
             case PieceDisplayState.Shoot: return rangeSprites;
             case PieceDisplayState.Dodge:
-                return dodgeSprite != null && dodgeSprite.Any(sprite => sprite != null) ? dodgeSprite : idleSprite;
+                if (dodgeSprite != null && dodgeSprite.Any(sprite => sprite != null)) return dodgeSprite;
+                // 缺图时只借用一张有效待机帧，避免整个待机循环占用受击等待时间。
+                var idle = idleSprite?.FirstOrDefault(sprite => sprite != null);
+                if (idle == null && pieceSpriteRenderer != null) idle = pieceSpriteRenderer.sprite;
+                return idle == null ? null : new List<Sprite>(1) { idle };
             case PieceDisplayState.Hit: return hitSprite;
             case PieceDisplayState.Death: return deathSprites;
             case PieceDisplayState.Skill:
@@ -129,7 +135,7 @@ public class PieceDisplay : SerializedMonoBehaviour
         return timing == null ? timeline.GetFrameStart(timeline.Count / 2) : timing.GetSeconds(timeline);
     }
 
-    /// <summary>快照每张图的停留时长；空项使用对应动作的全局默认帧率。</summary>
+    /// <summary>快照每张图的停留时长。空项使用全局帧率，单帧闪避另设默认时长下限。</summary>
     public PieceAnimationTimeline GetTimeline(PieceDisplayState next, int index = 0, string skillId = null)
     {
         var timing = FindReleaseTiming(next, index, skillId);
@@ -158,13 +164,17 @@ public class PieceDisplay : SerializedMonoBehaviour
             Loop = next == PieceDisplayState.Idle || next == PieceDisplayState.Move,
             ReturnToIdle = back, Finish = finish, Release = release, Duration = duration
         };
-        if (next == PieceDisplayState.Dodge && pieceSpriteRenderer != null)
-        {
-            dodgeOrigin = pieceSpriteRenderer.transform.localPosition;
-            dodgeOffset = true;
-        }
         if (pieceSpriteRenderer != null && frames != null && frames.Count > 0 && frames[0] != null)
             pieceSpriteRenderer.sprite = frames[0];
+        if (next == PieceDisplayState.Dodge && pieceSpriteRenderer != null)
+        {
+            dodgeStartFrame = Time.frameCount;
+            var visual = pieceSpriteRenderer.transform;
+            dodgeOrigin = visual.localPosition;
+            float width = pieceSpriteRenderer.sprite != null ? pieceSpriteRenderer.sprite.bounds.size.x : 0f;
+            dodgeDistance = Mathf.Clamp(width * Mathf.Abs(visual.localScale.x) * 0.08f, 0.3f, 0.8f);
+            dodgeOffset = true;
+        }
         return playback;
     }
 
@@ -173,7 +183,15 @@ public class PieceDisplay : SerializedMonoBehaviour
         // 新启用或新生成的棋子在第一次推进前补登记。
         if (!WorldPaused && BattleScene.Ins?.BM?.BurstWorldPaused == true)
             BattleScene.Ins.BM.PausePieceDisplay(this);
-        AdvancePlayback(Time.deltaTime);
+        float delta = Time.deltaTime;
+        if (dodgeOffset)
+        {
+            if (Time.frameCount == dodgeStartFrame) return;
+            // 倍速下仍给默认单帧闪避留出可见时间，暂停和显式逐帧配置照旧。
+            if (playback.Timeline.UsesDefaultDodgeHold)
+                delta = Mathf.Min(delta, Time.unscaledDeltaTime * 1.5f);
+        }
+        AdvancePlayback(delta);
     }
 
     /// <summary>推进正式动画时钟；编辑器仅对未绑定战斗回调的独立预览对象调用。</summary>
@@ -191,7 +209,7 @@ public class PieceDisplay : SerializedMonoBehaviour
             float progress = Math.Min(1f, current.Elapsed / Math.Max(current.FrameDuration, current.Timeline.Duration));
             float direction = pieceSpriteRenderer.transform.localScale.x < 0 ? 1f : -1f;
             pieceSpriteRenderer.transform.localPosition = dodgeOrigin + Vector3.right *
-                ((float)Math.Sin(progress * Math.PI) * 0.3f * direction);
+                ((float)Math.Sin(progress * Math.PI) * dodgeDistance * direction);
         }
         if (count > 0)
         {
@@ -291,7 +309,7 @@ public class ActionReleaseTiming
     public ActionReleaseMode mode;
     public int frame = 1; // 从1开始，选定帧开始时出手。
     public float seconds;
-    public List<float> frameDurations = new(); // 各帧秒数；空列表或非正数使用该动作的全局默认帧率。
+    public List<float> frameDurations = new(); // 各帧秒数，空列表或非正数使用动作默认时长。
 
     /// <summary>将配置换算为秒；旧配置越界时限于末帧开始，空序列立即出手。</summary>
     public float GetSeconds(int frameCount)
@@ -312,6 +330,7 @@ public class ActionReleaseTiming
 public sealed class PieceAnimationTimeline
 {
     private readonly float[] ends; // 每次播放持有独立累计时间，修改配置不影响在途动作。
+    internal bool UsesDefaultDodgeHold { get; } // 仅默认单帧闪避限制快进速度。
     public int Count => ends.Length;
     public float Duration => Count == 0 ? 0f : ends[Count - 1];
 
@@ -321,7 +340,15 @@ public sealed class PieceAnimationTimeline
         for (int i = 0; i < ends.Length; i++)
         {
             float duration = durations != null && i < durations.Count ? durations[i] : 0f;
-            if (duration <= 0f || float.IsNaN(duration) || float.IsInfinity(duration)) duration = BattleAnimationSettings.FrameDuration(action);
+            if (duration <= 0f || float.IsNaN(duration) || float.IsInfinity(duration))
+            {
+                duration = BattleAnimationSettings.FrameDuration(action);
+                if (action == PieceDisplayState.Dodge && count == 1)
+                {
+                    UsesDefaultDodgeHold = true;
+                    duration = Mathf.Max(duration, 0.32f);
+                }
+            }
             ends[i] = (i == 0 ? 0f : ends[i - 1]) + duration;
         }
     }
