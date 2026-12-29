@@ -128,6 +128,9 @@ public sealed class SceneBattleDevice : PieceController
     /// <summary>为装置粒子绑定静态地板，裁去地板外和被上层挡住的部分。</summary>
     internal static void BindAuraFloors(SpriteRenderer aura)
     {
+        // 独立范围粒子覆盖场地实体，但留在 mist（UI/500）下方。无裁剪地板时也保持此顺序。
+        aura.sortingLayerName = "UI";
+        aura.sortingOrder = 499;
         // 地板为静态场景配置，只在创建范围层时读取一次，移动和换帧共用。
         const int capacity = 16; // 与 DeviceAura.shader 的地板数组一致。
         var xs = new Vector4[capacity];
@@ -195,8 +198,6 @@ public sealed class SceneBattleDevice : PieceController
             layer.transform.SetParent(transform, false);
             aura = layer.AddComponent<SpriteRenderer>();
             aura.color = new Color(1f, 1f, 1f, .65f);
-            aura.sortingLayerID = pieceDisplay.pieceSpriteRenderer.sortingLayerID;
-            aura.sortingOrder = pieceDisplay.pieceSpriteRenderer.sortingOrder - 1;
             BindAuraFloors(aura);
         }
 
@@ -213,30 +214,93 @@ public sealed class SceneBattleDevice : PieceController
         aura.enabled = true;
     }
 
-    /// <summary>用鼠标射线拾取可见装置底圈，前方地板遮住的圈不响应。底圈不参与物理碰撞或攻击距离计算。</summary>
-    internal static SceneBattleDevice PickTargetAnchor(Ray ray, float maxDistance,
-        PieceController caster = null, SkillPack skill = null)
+    internal Vector3 TargetBase => targetAnchor != null ? targetAnchor.position : transform.position;
+    internal float TargetRadius => targetRadius;
+    private readonly Dictionary<Sprite, (Vector2[] vertices, ushort[] indices)> pickMeshes = new();
+
+    private bool CanPick
     {
-        SceneBattleDevice nearest = null;
-        float bestOffset = float.PositiveInfinity;
+        get
+        {
+            if (!IsInitialized || !isActiveAndEnabled || isDead || destroying || pieceDisplay == null) return false;
+            // 本体的可选性不依赖底圈是否已在 LateUpdate 创建。
+            var body = pieceDisplay.pieceSpriteRenderer;
+            return body != null && body.enabled && !body.forceRenderingOff && body.gameObject.activeInHierarchy &&
+                body.sprite != null && body.color.a > 0;
+        }
+    }
+
+    /// <summary>单体攻击可瞄准装置实体或可见基座，仍检查阵营、状态、层高和原技能射程。</summary>
+    internal bool TryAim(PieceController caster, SkillPack skill, out Vector3 point)
+    {
+        point = transform.position;
+        if (!CanPick || !SkillTargeting.IsValid(caster, this, skill)) return false;
+        var origin = caster.transform.position;
+        if (BattleRangeRules.CanReach(caster, skill, origin, this)) return true;
+        // 图像轴心可能在塔身上方。只补基座中心，不把整张图或红圈半径计入射程。
+        point = TargetBase;
+        return BattleRangeRules.CanReach(caster, skill, origin, point);
+    }
+
+    private bool HitsBody(Ray ray, out float distance)
+    {
+        var body = pieceDisplay.pieceSpriteRenderer;
+        var t = body.transform;
+        var plane = new Plane(t.forward, t.position);
+        if (!plane.Raycast(ray, out distance)) return false;
+        var point = (Vector2)t.InverseTransformPoint(ray.GetPoint(distance));
+        if (body.flipX) point.x = -point.x;
+        if (body.flipY) point.y = -point.y;
+        var sprite = body.sprite;
+        if (!sprite.bounds.Contains(point)) return false;
+
+        // 只测试当前本体帧的紧密网格，透明画布和范围粒子不抢选点，也不要求纹理开启读写。
+        if (!pickMeshes.TryGetValue(sprite, out var mesh))
+            pickMeshes[sprite] = mesh = (sprite.vertices, sprite.triangles);
+        for (int i = 0; i < mesh.indices.Length; i += 3)
+        {
+            var a = mesh.vertices[mesh.indices[i]];
+            var b = mesh.vertices[mesh.indices[i + 1]];
+            var c = mesh.vertices[mesh.indices[i + 2]];
+            // 导入网格中有共线的三个顶点，不能让整条延长线都命中装置。
+            if (Mathf.Abs(Cross(b - a, c - a)) < 1e-8f) continue;
+            float ab = Cross(b - a, point - a), bc = Cross(c - b, point - b), ca = Cross(a - c, point - c);
+            if (ab >= 0 && bc >= 0 && ca >= 0 || ab <= 0 && bc <= 0 && ca <= 0) return true;
+        }
+        return false;
+
+        static float Cross(Vector2 u, Vector2 v) => u.x * v.y - u.y * v.x;
+    }
+
+    /// <summary>悬停和单体选敌共用本体与底圈拾取，优先选鼠标下的本体，再比较底圈圆心。</summary>
+    internal static SceneBattleDevice PickTarget(Ray ray, RaycastHit? ground, PieceController caster = null, SkillPack skill = null)
+    {
+        SceneBattleDevice body = null, foot = null;
+        float nearest = float.PositiveInfinity, bestOffset = float.PositiveInfinity;
         foreach (var device in Active)
         {
-            if (device == null || !device.IsInitialized || device.isDead || device.destroying ||
-                device.factionDisc == null || !device.factionDisc.enabled || !device.factionDisc.gameObject.activeInHierarchy) continue;
-
-            // 直接使用绘制圆心，按地面圆判定，避免斜视相机下用屏幕圆误选。
+            if (device == null || !device.CanPick) continue;
+            // 倾斜精灵的下半部会穿过本层地板。只有更高的地板能挡住本层装置。
+            float limit = ground.HasValue && ground.Value.point.y > device.transform.position.y + BattleRangeRules.SameLayerTolerance
+                ? ground.Value.distance : float.PositiveInfinity;
+            if (device.HitsBody(ray, out float depth) && depth <= limit && depth < nearest)
+            {
+                if (caster != null && !SkillTargeting.IsValid(caster, device, skill)) continue;
+                body = device;
+                nearest = depth;
+            }
+            if (body != null || device.factionDisc == null || !device.factionDisc.enabled ||
+                !device.factionDisc.gameObject.activeInHierarchy) continue;
             var center = device.factionDisc.transform.position;
             var plane = new Plane(Vector3.up, center);
-            if (!plane.Raycast(ray, out float distance) || distance > maxDistance) continue;
-            // 同层底圈重叠时选更靠近准星的圆心，不依赖装置注册顺序。
+            if (!plane.Raycast(ray, out float distance) || distance > limit) continue;
             float offset = (ray.GetPoint(distance) - center).sqrMagnitude;
             if (offset > device.targetRadius * device.targetRadius || offset >= bestOffset) continue;
-            if (caster != null && (!SkillTargeting.IsValid(caster, device, skill) ||
-                !BattleRangeRules.CanReach(caster, skill, caster.transform.position, device))) continue;
-            nearest = device;
+            if (caster != null && !SkillTargeting.IsValid(caster, device, skill)) continue;
+            foot = device;
             bestOffset = offset;
         }
-        return nearest;
+        return body != null ? body : foot;
     }
 
     private void LateUpdate()

@@ -50,6 +50,7 @@ public partial class RangeUI : MonoBehaviour
     public SkillPack PreviewSkill => _curSkillPack;
     private SkillPack _curSkillPack;
     private bool aimTooltipShown;
+    private SceneBattleDevice aimedDevice; // 单体选中的装置不能被落点附近的另一枚棋子替换。
 
     private static bool HasFreeAim(SkillPack skill) => skill != null &&
         (skill.target == SkillTarget.Area || skill.rangeType == RangeType.Fan ||
@@ -132,6 +133,7 @@ public partial class RangeUI : MonoBehaviour
         aimTooltipShown = false;
         ApplyTargets(new List<PieceController>());
         _curSkillPack = null;
+        aimedDevice = null;
         circle.SetActive(false);
         //moveIcon.SetActive(false);
         ShowMoveIcon(false);
@@ -175,7 +177,10 @@ public partial class RangeUI : MonoBehaviour
         Tint(selectCircle, isPlayerRange ? BattleRangeStyle.Move : BattleRangeStyle.Attack);
     }
 
-    public void Update()
+    public void Update() => RefreshPointerAim();
+
+    /// <summary>悬停和左键确认均读取当前指针，避免点击早于本帧的范围更新。</summary>
+    internal void RefreshPointerAim()
     {
         if (BattleScene.Ins != null && BattleScene.Ins.TM != null && BattleScene.Ins.TM.IsPaused) return;
         if (!isPlayerRange || _curSkillPack == null || _owner == null || _owner.IsPerformingAction ||
@@ -190,32 +195,48 @@ public partial class RangeUI : MonoBehaviour
     {
         var hits = Physics.RaycastAll(ray, Mathf.Infinity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        bool single = !freeAim && _curSkillPack.target == SkillTarget.Enemy;
         RaycastHit? ground = null;
         foreach (var hit in hits)
         {
             var piece = hit.collider.GetComponentInParent<PieceController>();
-            if (!freeAim && piece != null && piece != _owner) { SetSelectionPosition(piece.transform.position); return; }
+            if (!freeAim && piece != null && piece != _owner)
+            {
+                if (single && piece is SceneBattleDevice device) AimAtDevice(device);
+                else SetSelectionPosition(piece.transform.position);
+                return;
+            }
             if (hit.collider.CompareTag("Ground")) { ground = hit; break; }
         }
 
-        // 底圈只辅助单体选敌，仍将装置实体位置交给原有射程、阵营和伤害判定。
-        if (!freeAim && _curSkillPack.target == SkillTarget.Enemy)
+        if (single)
         {
-            var device = SceneBattleDevice.PickTargetAnchor(ray, ground?.distance ?? float.PositiveInfinity, _owner, _curSkillPack);
-            if (device != null)
-            {
-                SetSelectionPosition(device.transform.position);
-                return;
-            }
+            var device = SceneBattleDevice.PickTarget(ray, ground, _owner, _curSkillPack);
+            if (device != null) { AimAtDevice(device); return; }
         }
         if (ground.HasValue) { SetSelectionPosition(ground.Value.point); return; }
         Plane groundPlane = new Plane(Vector3.up, _owner.transform.position);
         if (groundPlane.Raycast(ray, out float enter)) SetSelectionPosition(ray.GetPoint(enter));
     }
 
-    /// <summary>鼠标或 AI 指定同一套世界坐标输入，同时更新形状和目标高亮。</summary>
-    public void SetSelectionPosition(Vector3 position)
+    private void AimAtDevice(SceneBattleDevice device)
     {
+        // 扇形、弧形和延迟落点保留形状查询，只有即时单体攻击绑定所点击的装置。
+        if (_curSkillPack.isDelaySkill || _curSkillPack.rangeType is not (RangeType.Circle or RangeType.Grenade))
+        {
+            SetSelectionPosition(device.transform.position);
+            return;
+        }
+        device.TryAim(_owner, _curSkillPack, out var point);
+        SetSelectionPosition(point, device);
+    }
+
+    /// <summary>鼠标或 AI 指定同一套世界坐标输入，同时更新形状和目标高亮。</summary>
+    public void SetSelectionPosition(Vector3 position) => SetSelectionPosition(position, null);
+
+    private void SetSelectionPosition(Vector3 position, SceneBattleDevice device)
+    {
+        aimedDevice = device;
         if (_owner == null) return;
         Vector3 origin = _owner.transform.position;
         _curRange = _curSkillPack != null ? BattleRangeRules.CastRange(_owner, _curSkillPack, position) : _curRange;

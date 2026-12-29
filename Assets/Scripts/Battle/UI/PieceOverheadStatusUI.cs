@@ -257,18 +257,23 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
         }
         var old = Piece is EnemyController controller ? controller.enemyCanvas?.hpBarUI : attr.hpBarUI;
         bool preview = old != null && old.HasDamagePreview;
-        var shieldPreview = (Piece as RangeBarrier)?.ReadPreview();
-        preview |= shieldPreview != null;
+        var directPreview = (Piece as RangeBarrier)?.ReadPreview();
+        // 装置没有 EnemyCanvas，从当前玩家的单体瞄准中读取同一套伤害预览。
+        if (Piece is SceneBattleDevice && battle.ActivePiece is { isPlayerPiece: true } actor &&
+            actor.rangeUI != null && actor.rangeUI.PreviewSkill is { target: SkillTarget.Enemy } skill &&
+            skill.attackPacks?.Count > 0 && actor.rangeUI.PreviewTargets.Count == 1 && actor.rangeUI.PreviewTargets[0] == Piece)
+            directPreview = battle.damageManager.PreviewSkill(actor, Piece, skill, orderedTargets: actor.rangeUI.PreviewTargets);
+        preview |= directPreview != null;
         bool showHealth = showFullHealth || attr.CurHealth < attr.MaxHealth || preview; // 护盾变体可常显完整耐久。
         // 仅隐藏图形，保留满血时的动画快照，首次受伤仍能从原血量播放拖影。
         healthTrack.enabled = showHealth;
         bar.enabled = showHealth;
         shadow.enabled = showHealth;
         float afterMinimum = 0, afterMaximum = 0;
-        if (shieldPreview != null)
+        if (directPreview != null)
         {
-            afterMinimum = attr.MaxHealth > 0 ? (attr.CurHealth - shieldPreview.Total.MinDamage) / (float)attr.MaxHealth : 0;
-            afterMaximum = attr.MaxHealth > 0 ? (attr.CurHealth - shieldPreview.Total.MaxDamage) / (float)attr.MaxHealth : 0;
+            afterMinimum = attr.MaxHealth > 0 ? (attr.CurHealth - directPreview.Total.MinDamage) / (float)attr.MaxHealth : 0;
+            afterMaximum = attr.MaxHealth > 0 ? (attr.CurHealth - directPreview.Total.MaxDamage) / (float)attr.MaxHealth : 0;
         }
         else if (preview) { afterMinimum = old.PreviewAfterMinimum; afterMaximum = old.PreviewAfterMaximum; }
         damagePreview.Update(bar, minimumPreview, maximumPreview,

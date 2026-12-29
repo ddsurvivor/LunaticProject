@@ -60,8 +60,6 @@ public sealed class CommandAuraDisplay : MonoBehaviour
         {
             particles = new GameObject("CommandAuraFX").AddComponent<SpriteRenderer>();
             particles.transform.SetParent(transform, false);
-            particles.sortingLayerID = body.sortingLayerID;
-            particles.sortingOrder = body.sortingOrder - 1;
             particles.color = new Color(1f, 1f, 1f, .65f);
             SceneBattleDevice.BindAuraFloors(particles);
         }

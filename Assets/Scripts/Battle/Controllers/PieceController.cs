@@ -276,8 +276,8 @@ public partial class PieceController : MonoBehaviour
         {
             if (Input.GetMouseButtonDown(0))
             {
+                rangeUI.RefreshPointerAim();
                 CastAttack();
-                //CastSkill();
             }
 
             // 点击右键取消
@@ -293,7 +293,7 @@ public partial class PieceController : MonoBehaviour
         {
             if (Input.GetMouseButtonDown(0))
             {
-                //CheckEnemy();
+                rangeUI.RefreshPointerAim();
                 CastSkill();
             }
 
