@@ -27,7 +27,7 @@ public sealed class AttributePanel : MonoBehaviour
 
     private void Awake()
     {
-        supplies.onClick.AddListener(() => gameObject.SetActive(false));
+        supplies.onClick.AddListener(() => GetComponentInParent<SuppliesPanel>().ShowSupplies(selected));
         memes.onClick.AddListener(() => GetComponentInParent<SuppliesPanel>().ShowMemes(selected));
         reset.onClick.AddListener(ResetPreview);
         confirm.onClick.AddListener(Apply);

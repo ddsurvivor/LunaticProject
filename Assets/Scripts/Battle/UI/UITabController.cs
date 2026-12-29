@@ -171,6 +171,18 @@ public class UITabController : MonoBehaviour
         indicatorBox.localPosition = Vector3.LerpUnclamped(indicatorMoveStart, destination, indicatorProgress);
     }
     
+    /// <summary>大地图打开角色配置，按实际绑定的物资页定位，避免依赖标签顺序。</summary>
+    public void OpenCharacterAttributes()
+    {
+        int index = tabs.FindIndex(tab => tab.subPage != null && tab.subPage.GetComponent<BackpackPanel>() != null);
+        if (index < 0) return;
+        // 先指定首次显示页，避免默认页的关闭动画覆盖刚打开的仓库。
+        currentSelectedIndex = index;
+        _uiPanel.Open();
+        var supplies = tabs[index].subPage.GetComponentInChildren<SuppliesPanel>();
+        if (supplies != null) supplies.ShowAttributes(null);
+    }
+
     /// <summary>打开面板，并直接显示指定标签页。</summary>
     public void ShowTab(int index)
     {

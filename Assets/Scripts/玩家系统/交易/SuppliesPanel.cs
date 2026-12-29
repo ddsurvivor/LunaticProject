@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>角色配置中的随身物资，只读取当前存档和已装配插件，不执行交易或战斗扣费。</summary>
+/// <summary>角色配置中的随身物资，支持战外插件装卸，不执行交易或战斗扣费。</summary>
 public sealed class SuppliesPanel : MonoBehaviour
 {
     public sealed class Entry
@@ -13,6 +13,7 @@ public sealed class SuppliesPanel : MonoBehaviour
         public int Count;
         public int? Price;
         public Player Owner;
+        public int PluginId;
     }
 
     [SerializeField] private SuppliesCell cellPrefab;
@@ -30,6 +31,8 @@ public sealed class SuppliesPanel : MonoBehaviour
     private AttributePanel attributes;
     [SerializeField] private Text usageCaption;
     private bool showingUsage;
+    private Button changeMember, equipmentAction;
+    private Player recipient; // 空闲插件的装配目标，已装配插件始终按持有人卸下。
     private readonly List<Entry> entries = new List<Entry>();
     private readonly List<SuppliesCell> cells = new List<SuppliesCell>();
     private SuppliesCell selected;
@@ -43,21 +46,107 @@ public sealed class SuppliesPanel : MonoBehaviour
             var tag = (ItemTag)i;
             filters[i].onClick.AddListener(() => SwitchTag(tag));
         }
+        if (BattleScene.Ins == null)
+        {
+            changeMember = CreateAction(cancel, "ChangeMember", 2);
+            changeMember.GetComponentInChildren<Text>().text = "切换队员";
+            changeMember.onClick.AddListener(NextMember);
+            equipmentAction = CreateAction(usage, "EquipmentAction", 1);
+            equipmentAction.onClick.AddListener(ChangeEquipment);
+        }
         usage.onClick.AddListener(() => ShowDescription(!showingUsage));
         attributesButton.onClick.AddListener(() => ShowAttributes(null));
         memesButton.onClick.AddListener(() => ShowMemes(null));
         cancel.onClick.AddListener(() => GetComponentInParent<UITabController>().GetComponent<UIPanel>().Close());
     }
 
+    // 复用物资栏的按钮样式，放在取消和说明按钮左侧。
+    private Button CreateAction(Button template, string buttonName, int offset)
+    {
+        var button = Instantiate(template, transform, false);
+        button.name = buttonName;
+        var rect = (RectTransform)button.transform;
+        var origin = ((RectTransform)cancel.transform).anchoredPosition;
+        var spacing = ((RectTransform)usage.transform).anchoredPosition - origin;
+        rect.anchoredPosition = origin - spacing * offset;
+        return button;
+    }
+
+    private void NextMember()
+    {
+        var players = GM.Ins.PLAYERPROFILE.player;
+        int index = System.Array.IndexOf(players, recipient);
+        for (int i = 1; i <= players.Length; i++)
+        {
+            var next = players[(index + i) % players.Length];
+            if (next == null) continue;
+            recipient = next;
+            UpdateEquipmentActions();
+            return;
+        }
+    }
+
+    private void UpdateEquipmentActions()
+    {
+        if (equipmentAction == null) return;
+        var item = selected != null ? selected.Item : null;
+        bool show = item != null && item.PluginId > 0 && BattleScene.Ins == null;
+        equipmentAction.gameObject.SetActive(show);
+        changeMember.gameObject.SetActive(show && item.Owner == null);
+        if (!show) return;
+
+        var players = GM.Ins.PLAYERPROFILE.player;
+        if (recipient == null || !System.Array.Exists(players, p => p == recipient))
+            recipient = System.Array.Find(players, p => p != null);
+        var target = item.Owner ?? recipient;
+        equipmentAction.interactable = target != null;
+        equipmentAction.GetComponentInChildren<Text>().text = target == null ? "暂无队员" :
+            item.Owner == null ? $"装配给{target.NAME}" : $"从{target.NAME}卸下";
+    }
+
+    private void ChangeEquipment()
+    {
+        if (BattleScene.Ins != null || GM.Ins.IsTransitioning || selected == null) return;
+        var item = selected.Item;
+        var target = item.Owner ?? recipient;
+        if (item.PluginId <= 0 || target == null ||
+            !System.Array.Exists(GM.Ins.PLAYERPROFILE.player, p => p == target)) return;
+
+        bool equip = item.Owner == null;
+        bool changed = equip ? target.TryEquip(item.PluginId) : target.TryUnequip(item.PluginId);
+        if (!changed)
+        {
+            effect.text = equip ? "装配失败，请检查重复装配、空槽和库存。" : "卸下失败，请检查持有人。";
+            return;
+        }
+
+        // 物品从库存和装备槽之间移动后，继续检视刚操作的副本。
+        recipient = target;
+        float scroll = grid.verticalNormalizedPosition;
+        Refresh();
+        var owner = equip ? target : null;
+        var cell = cells.Find(c => c.gameObject.activeSelf && c.Item.PluginId == item.PluginId && c.Item.Owner == owner);
+        if (cell != null) Select(cell);
+        grid.verticalNormalizedPosition = scroll;
+    }
+
     internal void ShowAttributes(Player target)
     {
         if (attributes == null) attributes = Instantiate(attributesPrefab, transform, false);
-        attributes.Show(target);
+        attributes.Show(target ?? recipient);
+    }
+
+    /// <summary>从属性页返回物资，装配目标跟随刚选中的队员。</summary>
+    internal void ShowSupplies(Player target)
+    {
+        recipient = target;
+        attributes.gameObject.SetActive(false);
+        UpdateEquipmentActions();
     }
 
     internal void ShowMemes(Player target)
     {
-        loadout = MemeLoadoutPanel.OpenTeam(this, target);
+        loadout = MemeLoadoutPanel.OpenTeam(this, target ?? recipient);
         if (loadout != null && attributes != null) attributes.gameObject.SetActive(false);
     }
 
@@ -104,9 +193,9 @@ public sealed class SuppliesPanel : MonoBehaviour
             entries.Add(new Entry
             {
                 Name = data?.itemName ?? $"插件 {plugin.Id}", Tag = ItemTag.Plugins,
-                Icon = data?.icon, Count = 1, Owner = plugin.Owner, Description = data?.description,
-                Usage = plugin.Owner == null ? "此插件尚未装配，可在角色的装备页面查看适用槽位。"
-                    : $"此插件正在由 {plugin.Owner.NAME} 使用。更换持有人前，请在原角色的装备页面卸下。",
+                PluginId = plugin.Id, Icon = data?.icon, Count = 1, Owner = plugin.Owner, Description = data?.description,
+                Usage = plugin.Owner == null ? "此插件尚未装配。战外可切换队员，确认按钮上的角色名后装配。"
+                    : $"此插件正在由 {plugin.Owner.NAME} 使用。请先在战外卸下，再切换队员装配。",
                 Effect = plugin.Owner == null ? "未装配" : $"已由 {plugin.Owner.NAME} 装配"
             });
         }
@@ -162,6 +251,7 @@ public sealed class SuppliesPanel : MonoBehaviour
         usage.gameObject.SetActive(used != 0);
         inspection.SetActive(used != 0);
         if (used > 0) Select(cells[0]);
+        else UpdateEquipmentActions();
     }
 
     /// <summary>更新右侧检视栏。切换物品时恢复说明的阅读起点。</summary>
@@ -177,6 +267,7 @@ public sealed class SuppliesPanel : MonoBehaviour
         category.text = $"{Names[(int)item.Tag]}    ×{item.Count}";
         price.text = item.Price.HasValue ? $"参考价  {item.Price:N0}" : "";
         ShowDescription(false);
+        UpdateEquipmentActions();
     }
 
     private void ShowDescription(bool showUsage)
