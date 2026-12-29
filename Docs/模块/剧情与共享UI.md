@@ -50,6 +50,8 @@ B99[关卡流程测试设计](关卡流程测试.md)拟定通过正式推进入�
 
 ## 共享视觉模块
 
+加载页在 [单例预制体](../../Assets/Prefab/单例.prefab) 的 TransPanel → Canvas → GameObject → logo。修改 Image 的 Source Image，保持 Preserve Aspect 开启。当前图片为起源档案-中-横版。
+
 ### 交付位置
 
 - `Assets/Art/UI/AvgCommon`：8 张独立 PNG，保留透明背景。复制自现有 AVG UI 素材，不改动原图及其导入配置。
