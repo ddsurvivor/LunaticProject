@@ -765,6 +765,8 @@ GameObject:
   - component: {fileID: 5695186063273423355}
   - component: {fileID: 3435330607207741331}
   - component: {fileID: -8957160883887477850}
+  - component: {fileID: 90364970135092001}
+  - component: {fileID: 90364970135092002}
   m_Layer: 11
   m_Name: Enemy03
   m_TagString: Piece
@@ -1123,6 +1125,20 @@ MonoBehaviour:
   rangeSprites:
   - {fileID: 21300000, guid: bf61e1d5898374c47b89c3630e099850, type: 3}
   - {fileID: 21300000, guid: 1ed8726b2223da844ad21f3a3576a7b9, type: 3}
+  deviceAuraSprites:
+  - {fileID: 21300000, guid: 1a82c29255c3cb048b3548f2dea7836b, type: 3}
+  - {fileID: 21300000, guid: 269727b743e961b419216f4da2fe7166, type: 3}
+  - {fileID: 21300000, guid: a8b3a90617a9d9a429f2bb9552090a22, type: 3}
+  - {fileID: 21300000, guid: 440aca1b290a3c748a83fcf44a1be84f, type: 3}
+  - {fileID: 21300000, guid: 9e2c915837d8bad4589f970dc78a54b5, type: 3}
+  - {fileID: 21300000, guid: c963d164b51ec74479cb3748930fe017, type: 3}
+  deviceMemeAuraSprites:
+  - {fileID: 21300000, guid: 886f7dd7b863d9b4c8cc2bdee5691c3b, type: 3}
+  - {fileID: 21300000, guid: 59a4e2e0e87bd4b40bbd4ae0cb0d9f34, type: 3}
+  - {fileID: 21300000, guid: 534689e99847e4c40b3101b585a33c3b, type: 3}
+  - {fileID: 21300000, guid: ddd7c61415ce5a642943c69a3babb35e, type: 3}
+  - {fileID: 21300000, guid: 946ecb7af376707479bbed32fe4ea02b, type: 3}
+  - {fileID: 21300000, guid: 6ae9066337b797246b5634e938de4768, type: 3}
   dodgeSprite:
   - {fileID: 21300000, guid: 5f274c7090248e1488f9d4e8d711b4d6, type: 3}
   hitSprite:
@@ -2053,3 +2069,28 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6169602863568783213, guid: aa8f374c69cf9f34797cde8aefdf881e, type: 3}
   m_PrefabInstance: {fileID: 8228816186960070138}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &90364970135092001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7676897098428941032}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0273ceda3594aa09023748dc5469109, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  nodeRadius: 30
+--- !u!114 &90364970135092002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7676897098428941032}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3855d91e5a7d4218b0be09580e7b442b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:

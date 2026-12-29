@@ -7,7 +7,6 @@ public sealed class BarrierEmitter : MonoBehaviour
     [Min(0)] public float radius = 8;
     [Min(1)] public int durability = 40;
     [SerializeField] private RangeBarrier barrierPrefab;
-    [SerializeField] private System.Collections.Generic.List<Sprite> shieldIdle, shieldBreak;
     private RangeBarrier current;
     private int life = -1;
     private int shutdownLife = -1; // 破盾停机只属于当前生命，复用后不保留。
@@ -33,13 +32,14 @@ public sealed class BarrierEmitter : MonoBehaviour
         shutdownLife = Owner.BattleLifeVersion;
         shutdownState = Owner.unitAttrCenter.buffStates.Find(state => state.buffType == BuffType.Stun);
         Owner.InterruptForShutdown();
-        if (!battle.TryDeferBurstEffect(Owner, PlayShieldBreak)) PlayShieldBreak();
+        // 聚能期间先停机，散热随原有破盾队列在解冻后播放。
+        if (!battle.TryDeferBurstEffect(this, PlayShutdown)) PlayShutdown();
     }
 
-    private void PlayShieldBreak()
+    private void PlayShutdown()
     {
-        if (IsCurrentLife && !Owner.isDead && !HasBarrier)
-            Owner.pieceDisplay?.SetStateIdle(null, shieldBreak);
+        if (IsCurrentLife && !HasBarrier && BattleManager.IsSpeedParticipant(Owner))
+            Owner.pieceDisplay?.SetSustainedSkill(false, playEnd: true);
     }
 
     /// <summary>技能菜单、扣费与AI共用施放门槛，不创建实体或扣资源。</summary>
@@ -54,20 +54,23 @@ public sealed class BarrierEmitter : MonoBehaviour
         life = Owner.BattleLifeVersion;
         current = Instantiate(barrierPrefab);
         current.Initialize(this);
-        Owner.pieceDisplay?.SetStateIdle(shieldIdle);
+        // 施放动画仍按原时长播完，返回待机时接入技能循环。
+        Owner.pieceDisplay?.SetSustainedSkill(true);
         return true;
     }
 
     private void LateUpdate()
     {
+        // 外部停用或销毁护盾也要退出持盾待机，不触发破盾停机。
         if (!ReferenceEquals(current, null) && !HasBarrier) Clear();
     }
 
     private void Clear()
     {
+        if (ReferenceEquals(current, null)) return;
         if (current != null) current.Dismiss();
-        if (!ReferenceEquals(current, null) && IsCurrentLife) Owner.pieceDisplay?.SetStateIdle(null);
         current = null;
+        if (IsCurrentLife) Owner.pieceDisplay?.SetSustainedSkill(false);
     }
     private void OnDisable() => Clear();
 }

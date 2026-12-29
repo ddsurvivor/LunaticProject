@@ -10,15 +10,17 @@ using UnityEngine;
 /// <summary>扫描角色单张 Sprite 序列并更新 PieceDisplay；缺失动作保留原绑定，歧义动作禁止写入。</summary>
 public static class CharacterAnimationImporter
 {
-    public static readonly string[] Actions = { "idle", "move", "melee", "range", "dodge", "hit", "death", "skill" };
-    public static readonly string[] Labels = { "待机", "移动", "近战", "远程", "闪避", "受击", "死亡", "技能" };
+    public static readonly string[] Actions = { "idle", "move", "melee", "range", "dodge", "hit", "death", "skill",
+        "skillidle", "skillover", "skill", "skillmeme" };
+    public static readonly string[] Labels = { "待机", "移动", "近战", "远程", "闪避", "受击", "死亡", "技能",
+        "技能持续待机", "技能结束 / 散热", "装置范围 / 常态", "装置范围 / 模因" };
 
     [Serializable]
     public class Settings
     {
         public string folder;
         public string prefix;
-        public string[] prefixOverrides = new string[8];
+        public string[] prefixOverrides = new string[Actions.Length];
         public bool preserveIdle = true; // 保留旧待机中的重复帧和人工编排。
     }
 
@@ -60,8 +62,9 @@ public static class CharacterAnimationImporter
         string path = AssetDatabase.GetAssetPath(sprite);
         settings.folder = Path.GetDirectoryName(path)?.Replace('\\', '/');
         settings.prefix = Regex.Replace(Path.GetFileNameWithoutExtension(path), "idle.*$", "", RegexOptions.IgnoreCase);
-        for (int i = 1; i < 7; i++)
+        for (int i = 1; i < Actions.Length; i++)
         {
+            if (i == 7) continue;
             path = AssetDatabase.GetAssetPath(GetFrames(target, i)?.FirstOrDefault(s => s != null));
             var match = Regex.Match(Path.GetFileNameWithoutExtension(path), "^(.*?)(?:" +
                 (i == 1 ? "move|run" : Actions[i]) + ")", RegexOptions.IgnoreCase);
@@ -84,19 +87,27 @@ public static class CharacterAnimationImporter
             .Select(AssetDatabase.GUIDToAssetPath).Where(p => string.Equals(Path.GetDirectoryName(p)?.Replace('\\', '/'), settings.folder, StringComparison.Ordinal))
             .Where(p => string.Equals(Path.GetExtension(p), ".png", StringComparison.OrdinalIgnoreCase)).OrderBy(p => p, StringComparer.Ordinal).ToArray();
         var recognized = new HashSet<string>();
+        string Prefix(int action) => settings.prefixOverrides != null && action < settings.prefixOverrides.Length &&
+            !string.IsNullOrWhiteSpace(settings.prefixOverrides[action]) ? settings.prefixOverrides[action] : settings.prefix;
+        // 仅配套 skillmeme 或已绑定的同前缀序列才将无组 skill0000 识别为装置范围，保留原技能索引。
+        string auraPrefix = Prefix(10);
+        bool hasAura = paths.Any(p => TryParseName(Path.GetFileNameWithoutExtension(p), auraPrefix, 11, out _, out _, out _)) ||
+            target.deviceAuraSprites?.Any(s => s != null && TryParseName(s.name, auraPrefix, 10, out _, out _, out _)) == true;
         for (int action = 0; action < Actions.Length; action++)
         {
-            string prefix = settings.prefixOverrides != null && action < settings.prefixOverrides.Length &&
-                !string.IsNullOrWhiteSpace(settings.prefixOverrides[action]) ? settings.prefixOverrides[action] : settings.prefix;
+            string prefix = Prefix(action);
             var groups = new SortedDictionary<int, List<Frame>>();
             foreach (string path in paths)
             {
                 string name = Path.GetFileNameWithoutExtension(path);
                 if (!TryParseName(name, prefix, action, out int group, out int number, out string format)) continue;
+                if (action == 10 && !hasAura || action == 7 && hasAura && format == "无组四位帧号" &&
+                    string.Equals(prefix, auraPrefix, StringComparison.OrdinalIgnoreCase)) continue;
                 recognized.Add(path);
                 if (!groups.ContainsKey(group)) groups[group] = new List<Frame>();
                 groups[group].Add(new Frame { path = path, number = number, format = format });
             }
+            if (action > 7 && groups.Count == 0 && !(GetFrames(target, action)?.Count > 0)) continue;
             if (action != 7 && groups.Count == 0) groups[-1] = new List<Frame>();
             if (action == 7)
             {
@@ -196,6 +207,10 @@ public static class CharacterAnimationImporter
                     while (target.skillSpriteList.Count <= row.skillIndex) target.skillSpriteList.Add(new List<Sprite>());
                     target.skillSpriteList[row.skillIndex] = frames;
                     break;
+                case 8: target.skillIdleSprites = frames; break;
+                case 9: target.skillOverSprites = frames; break;
+                case 10: target.deviceAuraSprites = frames; break;
+                case 11: target.deviceMemeAuraSprites = frames; break;
             }
         }
         ((ISerializationCallbackReceiver)target).OnBeforeSerialize();
@@ -252,6 +267,11 @@ public static class CharacterAnimationImporter
         format = Actions[action];
         string token = action == 1 ? "(?:move|run)" : Actions[action];
         string head = "^" + Regex.Escape(prefix) + token;
+        if (action == 10 || action == 11)
+        {
+            var aura = Regex.Match(name, head + @"(\d{4})$", RegexOptions.IgnoreCase);
+            return aura.Success && int.TryParse(aura.Groups[1].Value, out number);
+        }
         if (action == 7)
         {
             var ungrouped = Regex.Match(name, head + @"(\d{4})$", RegexOptions.IgnoreCase);
@@ -303,6 +323,10 @@ public static class CharacterAnimationImporter
             case 4: return target.dodgeSprite;
             case 5: return target.hitSprite;
             case 6: return target.deathSprites;
+            case 8: return target.skillIdleSprites;
+            case 9: return target.skillOverSprites;
+            case 10: return target.deviceAuraSprites;
+            case 11: return target.deviceMemeAuraSprites;
             default: return null;
         }
     }

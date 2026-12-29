@@ -29,6 +29,7 @@ public partial class BattleManager
             if (piece.unitAttrCenter == null) continue;
             restores.Add(piece.CaptureTurnState());
             if (piece is SceneBattleDevice device) restores.Add(device.CaptureDeviceTurnState());
+            if (piece.TryGetComponent<CommandAura>(out var command)) restores.Add(command.CaptureFocus());
         }
         restores.Add(CaptureStoryKills());
         restores.Add(speedQueue.CaptureTurnState());

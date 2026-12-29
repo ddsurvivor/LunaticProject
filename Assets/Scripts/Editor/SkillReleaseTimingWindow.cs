@@ -149,6 +149,16 @@ public class SkillReleaseTimingWindow : EditorWindow
             PieceDisplayState.Attack, PieceDisplayState.Shoot, PieceDisplayState.Dodge,
             PieceDisplayState.Hit, PieceDisplayState.Death };
         var names = new List<string> { "当前出手设置", "待机", "移动", "近战", "射击", "闪避", "受击", "死亡" };
+        if (targetDisplay?.skillIdleSprites?.Count > 0)
+        {
+            groups.Add(PieceDisplayState.SkillIdle);
+            names.Add("技能持续待机");
+        }
+        if (targetDisplay?.skillOverSprites?.Count > 0)
+        {
+            groups.Add(PieceDisplayState.SkillOver);
+            names.Add("技能结束 / 散热");
+        }
         int skillStart = groups.Count;
         for (int i = 0; i < (targetDisplay?.skillSpriteList?.Count ?? 0); i++)
         {
@@ -389,6 +399,8 @@ public class SkillReleaseTimingWindow : EditorWindow
         preview.meleeSprites = targetDisplay.meleeSprites;
         preview.rangeSprites = targetDisplay.rangeSprites;
         preview.skillSpriteList = targetDisplay.skillSpriteList;
+        preview.skillIdleSprites = targetDisplay.skillIdleSprites;
+        preview.skillOverSprites = targetDisplay.skillOverSprites;
         preview.releaseTimings = previewGroup.HasValue ? targetDisplay.releaseTimings : new List<ActionReleaseTiming> { JsonUtility.FromJson<ActionReleaseTiming>(JsonUtility.ToJson(draft)) };
     }
 

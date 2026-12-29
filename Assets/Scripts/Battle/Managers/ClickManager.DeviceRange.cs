@@ -9,13 +9,16 @@ public partial class ClickManager
     private void UpdateDeviceRangeInspection()
     {
         var battle = BattleScene.Ins?.BM;
-        var device = lastHoveredPiece as SceneBattleDevice;
+        var owner = lastHoveredPiece;
+        var device = owner as SceneBattleDevice;
+        var command = owner != null && device == null ? owner.GetComponent<CommandAura>() : null;
+        float radius = device != null ? device.radius : command != null ? command.Radius : 0f;
         if (battle == null || !battle.CanInspectEnemyTargets || GM.Ins.IsTransitioning || battle.HasCombatPresentation ||
             battle.BurstInputPending || battle.moveManager.IsMoving || _isDragging ||
             (_selectedPiece != null && (_selectedPiece.IsUsingSkill || _selectedPiece.isUsingOrder)) ||
-            device == null || !device.IsInitialized || !device.isActiveAndEnabled || device.isDead ||
-            device.gameObject.scene != gameObject.scene || device.radius <= 0 ||
-            float.IsNaN(device.radius) || float.IsInfinity(device.radius))
+            owner == null || !owner.isActiveAndEnabled || owner.gameObject.scene != gameObject.scene ||
+            (device != null ? !device.IsInitialized || device.isDead : command == null || !command.IsAvailable) ||
+            !(radius > 0f) || float.IsInfinity(radius))
         {
             HideDeviceRangeInspection();
             return;
@@ -26,16 +29,17 @@ public partial class ClickManager
             deviceRangeOutline.positionCount = DeviceRangeSegments + 1;
         }
         deviceRangeOutline.gameObject.SetActive(true);
-        var color = !device.IsOperational ? BattleRangeStyle.Unavailable :
-            device.isPlayerPiece ? BattleRangeStyle.Support : BattleRangeStyle.Attack;
+        bool operational = device != null ? device.IsOperational : command.IsOperational;
+        var color = !operational ? BattleRangeStyle.Unavailable :
+            owner.isPlayerPiece ? BattleRangeStyle.Support : BattleRangeStyle.Attack;
         deviceRangeOutline.startColor = deviceRangeOutline.endColor = color;
         // 直接读取装置判定半径，显示同高度截面；不占用技能范围或改变目标/效果。
-        var center = device.transform.position + Vector3.up * .08f;
-        BattleRangeStyle.ShowDisc(ref deviceDisc, transform, center, device.radius, color, true);
+        var center = owner.transform.position + Vector3.up * .08f;
+        BattleRangeStyle.ShowDisc(ref deviceDisc, transform, center, radius, color, true);
         for (int i = 0; i <= DeviceRangeSegments; i++)
         {
             float angle = i * Mathf.PI * 2 / DeviceRangeSegments;
-            deviceRangeOutline.SetPosition(i, center + device.radius * new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)));
+            deviceRangeOutline.SetPosition(i, center + radius * new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)));
         }
     }
 

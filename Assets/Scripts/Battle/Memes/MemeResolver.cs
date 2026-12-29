@@ -5,7 +5,8 @@ using System.Collections.Generic;
 public sealed class MemeActionContext
 {
     private readonly Dictionary<int, MemeSourceKind> sources = new();
-    private readonly HashSet<(int target, int meme)> attempted = new(); // 每个目标每种模因只判定一次。
+    private readonly Dictionary<(int target, int meme), bool> attempted = new(); // 同一词条只掷一次，值表示已生效或已排队传播。
+    internal List<(MemeEffectContext Effect, int Life)> PendingRelays; // 仅在本次行动出现指挥节点传播时分配。
     public bool IsReaction { get; }
     public BattleActionContext Action { get; private set; } // 预览及旧独立调用可以为空，不创建虚假行动。
     public IReadOnlyList<MemeSource> Sources { get; }
@@ -31,8 +32,22 @@ public sealed class MemeActionContext
         Sources = snapshot.AsReadOnly();
     }
 
-    internal bool TryMark(int target, int meme) => attempted.Add((target, meme));
-    internal bool HasAttempted(int target, int meme) => attempted.Contains((target, meme));
+    internal bool HasAttempted(int target, int meme) => attempted.ContainsKey((target, meme));
+
+    internal bool TryMark(int target, int meme)
+    {
+        if (HasAttempted(target, meme)) return false;
+        attempted.Add((target, meme), false);
+        return true;
+    }
+
+    // 先判定失败的直接目标仍可收到传播，已生效的词条不能重复施加。
+    internal bool TryClaimEffect(int target, int meme)
+    {
+        if (attempted.TryGetValue((target, meme), out bool applied) && applied) return false;
+        attempted[(target, meme)] = true;
+        return true;
+    }
 }
 
 /// <summary>仅执行模因规则，不访问场景、扣资源或施加效果；随机源由调用方注入。</summary>
@@ -75,7 +90,8 @@ public sealed class MemeResolver
         if (!action.TryMark(target.targetId, meme.id)) return MemeOutcome.AlreadyAttempted;
         int resistance = Math.Max(0, Math.Min(100, target.resistancePercent));
         if (Roll(resistance)) return MemeOutcome.Resisted;
-        return Roll(meme.chancePercent) ? MemeOutcome.Applied : MemeOutcome.ChanceFailed;
+        if (!Roll(meme.chancePercent)) return MemeOutcome.ChanceFailed;
+        return action.TryClaimEffect(target.targetId, meme.id) ? MemeOutcome.Applied : MemeOutcome.AlreadyAttempted;
     }
 
     internal MemeOutcome Preview(MemeDefinition meme, MemeTargetContext target, MemeActionContext action)

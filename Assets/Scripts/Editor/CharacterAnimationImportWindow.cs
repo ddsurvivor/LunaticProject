@@ -72,7 +72,18 @@ public class CharacterAnimationImportWindow : EditorWindow
         settings = EditorPrefs.HasKey(PreferenceKey)
             ? JsonUtility.FromJson<CharacterAnimationImporter.Settings>(EditorPrefs.GetString(PreferenceKey))
             : CharacterAnimationImporter.Infer(target);
-        if (settings.prefixOverrides == null || settings.prefixOverrides.Length != 8) settings.prefixOverrides = new string[8];
+        ResizeOverrides();
+    }
+
+    private void ResizeOverrides()
+    {
+        // 旧版偏好仅有八项。扩展时保留手工前缀，并从现有装置绑定补齐新增项。
+        int previous = settings.prefixOverrides?.Length ?? 0;
+        if (previous == CharacterAnimationImporter.Actions.Length) return;
+        Array.Resize(ref settings.prefixOverrides, CharacterAnimationImporter.Actions.Length);
+        var inferred = CharacterAnimationImporter.Infer(targetDisplay);
+        for (int i = previous; i < settings.prefixOverrides.Length; i++)
+            settings.prefixOverrides[i] = inferred.prefixOverrides[i];
     }
 
     private void Scan()
@@ -91,6 +102,7 @@ public class CharacterAnimationImportWindow : EditorWindow
         var next = (PieceDisplay)EditorGUILayout.ObjectField("目标棋子", targetDisplay, typeof(PieceDisplay), true);
         if (next != targetDisplay) SetTarget(next);
         if (targetDisplay == null || settings == null) return;
+        ResizeOverrides();
         EditorGUI.BeginChangeCheck();
         var folder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(settings.folder ?? "");
         var nextFolder = (DefaultAsset)EditorGUILayout.ObjectField("素材文件夹", folder, typeof(DefaultAsset), false);
@@ -99,7 +111,8 @@ public class CharacterAnimationImportWindow : EditorWindow
         settings.preserveIdle = EditorGUILayout.Toggle("保留原待机编排", settings.preserveIdle);
         showOverrides = EditorGUILayout.Foldout(showOverrides, "按动作覆盖前缀（移动同时识别 move / run）", true);
         if (showOverrides)
-            for (int i = 0; i < 8; i++) settings.prefixOverrides[i] = EditorGUILayout.TextField(CharacterAnimationImporter.Labels[i], settings.prefixOverrides[i]);
+            for (int i = 0; i < settings.prefixOverrides.Length; i++)
+                settings.prefixOverrides[i] = EditorGUILayout.TextField(CharacterAnimationImporter.Labels[i], settings.prefixOverrides[i]);
         if (EditorGUI.EndChangeCheck()) { plan = null; playing = false; message = null; }
         EditorGUILayout.BeginHorizontal();
         using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
@@ -153,8 +166,9 @@ public class CharacterAnimationImportWindow : EditorWindow
         var row = plan.rows[previewRow];
         if (row.frames.Count == 0) return;
         var states = new[] { PieceDisplayState.Idle, PieceDisplayState.Move, PieceDisplayState.Attack, PieceDisplayState.Shoot,
-            PieceDisplayState.Dodge, PieceDisplayState.Hit, PieceDisplayState.Death, PieceDisplayState.Skill };
-        var timing = targetDisplay.FindReleaseTiming(states[row.action], Mathf.Max(0, row.skillIndex), null);
+            PieceDisplayState.Dodge, PieceDisplayState.Hit, PieceDisplayState.Death, PieceDisplayState.Skill,
+            PieceDisplayState.SkillIdle, PieceDisplayState.SkillOver, PieceDisplayState.Idle, PieceDisplayState.Idle };
+        var timing = row.action >= 10 ? null : targetDisplay.FindReleaseTiming(states[row.action], Mathf.Max(0, row.skillIndex), null);
         var timeline = new PieceAnimationTimeline(row.frames.Count, timing?.frameDurations, states[row.action]);
         if (playing) previewFrame = timeline.GetFrame((float)(EditorApplication.timeSinceStartup - previewStart), true);
         previewFrame = Mathf.Clamp(previewFrame, 0, row.frames.Count - 1);

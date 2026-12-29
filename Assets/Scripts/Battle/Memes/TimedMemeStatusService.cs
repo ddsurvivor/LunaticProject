@@ -57,6 +57,9 @@ public sealed class TimedMemeStatusService
     public IReadOnlyList<TimedMemeStatus> GetStatuses(PieceController target) => target != null && states.TryGetValue(target, out var list)
         ? list.ToArray() : Array.Empty<TimedMemeStatus>();
 
+    /// <summary>只读查询本场生效中的精确模因，供装置范围表现逐帧读取，不分配状态副本。</summary>
+    public bool HasActiveStatus(PieceController target) => target != null && states.TryGetValue(target, out var list) && list.Count > 0;
+
     internal IMemeEffectHandler CreateHandler(string id) => new Handler(this, id);
 
     private sealed class Handler : IMemeEffectHandler
@@ -67,7 +70,7 @@ public sealed class TimedMemeStatusService
         public bool CanApply(MemeEffectContext context, MemeEffectDefinition effect) => context.Target != null &&
             !context.Target.isDead && context.Target.unitAttrCenter != null && effect.handlerId == id &&
             effect.durationTurns == Duration(id) && Mathf.Approximately(effect.magnitude, Magnitude(id));
-        public void Apply(MemeEffectContext context, MemeEffectDefinition effect) => owner.Apply(context, effect);
+        public void Apply(MemeEffectContext context, MemeEffectDefinition effect) => owner.Apply(context, effect, !context.IsRelay);
     }
 
     private static int Duration(string id) => id == CellHandler ? 5 : id == HeatHandler || id == InversionHandler ? 3 : 4;

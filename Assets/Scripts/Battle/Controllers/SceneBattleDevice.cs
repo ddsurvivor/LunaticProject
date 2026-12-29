@@ -7,7 +7,7 @@ using UnityEngine.Events;
 
 public enum SceneDeviceKind { MobileCommandCenter, SentryTower, MedicalStation }
 
-/// <summary>可直接摆放的独立装置；可被正式技能选中，移动指挥中心自主行动，装置均不计胜负与掉落。</summary>
+/// <summary>独立装置不参与胜负及掉落。只有带移动组件的指挥中心加入速度队列。</summary>
 public sealed class SceneBattleDevice : PieceController
 {
     public SceneDeviceKind kind;
@@ -25,7 +25,8 @@ public sealed class SceneBattleDevice : PieceController
     private bool initialPlayerFaction; // 初始友方医疗站也使用普通序列。
     [Header("指挥中心")]
     [Min(0)] public float commandMoveRange; // 每回合支援距离，固定指挥节点保持为零。
-    internal bool HasCommandTurn => kind == SceneDeviceKind.MobileCommandCenter && commandMoveRange > 0;
+    internal bool HasCommandTurn => kind == SceneDeviceKind.MobileCommandCenter && commandMoveRange > 0 && Movement != null;
+    internal bool SwitchedFaction => isPlayerPiece != initialPlayerFaction;
     [Min(0)] public float speedBonus = 1f;
     [Min(1)] public float hitMultiplier = 1.2f;
     [Range(0, 100)] public int criticalBonus = 5;
@@ -47,9 +48,8 @@ public sealed class SceneBattleDevice : PieceController
     public static readonly HashSet<SceneBattleDevice> Active = new();
     private readonly Dictionary<PieceController, Visit> visits = new();
     private static readonly Dictionary<PieceController, HealBudget> heals = new();
-    private PieceController focusTarget;
-    private int focusLife, focusStart, focusEnd, focusSequence;
-    private static int sequence;
+    internal MobileCommandMovement Movement { get; private set; }
+    private CommandAura command; // 仅指挥类装置提供光环和集火。
     private static readonly HashSet<BattleManager> alarmBattles = new();
     private bool destroying;
 
@@ -66,12 +66,18 @@ public sealed class SceneBattleDevice : PieceController
     public void InitializeDevice()
     {
         if (IsInitialized) return;
+        if (kind == SceneDeviceKind.MobileCommandCenter)
+        {
+            if (!TryGetComponent(out command)) command = gameObject.AddComponent<CommandAura>();
+            Movement = GetComponent<MobileCommandMovement>();
+        }
         initialPlayerFaction = isPlayerPiece;
         isPlayerPiece = false;
         Init(null, new PieceData
         {
             pieceName = displayName, maxHealth = Mathf.Max(1, health), speed = HasCommandTurn ? 10 : 0,
-            maxMovePoint = HasCommandTurn ? 1 : 0, moveRange = HasCommandTurn ? commandMoveRange : 0,
+            moveRange = HasCommandTurn ? commandMoveRange : 0,
+            maxMovePoint = HasCommandTurn ? Mathf.Max(1, GM.Ins.DM.gameConstSO.GetActionPointCost(ActionType.Move)) : 0,
             memeBodyType = MemeBodyType.Mechanical,
             _armorDic = new Dictionary<DamageType, int> { [DamageType.Melee] = kineticArmor,
                 [DamageType.Ranged] = thermalArmor, [DamageType.Electric] = sparkArmor }
@@ -79,50 +85,19 @@ public sealed class SceneBattleDevice : PieceController
         isPlayerPiece = initialPlayerFaction;
         cantControl = true;
         ableMove = HasCommandTurn;
+        Movement?.Initialize(this);
         IsInitialized = true;
-        visits.Clear(); focusTarget = null; AlarmRaised = false;
+        visits.Clear(); command?.ClearFocus(); AlarmRaised = false;
         Active.Add(this);
     }
 
-    /// <summary>每个自主回合向光环外的友军移动一次；没有安全落点时原地结束。</summary>
+    /// <summary>由速度调度器调用，跟随当前阵营，不能支援时直接交棒。</summary>
     internal void ExecuteCommandTurn(BattleManager battle)
     {
-        if (!TryPlanSupportMove(battle, out var destination)) return;
-        if (battle.moveManager.ExecuteMove(gameObject, () =>
-            {
-                if (this != null && !isDead) pieceDisplay?.ChangeDisplayState(PieceDisplayState.Idle);
-            }, destination) <= 0) return;
-        unitAttrCenter.SetMovePoint(0);
-        pieceDisplay?.ChangeDisplayState(PieceDisplayState.Move);
+        if (HasCommandTurn) Movement.TakeTurn(battle);
     }
 
-    private bool TryPlanSupportMove(BattleManager battle, out Vector3 destination)
-    {
-        destination = default;
-        if (!HasCommandTurn || !IsOperational || !ableMove || unitAttrCenter.CurMovePoint <= 0 ||
-            unitAttrCenter.GetBuffStacks(BuffType.Bind) != 0 || radius <= 0) return false;
-        var participants = battle.SpeedParticipants();
-        var origin = transform.position;
-        var allies = participants.Where(p => !(p is SceneBattleDevice) && BattleRelations.CanSupport(this, p))
-            .OrderBy(p => (p.transform.position - origin).sqrMagnitude).ToList();
-        int covered = allies.Count(p => Contains(p.transform.position));
-        foreach (var ally in allies)
-        {
-            var pos = ally.transform.position;
-            if (Contains(pos)) continue;
-            // 停在友军前方，避免与目标重叠或为追赶一人丢掉更多覆盖。
-            var goal = Vector3.MoveTowards(pos, origin, Mathf.Min(2f, radius * .8f));
-            if (!battle.moveManager.TryGetAIMoveDestination(gameObject, goal, unitAttrCenter.MoveRange,
-                    out var end, out _) ||
-                participants.Any(p => p != this && (p.transform.position - end).sqrMagnitude < 1.96f) ||
-                allies.Count(p => (p.transform.position - end).sqrMagnitude <= radius * radius) < covered) continue;
-            destination = end;
-            return true;
-        }
-        return false;
-    }
-
-    private void BindAuraFloors()
+    internal static void BindAuraFloors(SpriteRenderer aura)
     {
         // 地板为静态场景配置，只在创建范围层时读取一次，移动和换帧共用。
         const int capacity = 16; // 与 DeviceAura.shader 的地板数组一致。
@@ -131,7 +106,7 @@ public sealed class SceneBattleDevice : PieceController
         int count = 0;
         foreach (var floor in GameObject.FindGameObjectsWithTag("Ground"))
         {
-            if (floor.scene != gameObject.scene || !floor.TryGetComponent<Collider>(out var surface) ||
+            if (floor.scene != aura.gameObject.scene || !floor.TryGetComponent<Collider>(out var surface) ||
                 !surface.enabled || surface.isTrigger || Mathf.Abs(floor.transform.up.y) < .999f) continue;
             Bounds bounds;
             if (surface is BoxCollider box) bounds = new Bounds(box.center, box.size);
@@ -181,7 +156,7 @@ public sealed class SceneBattleDevice : PieceController
             aura.color = new Color(1f, 1f, 1f, .65f);
             aura.sortingLayerID = pieceDisplay.pieceSpriteRenderer.sortingLayerID;
             aura.sortingOrder = pieceDisplay.pieceSpriteRenderer.sortingOrder - 1;
-            BindAuraFloors();
+            BindAuraFloors(aura);
         }
 
         // 按序列统一的可见直径铺在脚下，抵消各帧轴心和装置缩放。
@@ -200,8 +175,12 @@ public sealed class SceneBattleDevice : PieceController
     private void LateUpdate()
     {
         var battle = BattleScene.Ins?.BM;
-        bool running = battle != null && battle.SpeedTurnsActive;
-        UpdateAura(running, running && !BattleScene.Ins.TM.IsPaused ? Time.deltaTime : 0);
+        // 指挥中心与杜伯安使用独立指挥层，避免叠播医疗站的通用范围层。
+        if (kind == SceneDeviceKind.MedicalStation)
+        {
+            bool running = battle != null && battle.SpeedTurnsActive;
+            UpdateAura(running, running && !BattleScene.Ins.TM.IsPaused ? Time.deltaTime : 0);
+        }
         if (!IsInitialized || isDead || battle == null || !battle.SpeedTurnsActive ||
             BattleScene.Ins.TM.IsPaused || GM.Ins.IsTransitioning) return;
         Active.Add(this);
@@ -236,7 +215,7 @@ public sealed class SceneBattleDevice : PieceController
         if (!IsInitialized || !isActiveAndEnabled || isDead || isPlayerPiece == playerFaction) return false;
         isPlayerPiece = playerFaction;
         RefreshDeviceIdle();
-        focusTarget = null;
+        command?.ClearFocus();
         visits.Clear();
         return true;
     }
@@ -252,11 +231,9 @@ public sealed class SceneBattleDevice : PieceController
         gameObject.scene == target.gameObject.scene && BattleRelations.CanSupport(this, target) && Contains(target.transform.position);
 
     /// <summary>同类装置不叠加，实时读取最强来源；离开、摧毁或电子干扰后不残留属性写入。</summary>
-    public static float SpeedBonus(PieceController target) => Commands(target).Select(d => d.speedBonus).DefaultIfEmpty(0).Max();
-    public static float HitMultiplier(PieceController target) => Commands(target).Select(d => d.hitMultiplier).DefaultIfEmpty(1).Max();
-    public static int CriticalBonus(PieceController target) => Commands(target).Select(d => d.criticalBonus).DefaultIfEmpty(0).Max();
-    private static IEnumerable<SceneBattleDevice> Commands(PieceController target) => Active.Where(d => d != null &&
-        d != target && d.kind == SceneDeviceKind.MobileCommandCenter && d.Supports(target));
+    public static float SpeedBonus(PieceController target) => CommandAura.SpeedBonus(target);
+    public static float HitMultiplier(PieceController target) => CommandAura.HitMultiplier(target);
+    public static int CriticalBonus(PieceController target) => CommandAura.CriticalBonus(target);
 
     /// <summary>正式技能效果完成后通知一次；电子干扰先落地，摧毁指挥中心不产生集火。</summary>
     public void NotifySkillHit(PieceController attacker, SkillPack skill)
@@ -266,26 +243,13 @@ public sealed class SceneBattleDevice : PieceController
             !BattleRelations.CanAttack(attacker, this)) return;
         if (battle.AppleTraining != null && battle.AppleTraining.Owns(this))
         { RaiseAlarm(); return; }
-        if (kind == SceneDeviceKind.MobileCommandCenter && IsOperational)
-        {
-            focusTarget = attacker; focusLife = attacker.BattleLifeVersion;
-            focusStart = battle.TunrNumber + 1; focusEnd = focusStart + Mathf.Max(1, focusRounds);
-            focusSequence = ++sequence;
-        }
+        command?.NotifyHit(attacker, battle);
         if (kind == SceneDeviceKind.SentryTower && unitAttrCenter.GetBuffStacks(BuffType.ElectronicInterference) == 0 &&
             unitAttrCenter.GetBuffStacks(BuffType.Stun) == 0 && !MemeState.Paralyzed) RaiseAlarm();
     }
 
     /// <summary>覆盖内同阵营敌人下个标准轮优先选择最近一次攻击者；死亡、复用、停机或轮次到期失效。</summary>
-    public static PieceController FocusTarget(EnemyController enemy)
-    {
-        var battle = BattleScene.Ins?.BM;
-        if (enemy == null || battle == null) return null;
-        return Commands(enemy).Where(d => d.focusTarget != null && !d.focusTarget.isDead &&
-            d.focusTarget.gameObject.activeInHierarchy && d.focusLife == d.focusTarget.BattleLifeVersion &&
-            battle.TunrNumber >= d.focusStart && battle.TunrNumber < d.focusEnd && BattleRelations.CanAttack(enemy, d.focusTarget))
-            .OrderByDescending(d => d.focusSequence).Select(d => d.focusTarget).FirstOrDefault();
-    }
+    public static PieceController FocusTarget(EnemyController enemy) => CommandAura.FocusTarget(enemy);
 
     private static HealBudget Budget(PieceController target)
     {
@@ -327,13 +291,12 @@ public sealed class SceneBattleDevice : PieceController
         }
     }
 
-    /// <summary>固定装置不进入行动队列，其状态在标准轮更替时沿用正式Buff结算和递减。</summary>
+    /// <summary>静态装置在标准轮更替时结算状态，移动中心已在个人回合结算。</summary>
     public static void OnWorldRound(BattleManager battle)
     {
         foreach (var device in Active.ToArray())
         {
-            if (device == null || !device.IsInitialized || device.isDead || device.gameObject.scene != battle.gameObject.scene) continue;
-            if (device.HasCommandTurn) continue; // 已在个人回合结算，避免重复扣时。
+            if (device == null || device.HasCommandTurn || !device.IsInitialized || device.isDead || device.gameObject.scene != battle.gameObject.scene) continue;
             battle.buffManager.ProcessBuffs(device.unitAttrCenter);
             battle.buffManager.ProcessBuffDurations(device.unitAttrCenter);
         }
@@ -381,14 +344,12 @@ public sealed class SceneBattleDevice : PieceController
     internal Action CaptureDeviceTurnState()
     {
         bool raised = AlarmRaised, dying = destroying;
-        var target = focusTarget; int life = focusLife, start = focusStart, end = focusEnd, order = focusSequence;
         var savedVisits = visits.ToDictionary(p => p.Key, p => new Visit { Life = p.Value.Life, Inside = p.Value.Inside, Position = p.Value.Position });
         return () =>
         {
-            AlarmRaised = raised; destroying = dying; focusTarget = target; focusLife = life;
-            focusStart = start; focusEnd = end; focusSequence = order; visits.Clear();
-            foreach (var pair in savedVisits) visits.Add(pair.Key, new Visit { Life = pair.Value.Life, Inside = pair.Value.Inside, Position = pair.Value.Position });
+            AlarmRaised = raised; destroying = dying; visits.Clear();
             RefreshDeviceIdle();
+            foreach (var pair in savedVisits) visits.Add(pair.Key, new Visit { Life = pair.Value.Life, Inside = pair.Value.Inside, Position = pair.Value.Position });
             if (isActiveAndEnabled) Active.Add(this);
         };
     }
@@ -399,9 +360,8 @@ public sealed class SceneBattleDevice : PieceController
     public override void Dead()
     {
         if (destroying) return;
-        destroying = true; focusTarget = null;
-        if (aura != null) aura.enabled = false;
-        if (TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var agent)) agent.enabled = false;
+        destroying = true; command?.ClearFocus();
+        Movement?.StopNavigation();
         foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
         if (!BattleScene.Ins.BM.TryDeferBurstEffect(this, CompleteDestruction)) CompleteDestruction();
     }
@@ -426,7 +386,7 @@ public sealed class SceneBattleDevice : PieceController
     protected override void OnDisable()
     {
         if (aura != null) aura.enabled = false;
-        base.OnDisable(); Active.Remove(this); focusTarget = null; visits.Clear();
+        base.OnDisable(); Active.Remove(this); command?.ClearFocus(); visits.Clear();
         if (Active.Count == 0) { heals.Clear(); alarmBattles.Clear(); }
     }
 

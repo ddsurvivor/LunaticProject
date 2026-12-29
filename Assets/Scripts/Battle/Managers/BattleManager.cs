@@ -98,6 +98,8 @@ public partial class BattleManager : MonoBehaviour
             turnCheckpoints.Clear();
             Training?.PrepareBattle(this);
             PlayerController.Init();
+            // 旧关卡可能把移动中心也列入敌人名单。装置自行初始化，避免读棋子 0、重复登记或骇入后卡住全灭判定。
+            AIController.pieces.RemoveAll(piece => piece is SceneBattleDevice && piece.TryGetComponent<MobileCommandMovement>(out _));
             AIController.Init();
             Training?.InitializeBattle();
             ApplySetting(GM.Ins.battleSetting); // 在完成所有棋子初始化以后，更新预设
@@ -213,7 +215,7 @@ public partial class BattleManager : MonoBehaviour
             if (!settlement.CanApplyEffects) continue;
 
             // 每目标只在整次伤害结算后触发一次，未命中、屏障和致死目标不会获得新状态。
-            memeService.ResolveTarget(attacker, target, skillPack, checkResult, memeAction);
+            memeService.ResolveTarget(attacker, target, skillPack, checkResult, memeAction, deferRelay: true);
 
             // 处理buff
             foreach (var buffPack in skillPack.buffPacks)
@@ -230,6 +232,7 @@ public partial class BattleManager : MonoBehaviour
             ApplyAddEffect(skillPack, attacker, target, targetPos, actualHealthLoss);
             if (skillPack.hackDevice && target is SceneBattleDevice hacked) hacked.SetFaction(true);
             if (settlement.HitAttack && target is SceneBattleDevice device) device.NotifySkillHit(attacker, skillPack);
+            else if (settlement.HitAttack && target.TryGetComponent<CommandAura>(out var command)) command.NotifyHit(attacker, this);
             if (skillPack.memeCureTags != MemeCureTag.None) timedMemeStatuses.TryCure(target, skillPack.memeCureTags);
             if (BattleActionContext.Current.IsBurst && !skillPack.hackDevice) // 沿用本次行动聚能归属，骇入不造成伤害或位移。
             {
@@ -251,6 +254,8 @@ public partial class BattleManager : MonoBehaviour
             // 排队到击退落点与碰撞结算后再判定夹击。
             if (!skillPack.hackDevice) CheckFlankAttack(attacker, target);
         }
+        // 所有直接伤害完成后再转发，避免同一范围攻击立即解除刚传播的行为词条。
+        memeService.FlushRelays(memeAction);
 
         foreach (var buffPack in skillPack.buffPacks)
         {

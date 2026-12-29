@@ -23,6 +23,10 @@ public class PieceDisplay : SerializedMonoBehaviour
     public List<Sprite> deathSprites;
     [OdinSerialize]
     public List<List<Sprite>> skillSpriteList = new();
+    [LabelText("技能持续待机")] public List<Sprite> skillIdleSprites = new();
+    [LabelText("技能结束 / 散热")] public List<Sprite> skillOverSprites = new();
+    [LabelText("装置范围 / 常态")] public List<Sprite> deviceAuraSprites = new();
+    [LabelText("装置范围 / 模因")] public List<Sprite> deviceMemeAuraSprites = new();
     [LabelText("出手时机覆盖")] public List<ActionReleaseTiming> releaseTimings = new();
 
     // 每次播放独立持有进度和回调，旧播放不能完成新动作。
@@ -47,6 +51,8 @@ public class PieceDisplay : SerializedMonoBehaviour
     private bool dodgeOffset;
     private int dodgeStartFrame; // 避免发起闪避当帧再次消耗整帧时间。
     private float dodgeDistance; // 仅移动显示层，按图宽限制闪身幅度。
+    private bool sustainedSkill; // 持续技能只替换待机，不抢占施放、移动或受击。
+    private bool pendingSkillEnd; // 同次破盾的溢出伤害可先触发受击，之后仍需散热。
     private bool pendingReaction;
     private PieceDisplayState pendingReactionState;
     private bool pendingReactionReturns;
@@ -60,6 +66,7 @@ public class PieceDisplay : SerializedMonoBehaviour
     /// <summary>棋子初始化时停止上一生命的动画及淡出，恢复首次初始化的精灵透明度。</summary>
     public void ResetForReuse()
     {
+        sustainedSkill = pendingSkillEnd = false;
         idleOverride = null;
         StopAnimation();
         if (pieceSpriteRenderer == null) return;
@@ -69,6 +76,16 @@ public class PieceDisplay : SerializedMonoBehaviour
         pieceSpriteRenderer.DOKill();
         color.a = initialOpacity;
         pieceSpriteRenderer.color = color;
+    }
+
+    /// <summary>由持续技能的实际生效、结束和离场驱动。待机循环不占行动锁，正常结束才播放收尾。</summary>
+    internal void SetSustainedSkill(bool active, bool playEnd = false)
+    {
+        sustainedSkill = active && skillIdleSprites?.Any(frame => frame != null) == true;
+        pendingSkillEnd = !active && playEnd && skillOverSprites?.Any(frame => frame != null) == true;
+        if (!isActiveAndEnabled || BurstFrozen || WorldPaused || IsPlayingOneShot) return;
+        if (pendingSkillEnd || state == PieceDisplayState.Idle || state == PieceDisplayState.SkillIdle)
+            ChangeDisplayState(PieceDisplayState.Idle);
     }
 
     /// <summary>
@@ -92,6 +109,11 @@ public class PieceDisplay : SerializedMonoBehaviour
             }
             // 同一帧的多种伤害包只启动一次受击，不反复从第一帧播放。
             if ((next == PieceDisplayState.Hit || next == PieceDisplayState.Dodge) && state == next) return;
+        }
+        if (next == PieceDisplayState.Idle)
+        {
+            if (pendingSkillEnd) { next = PieceDisplayState.SkillOver; back = true; }
+            else if (sustainedSkill) next = PieceDisplayState.SkillIdle;
         }
         StartPlayback(next, GetFrames(next, index), back || duration > 0f, finish, null, duration, GetTimeline(next, index));
     }
@@ -121,6 +143,8 @@ public class PieceDisplay : SerializedMonoBehaviour
                 return idle == null ? null : new List<Sprite>(1) { idle };
             case PieceDisplayState.Hit: return hitSprite;
             case PieceDisplayState.Death: return deathSprites;
+            case PieceDisplayState.SkillIdle: return skillIdleSprites;
+            case PieceDisplayState.SkillOver: return skillOverSprites;
             case PieceDisplayState.Skill:
                 return skillSpriteList != null && index >= 0 && index < skillSpriteList.Count
                     ? skillSpriteList[index] : null;
@@ -158,12 +182,13 @@ public class PieceDisplay : SerializedMonoBehaviour
         UnityAction finish, UnityAction release, float duration, PieceAnimationTimeline timeline = null)
     {
         StopAnimation();
+        if (next == PieceDisplayState.Death) sustainedSkill = pendingSkillEnd = false;
         state = next;
         playback = new Playback
         {
             Frames = frames, FrameDuration = BattleAnimationSettings.FrameDuration(next),
             Timeline = timeline ?? new PieceAnimationTimeline(frames?.Count ?? 0, null, next),
-            Loop = next == PieceDisplayState.Idle || next == PieceDisplayState.Move,
+            Loop = next == PieceDisplayState.Idle || next == PieceDisplayState.Move || next == PieceDisplayState.SkillIdle,
             ReturnToIdle = back, Finish = finish, Release = release, Duration = duration
         };
         if (pieceSpriteRenderer != null && frames != null && frames.Count > 0 && frames[0] != null)
@@ -244,6 +269,7 @@ public class PieceDisplay : SerializedMonoBehaviour
             (current.Loop && current.Duration > 0f && current.Elapsed >= current.Duration);
         if (!finished) return;
         current.IsDone = true;
+        if (state == PieceDisplayState.SkillOver) pendingSkillEnd = false;
         RestoreDodgePosition();
         playback = null;
         bool reaction = pendingReaction;
@@ -308,6 +334,7 @@ public class PieceDisplay : SerializedMonoBehaviour
     private void OnDisable()
     {
         WorldPaused = false;
+        sustainedSkill = pendingSkillEnd = false;
         StopAnimation();
     }
 
@@ -392,5 +419,7 @@ public enum PieceDisplayState
     Hit,
     Death,
     TrueDeath,
-    Skill
+    Skill,
+    SkillIdle,
+    SkillOver
 }

@@ -10,9 +10,10 @@ public readonly struct MemeEffectContext
     public MemeSourceKind Sources { get; }
     /// <summary>真实效果的显式行动来源；预览为空，处理器不必依赖调用时的全局作用域。</summary>
     public BattleActionContext Action { get; }
+    public bool IsRelay { get; } // 节点传播只投递效果，不再次触发范围传播。
     public MemeEffectContext(PieceController actor, PieceController target, MemeDefinition meme, MemeSourceKind sources,
-        BattleActionContext action = null)
-    { Actor = actor; Target = target; Meme = meme; Sources = sources; Action = action; }
+        BattleActionContext action = null, bool isRelay = false)
+    { Actor = actor; Target = target; Meme = meme; Sources = sources; Action = action; IsRelay = isRelay; }
 }
 
 /// <summary>自定义模因效果入口；CanApply 必须只读，Apply 不得重新判定词条概率。</summary>
@@ -73,11 +74,31 @@ public sealed class MemeService
         return new MemeActionContext(sources, isReaction, isPreview ? null : new BattleActionContext(actor, skill, isReaction));
     }
 
-    /// <summary>在一次已命中或已完成支援的目标结算后调用；死亡目标不再接收新状态。</summary>
+    /// <summary>已命中或已完成支援的目标结算。多目标攻击可推迟节点传播，最后统一调用 FlushRelays。</summary>
     public IReadOnlyList<MemeAttempt> ResolveTarget(PieceController actor, PieceController target, SkillPack skill,
-        CheckResult check, MemeActionContext action)
+        CheckResult check, MemeActionContext action, bool deferRelay = false)
     {
-        return ProcessTarget(actor, target, skill, check, action, false);
+        var attempts = ProcessTarget(actor, target, skill, check, action, false);
+        if (!deferRelay) FlushRelays(action);
+        return attempts;
+    }
+
+    /// <summary>同一技能的直接伤害全部完成后再传播，避免后结算的伤害立刻解除刚传递的暴力或逆转。</summary>
+    public void FlushRelays(MemeActionContext action)
+    {
+        var pending = action?.PendingRelays;
+        if (pending == null) return;
+        action.PendingRelays = null;
+        foreach (var entry in pending)
+        {
+            var context = entry.Effect;
+            var target = context.Target;
+            // 范围以命中时为准，死亡、换阵营或重建的对象不接收旧生命的效果。
+            if (!BattleManager.IsSpeedParticipant(target) || target.isPlayerPiece ||
+                target.BattleLifeVersion != entry.Life) continue;
+            ApplyEffects(context);
+            AttemptResolved?.Invoke(context, new MemeAttempt(context.Meme.id, context.Sources, MemeOutcome.Applied, 100f));
+        }
     }
 
     /// <summary>只读列出目标门槛、免疫和触发概率；概率以技能成功命中或支援完成为前提。</summary>
@@ -125,7 +146,11 @@ public sealed class MemeService
             if (!preview && outcome == MemeOutcome.Eligible)
             {
                 outcome = resolver.Resolve(meme, targetContext, action);
-                if (outcome == MemeOutcome.Applied) ApplyEffects(context);
+                if (outcome == MemeOutcome.Applied)
+                {
+                    QueueCommandRelay(context, skill, check, action);
+                    ApplyEffects(context);
+                }
             }
             int chance = meme == null ? 0 : Math.Max(0, Math.Min(100, meme.chancePercent));
             int resistance = Math.Max(0, Math.Min(100, targetContext.resistancePercent));
@@ -135,6 +160,28 @@ public sealed class MemeService
             if (actor.isDead || target.isDead) break;
         }
         return attempts.AsReadOnly();
+    }
+
+    private void QueueCommandRelay(MemeEffectContext source, SkillPack skill, CheckResult check, MemeActionContext action)
+    {
+        if (!source.Actor.isPlayerPiece || source.Target.isPlayerPiece ||
+            !source.Target.TryGetComponent(out CommandAura aura) || !aura.RelaysMemes) return;
+
+        // 在麻痹、阵营逆转或击退改变节点状态前快照范围。仅本次传递开放跨身体类型资格。
+        var meme = source.Meme;
+        foreach (var target in battle.SpeedParticipants())
+        {
+            if (target == source.Target || target.isPlayerPiece || target.gameObject.scene != source.Target.gameObject.scene ||
+                !aura.Contains(target.transform.position)) continue;
+            var candidate = BuildTarget(source.Actor, target, skill, check, meme.id);
+            candidate.networkLinked = true;
+            // 沿用标签和完全免疫门槛，已成功的词条不再重掷。
+            if (resolver.Evaluate(meme, candidate, action.IsReaction) != MemeOutcome.Eligible) continue;
+            var relay = new MemeEffectContext(source.Actor, target, meme, source.Sources, source.Action, isRelay: true);
+            if (!CanApply(relay) || !action.TryClaimEffect(candidate.targetId, meme.id)) continue;
+            action.PendingRelays ??= new();
+            action.PendingRelays.Add((relay, target.BattleLifeVersion));
+        }
     }
 
     private static MemeTargetContext BuildTarget(PieceController actor, PieceController target, SkillPack skill, CheckResult check, int id)
