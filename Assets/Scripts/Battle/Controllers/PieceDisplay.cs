@@ -40,6 +40,7 @@ public class PieceDisplay : SerializedMonoBehaviour
 
     public const float FramesPerSecond = 12f; // 兼容旧调用的技能默认帧率，实际播放读取全局配置。
     public const float FrameDuration = 1f / FramesPerSecond;
+    private List<Sprite> idleOverride; // 仅当前实例，动作结束后按装置状态回待机。
     private Playback playback;
     private PieceDisplayState state;
     private Vector3 dodgeOrigin; // 闪避位移前的位置，结束或中断时必须恢复。
@@ -59,6 +60,7 @@ public class PieceDisplay : SerializedMonoBehaviour
     /// <summary>棋子初始化时停止上一生命的动画及淡出，恢复首次初始化的精灵透明度。</summary>
     public void ResetForReuse()
     {
+        idleOverride = null;
         StopAnimation();
         if (pieceSpriteRenderer == null) return;
         var color = pieceSpriteRenderer.color;
@@ -107,14 +109,14 @@ public class PieceDisplay : SerializedMonoBehaviour
     {
         switch (next)
         {
-            case PieceDisplayState.Idle: return idleSprite;
+            case PieceDisplayState.Idle: return idleOverride ?? idleSprite;
             case PieceDisplayState.Move: return moveSprite;
             case PieceDisplayState.Attack: return meleeSprites;
             case PieceDisplayState.Shoot: return rangeSprites;
             case PieceDisplayState.Dodge:
                 if (dodgeSprite != null && dodgeSprite.Any(sprite => sprite != null)) return dodgeSprite;
                 // 缺图时只借用一张有效待机帧，避免整个待机循环占用受击等待时间。
-                var idle = idleSprite?.FirstOrDefault(sprite => sprite != null);
+                var idle = GetFrames(PieceDisplayState.Idle)?.FirstOrDefault(sprite => sprite != null);
                 if (idle == null && pieceSpriteRenderer != null) idle = pieceSpriteRenderer.sprite;
                 return idle == null ? null : new List<Sprite>(1) { idle };
             case PieceDisplayState.Hit: return hitSprite;
@@ -178,6 +180,17 @@ public class PieceDisplay : SerializedMonoBehaviour
         return playback;
     }
 
+    /// <summary>单独切换待机时保留当前动作。指定过渡序列时立即接管播放，结束后进入新待机。</summary>
+    internal void SetStateIdle(List<Sprite> frames, List<Sprite> transition = null)
+    {
+        idleOverride = frames?.Count > 0 ? frames : null;
+        if (BurstFrozen || WorldPaused || state == PieceDisplayState.Death) return;
+        if (transition?.Count > 0)
+            StartPlayback(PieceDisplayState.Skill, transition, true, null, null, -1f);
+        else if (state == PieceDisplayState.Idle && playback?.Frames != GetFrames(PieceDisplayState.Idle))
+            ChangeDisplayState(PieceDisplayState.Idle);
+    }
+
     private void Update()
     {
         // 新启用或新生成的棋子在第一次推进前补登记。
@@ -198,6 +211,9 @@ public class PieceDisplay : SerializedMonoBehaviour
     public void AdvancePlayback(float deltaTime)
     {
         if (BurstFrozen || WorldPaused) return;
+        // 聚能暂停时可能换边，解冻前保持原画面。
+        if (state == PieceDisplayState.Idle && playback != null && playback.Frames != GetFrames(state))
+            ChangeDisplayState(state);
         var current = playback;
         if (current == null || current.IsDone || deltaTime <= 0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
         current.Elapsed += deltaTime;

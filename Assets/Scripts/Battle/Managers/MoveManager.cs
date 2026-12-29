@@ -51,8 +51,11 @@ public class MoveManager : MonoBehaviour
             FinishMovement();
             return;
         }
-        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDestinationDistance() &&
-            (!agent.hasPath || agent.velocity.sqrMagnitude <= 2f))
+        // 指挥中心的光环随位置实时结算，等导航停稳再交棒，避免回合结束后覆盖范围漂移。
+        bool command = movementAudioPiece is SceneBattleDevice device && device.HasCommandTurn;
+        float tolerance = command ? agent.stoppingDistance + .001f : agent.stoppingDestinationDistance();
+        if (!agent.pathPending && agent.remainingDistance <= tolerance &&
+            (!agent.hasPath || agent.velocity.sqrMagnitude <= (command ? .0001f : 2f)))
         {
             FinishMovement(true);
             return;

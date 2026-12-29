@@ -42,7 +42,8 @@ public partial class BattleManager
 
     /// <summary>判断棋子能否参与速度调度；排除死亡、未激活及尚未唤醒的敌人。</summary>
     public static bool IsSpeedParticipant(PieceController piece) => piece != null &&
-        piece.gameObject.activeInHierarchy && !(piece is SceneBattleDevice) && piece.unitAttrCenter != null && !piece.isDead &&
+        piece.gameObject.activeInHierarchy && (!(piece is SceneBattleDevice device) ||
+        (device.HasCommandTurn && device.IsInitialized && device.isActiveAndEnabled)) && piece.unitAttrCenter != null && !piece.isDead &&
         (!(piece is EnemyController enemy) || enemy.isActived);
 
     /// <summary>收集当前有效参战者；按双方交错顺序注册，作为同刻满条时的稳定排序依据。</summary>
@@ -56,6 +57,8 @@ public partial class BattleManager
             if (i < AIController.pieces.Count) result.Add(AIController.pieces[i]);
         }
         result.AddRange(summonPieces);
+        result.AddRange(SceneBattleDevice.Active.Where(d => d != null && d.HasCommandTurn &&
+            d.gameObject.scene == gameObject.scene).OrderBy(d => d.GetInstanceID()));
         return result.Where(IsSpeedParticipant).Distinct().ToList();
     }
 
@@ -144,6 +147,11 @@ public partial class BattleManager
                     PlayerController.BeginPieceTurn(next);
                     Training?.OnPieceTurnStarted(next);
                     BattleScene.Ins.CM.SelectActivePiece(next);
+                }
+                else if (next is SceneBattleDevice device)
+                {
+                    device.ExecuteCommandTurn(this);
+                    finishPieceTurn = true;
                 }
                 else if (next is EnemyController enemy) AIController.BeginEnemyPieceTurn(enemy);
                 else if (!next.cantControl && !BattleRelations.IsBehaviorControlled(next) && next.unitAttrCenter.CurMovePoint > 0)

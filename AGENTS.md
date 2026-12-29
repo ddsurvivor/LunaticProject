@@ -2,7 +2,7 @@
 
 后续改动统一在 `dev` 分支推进。
 
-每次开发或修复开始前和收尾时执行 [GitHub Desktop 提交检查](.agents/skills/github-desktop-check/SKILL.md)。开工先 Fetch，前后均评估并起草提交说明。默认不提交、不推送。
+每次开发或修复开始前和收尾时执行 [GitHub Desktop 提交检查](.agents/skills/github-desktop-check/SKILL.md)。开工 Fetch 一次，发现远端 dev 有新推送时，先保护本地修改、拉取更新、解决并核验冲突，再开始开发。没有新推送迹象时不反复调用 Git。前后均评估并起草提交说明。默认不提交、不推送。
 
 # Agent 同步与改动标记
 

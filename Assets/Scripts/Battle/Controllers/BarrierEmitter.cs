@@ -7,6 +7,7 @@ public sealed class BarrierEmitter : MonoBehaviour
     [Min(0)] public float radius = 8;
     [Min(1)] public int durability = 40;
     [SerializeField] private RangeBarrier barrierPrefab;
+    [SerializeField] private System.Collections.Generic.List<Sprite> shieldIdle, shieldBreak;
     private RangeBarrier current;
     private int life = -1;
     private int shutdownLife = -1; // 破盾停机只属于当前生命，复用后不保留。
@@ -32,6 +33,13 @@ public sealed class BarrierEmitter : MonoBehaviour
         shutdownLife = Owner.BattleLifeVersion;
         shutdownState = Owner.unitAttrCenter.buffStates.Find(state => state.buffType == BuffType.Stun);
         Owner.InterruptForShutdown();
+        if (!battle.TryDeferBurstEffect(Owner, PlayShieldBreak)) PlayShieldBreak();
+    }
+
+    private void PlayShieldBreak()
+    {
+        if (IsCurrentLife && !Owner.isDead && !HasBarrier)
+            Owner.pieceDisplay?.SetStateIdle(null, shieldBreak);
     }
 
     /// <summary>技能菜单、扣费与AI共用施放门槛，不创建实体或扣资源。</summary>
@@ -46,10 +54,20 @@ public sealed class BarrierEmitter : MonoBehaviour
         life = Owner.BattleLifeVersion;
         current = Instantiate(barrierPrefab);
         current.Initialize(this);
+        Owner.pieceDisplay?.SetStateIdle(shieldIdle);
         return true;
     }
 
-    private void LateUpdate() { if (current != null && (!BattleManager.IsSpeedParticipant(Owner) || life != Owner.BattleLifeVersion)) Clear(); }
-    private void Clear() { if (current != null) current.Dismiss(); current = null; }
+    private void LateUpdate()
+    {
+        if (!ReferenceEquals(current, null) && !HasBarrier) Clear();
+    }
+
+    private void Clear()
+    {
+        if (current != null) current.Dismiss();
+        if (!ReferenceEquals(current, null) && IsCurrentLife) Owner.pieceDisplay?.SetStateIdle(null);
+        current = null;
+    }
     private void OnDisable() => Clear();
 }
