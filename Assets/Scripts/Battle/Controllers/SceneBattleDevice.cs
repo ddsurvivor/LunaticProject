@@ -15,6 +15,9 @@ public sealed class SceneBattleDevice : PieceController
     [Min(1)] public int health = 65;
     [Min(0)] public int kineticArmor = 10, thermalArmor = 10, sparkArmor;
     public string displayName = "移动指挥中心";
+    [Header("单体瞄准")]
+    [SerializeField] private Transform targetAnchor; // 精灵基座在地面的投影，不移动实体或光环中心。
+    [SerializeField, Min(.01f)] private float targetRadius = 2.236f; // INST3 基座宽 301 px × 0.4 / 35 PPU × 1.3，再除以 2。
     [Header("本体待机与报警")]
     [SerializeField] private List<Sprite> hackedIdle, alarmStart, alarmIdle;
     [Header("范围待机")]
@@ -97,6 +100,32 @@ public sealed class SceneBattleDevice : PieceController
         if (HasCommandTurn) Movement.TakeTurn(battle);
     }
 
+    // 将平面网格的每个三角形转成世界 XZ 到重心坐标的两行变换，保留二楼拐角内的空地。
+    private static int BindFloorTriangles(MeshCollider surface, Vector4[] xs, Vector4[] zs, int start, int budget)
+    {
+        var mesh = surface.sharedMesh;
+        if (!mesh.isReadable || mesh.subMeshCount != 1 || mesh.GetTopology(0) != MeshTopology.Triangles ||
+            mesh.GetIndexCount(0) > budget * 3 || surface.bounds.size.y > .01f) return 0;
+
+        var vertices = mesh.vertices;
+        var indices = mesh.triangles;
+        var t = surface.transform;
+        int count = 0;
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            var a = t.TransformPoint(vertices[indices[i]]);
+            var b = t.TransformPoint(vertices[indices[i + 1]]) - a;
+            var c = t.TransformPoint(vertices[indices[i + 2]]) - a;
+            float det = b.x * c.z - b.z * c.x;
+            if (Mathf.Abs(det) < .00001f) continue;
+            xs[start + count] = new Vector4(c.z / det, -c.x / det, (c.x * a.z - c.z * a.x) / det, a.y);
+            zs[start + count] = new Vector4(-b.z / det, b.x / det, (b.z * a.x - b.x * a.z) / det, 1);
+            count++;
+        }
+        return count;
+    }
+
+    /// <summary>为装置粒子绑定静态地板，裁去地板外和被上层挡住的部分。</summary>
     internal static void BindAuraFloors(SpriteRenderer aura)
     {
         // 地板为静态场景配置，只在创建范围层时读取一次，移动和换帧共用。
@@ -104,13 +133,25 @@ public sealed class SceneBattleDevice : PieceController
         var xs = new Vector4[capacity];
         var zs = new Vector4[capacity];
         int count = 0;
-        foreach (var floor in GameObject.FindGameObjectsWithTag("Ground"))
+        var floors = GameObject.FindGameObjectsWithTag("Ground");
+        int spare = capacity - floors.Length; // 先为其它地板各留一个矩形槽。
+        foreach (var floor in floors)
         {
             if (floor.scene != aura.gameObject.scene || !floor.TryGetComponent<Collider>(out var surface) ||
                 !surface.enabled || surface.isTrigger || Mathf.Abs(floor.transform.up.y) < .999f) continue;
             Bounds bounds;
             if (surface is BoxCollider box) bounds = new Bounds(box.center, box.size);
-            else if (surface is MeshCollider mesh && mesh.sharedMesh != null) bounds = mesh.sharedMesh.bounds;
+            else if (surface is MeshCollider mesh && mesh.sharedMesh != null)
+            {
+                int triangles = BindFloorTriangles(mesh, xs, zs, count, spare + 1);
+                if (triangles > 0)
+                {
+                    count += triangles;
+                    spare -= triangles - 1;
+                    continue;
+                }
+                bounds = mesh.sharedMesh.bounds;
+            }
             else continue;
             if (bounds.extents.x <= 0 || bounds.extents.z <= 0) continue;
             if (count == capacity) return;
@@ -172,10 +213,38 @@ public sealed class SceneBattleDevice : PieceController
         aura.enabled = true;
     }
 
+    /// <summary>用鼠标射线拾取可见装置底圈，前方地板遮住的圈不响应。底圈不参与物理碰撞或攻击距离计算。</summary>
+    internal static SceneBattleDevice PickTargetAnchor(Ray ray, float maxDistance,
+        PieceController caster = null, SkillPack skill = null)
+    {
+        SceneBattleDevice nearest = null;
+        float bestOffset = float.PositiveInfinity;
+        foreach (var device in Active)
+        {
+            if (device == null || !device.IsInitialized || device.isDead || device.destroying ||
+                device.factionDisc == null || !device.factionDisc.enabled || !device.factionDisc.gameObject.activeInHierarchy) continue;
+
+            // 直接使用绘制圆心，按地面圆判定，避免斜视相机下用屏幕圆误选。
+            var center = device.factionDisc.transform.position;
+            var plane = new Plane(Vector3.up, center);
+            if (!plane.Raycast(ray, out float distance) || distance > maxDistance) continue;
+            // 同层底圈重叠时选更靠近准星的圆心，不依赖装置注册顺序。
+            float offset = (ray.GetPoint(distance) - center).sqrMagnitude;
+            if (offset > device.targetRadius * device.targetRadius || offset >= bestOffset) continue;
+            if (caster != null && (!SkillTargeting.IsValid(caster, device, skill) ||
+                !BattleRangeRules.CanReach(caster, skill, caster.transform.position, device))) continue;
+            nearest = device;
+            bestOffset = offset;
+        }
+        return nearest;
+    }
+
     private void LateUpdate()
     {
+        // 装置独立处理 LateUpdate，暂停和非行动阶段也需同步底圈显隐及阵营。
+        if (IsInitialized) RefreshOutline(targetAnchor, targetRadius);
         var battle = BattleScene.Ins?.BM;
-        // 指挥中心与杜伯安使用独立指挥层，避免叠播医疗站的通用范围层。
+        // 固定节点、移动指挥中心与杜伯安使用独立指挥层，避免叠播医疗站的通用范围层。
         if (kind == SceneDeviceKind.MedicalStation)
         {
             bool running = battle != null && battle.SpeedTurnsActive;

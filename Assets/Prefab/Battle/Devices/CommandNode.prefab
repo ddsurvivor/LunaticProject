@@ -45,6 +45,8 @@ GameObject:
   - component: {fileID: 8714280836892253348}
   - component: {fileID: 1142742193025855424}
   - component: {fileID: 1140000000000000001}
+  - component: {fileID: 90364970135092001}
+  - component: {fileID: 90364970135092002}
   m_Layer: 11
   m_Name: CommandNode
   m_TagString: Piece
@@ -66,6 +68,7 @@ Transform:
   m_Children:
   - {fileID: 1958731006809519603}
   - {fileID: 1715529848430278862}
+  - {fileID: 6569148793642110082}
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -277,6 +280,8 @@ MonoBehaviour:
   thermalArmor: 10
   sparkArmor: 0
   displayName: "\u6307\u6325\u8282\u70B9"
+  targetAnchor: {fileID: 6569148793642110082}
+  targetRadius: 2.236
   speedBonus: 1
   hitMultiplier: 1.2
   criticalBonus: 0
@@ -583,6 +588,20 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 6d25d2a5962ddb44d8ba13886871ab23, type: 3}
   - {fileID: 21300000, guid: 7a5d6d9c9521f6d40bcb600105c48ec1, type: 3}
   - {fileID: 21300000, guid: 02c26a73e87cc91439301c9a1c6fcdeb, type: 3}
+  deviceAuraSprites:
+  - {fileID: 21300000, guid: 3038240804d417b4cbc31d2ee4829702, type: 3}
+  - {fileID: 21300000, guid: 27ea1f3eef41a8248944185e44b2f53f, type: 3}
+  - {fileID: 21300000, guid: c6893953d6736134193a37883933ff71, type: 3}
+  - {fileID: 21300000, guid: 1027f60b9d338984ca508c9ab54db0e7, type: 3}
+  - {fileID: 21300000, guid: a4a5074217c6b9147b2fc28fd773dadf, type: 3}
+  - {fileID: 21300000, guid: 9526c3a69bcbfb9439ee3f17aa2cf5e5, type: 3}
+  deviceMemeAuraSprites:
+  - {fileID: 21300000, guid: c3aa20ae40131af4eb81210cd26ddbbc, type: 3}
+  - {fileID: 21300000, guid: 34e8c69b5469c554f97b7ca2b807fc69, type: 3}
+  - {fileID: 21300000, guid: c290af0e6bb15f34e831e17c7d5af621, type: 3}
+  - {fileID: 21300000, guid: ea96787de7bfa3a45b3aff2648a24b21, type: 3}
+  - {fileID: 21300000, guid: 60676d49b645f6d488a5010062a6edb5, type: 3}
+  - {fileID: 21300000, guid: ab69941f61fcfda49a49d9544a89383b, type: 3}
   releaseTimings: []
 --- !u!212 &1774245200130383702
 SpriteRenderer:
@@ -636,3 +655,59 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 1
+--- !u!114 &90364970135092001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4505383627652482215}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0273ceda3594aa09023748dc5469109, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  nodeRadius: 30
+--- !u!114 &90364970135092002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4505383627652482215}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3855d91e5a7d4218b0be09580e7b442b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+--- !u!1 &6569148793642110081
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6569148793642110082}
+  m_Layer: 0
+  m_Name: TargetAnchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6569148793642110082
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6569148793642110081}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 4.03, y: 0, z: -4.07}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2470508205945778545}
+  m_RootOrder: 2
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

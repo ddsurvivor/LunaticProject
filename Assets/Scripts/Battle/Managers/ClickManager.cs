@@ -140,18 +140,22 @@ public partial class ClickManager : MonoBehaviour
     private PieceController FindPieceUnderPointer()
     {
         if (Camera.main == null) return null;
-        var hits = Physics.RaycastAll(Camera.main.ScreenPointToRay(Input.mousePosition));
+        var ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        var hits = Physics.RaycastAll(ray);
+        float ground = float.PositiveInfinity;
         PieceController nearest = null;
         float distance = float.PositiveInfinity;
         foreach (var hit in hits)
         {
+            if (!hit.collider.isTrigger && hit.collider.CompareTag("Ground")) ground = Mathf.Min(ground, hit.distance);
             var piece = hit.collider.GetComponentInParent<PieceController>();
             if (piece == null || piece.isDead || !piece.gameObject.activeInHierarchy || hit.distance >= distance) continue;
             if (piece is EnemyController enemy && !enemy.isActived) continue;
             nearest = piece;
             distance = hit.distance;
         }
-        return nearest;
+        // 实体优先，落在装置外露的底圈上也能查看目标及其作用范围。
+        return nearest != null ? nearest : SceneBattleDevice.PickTargetAnchor(ray, ground);
     }
 
     /// <summary>交棒或聚能交接前清除选择、移动预览及相关操作 UI。</summary>

@@ -20,7 +20,7 @@ Shader "Lunatic/Battle/DeviceAura"
             #include "UnitySprites.cginc"
 
             int _FloorCount;
-            float4 _FloorX[16], _FloorZ[16]; // xyz 为世界 XZ 到地板局部坐标的仿射行，w 为顶面高度。
+            float4 _FloorX[16], _FloorZ[16]; // xyz 为地板坐标变换，X.w 为高度，Z.w 区分三角形和矩形。
             struct AuraVertex
             {
                 float4 vertex : SV_POSITION;
@@ -52,7 +52,10 @@ Shader "Lunatic/Battle/DeviceAura"
                     // 同层取地板并集，高层按正交相机视线遮住下层特效。
                     bool upper = dy > 0.75;
                     float3 floorPos = float3(i.world.xz + (upper ? slope * dy : 0), 1);
-                    bool onFloor = abs(dot(_FloorX[k].xyz, floorPos)) <= 1 && abs(dot(_FloorZ[k].xyz, floorPos)) <= 1;
+                    float2 uv = float2(dot(_FloorX[k].xyz, floorPos), dot(_FloorZ[k].xyz, floorPos));
+                    bool onFloor = _FloorZ[k].w > 0.5
+                        ? min(uv.x, uv.y) >= -0.00001 && uv.x + uv.y <= 1.00001
+                        : max(abs(uv.x), abs(uv.y)) <= 1;
                     if (upper && onFloor) discard;
                     matched = matched || !upper;
                     inside = inside || onFloor;

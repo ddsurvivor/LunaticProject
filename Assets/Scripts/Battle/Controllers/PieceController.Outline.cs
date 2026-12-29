@@ -6,7 +6,7 @@ public partial class PieceController
     private bool outlineSelected; // 出手会关闭范围圈，选中状态持续到取消选择。
     private bool outlinePinned; // 敌方目标线的锁定独立于行动者选择和范围预览。
     private MeshRenderer outlineRenderer;
-    private MeshRenderer factionDisc;
+    protected MeshRenderer factionDisc; // 装置按实际显示的底圈拾取鼠标。
     private MaterialPropertyBlock outlineProperties;
 
     /// <summary>更新鼠标悬停提示，移开后仍保留技能目标和行动提示。</summary>
@@ -23,7 +23,8 @@ public partial class PieceController
         if (outlineEffect != null) outlineEffect.SetActive(false);
     }
 
-    private void RefreshOutline()
+    /// <summary>刷新棋子描边和阵营底圈，独立装置可以指定可见基座的落点和世界半径。</summary>
+    protected void RefreshOutline(Transform discAnchor = null, float discRadius = .55f)
     {
         bool acting = outlineSelected || IsPerformingAction || (rangeUI != null && rangeUI.selectCircle != null &&
             rangeUI.selectCircle.activeInHierarchy);
@@ -43,8 +44,8 @@ public partial class PieceController
             }
             Color discColor = acting && isPlayerPiece ? BattleRangeStyle.Move : faction;
             discColor.a = source.color.a;
-            BattleRangeStyle.ShowDisc(ref factionDisc, transform, transform.position + Vector3.up * .08f,
-                .55f, discColor);
+            var foot = discAnchor != null ? discAnchor : transform;
+            BattleRangeStyle.ShowDisc(ref factionDisc, foot, foot.position + Vector3.up * .08f, discRadius, discColor);
         }
         else if (factionDisc != null) factionDisc.gameObject.SetActive(false);
         if (!(outlineHovered || outlineTargeted || outlinePinned || acting || frozen) || source == null ||

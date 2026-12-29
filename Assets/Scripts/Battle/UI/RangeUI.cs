@@ -183,14 +183,32 @@ public partial class RangeUI : MonoBehaviour
         Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
         bool freeAim = HasFreeAim(_curSkillPack) && Application.isFocused &&
             (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl));
+        AimAtPointer(ray, freeAim);
+    }
+
+    private void AimAtPointer(Ray ray, bool freeAim)
+    {
         var hits = Physics.RaycastAll(ray, Mathf.Infinity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        RaycastHit? ground = null;
         foreach (var hit in hits)
         {
             var piece = hit.collider.GetComponentInParent<PieceController>();
             if (!freeAim && piece != null && piece != _owner) { SetSelectionPosition(piece.transform.position); return; }
-            if (hit.collider.CompareTag("Ground")) { SetSelectionPosition(hit.point); return; }
+            if (hit.collider.CompareTag("Ground")) { ground = hit; break; }
         }
+
+        // 底圈只辅助单体选敌，仍将装置实体位置交给原有射程、阵营和伤害判定。
+        if (!freeAim && _curSkillPack.target == SkillTarget.Enemy)
+        {
+            var device = SceneBattleDevice.PickTargetAnchor(ray, ground?.distance ?? float.PositiveInfinity, _owner, _curSkillPack);
+            if (device != null)
+            {
+                SetSelectionPosition(device.transform.position);
+                return;
+            }
+        }
+        if (ground.HasValue) { SetSelectionPosition(ground.Value.point); return; }
         Plane groundPlane = new Plane(Vector3.up, _owner.transform.position);
         if (groundPlane.Raycast(ray, out float enter)) SetSelectionPosition(ray.GetPoint(enter));
     }
