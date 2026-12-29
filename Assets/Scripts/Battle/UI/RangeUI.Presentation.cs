@@ -131,12 +131,12 @@ public partial class RangeUI
         if (_curSkillPack == null) return;
         if (_owner == null || _owner.isDead || !_owner.gameObject.activeInHierarchy)
         { CloseRange(); return; }
-        // 包括点击确认在内，每次都重验装置存活、阵营及可达性。失效时不转打旁边的棋子。
-        bool locked = aimedDevice != null && aimedDevice.TryAim(_owner, _curSkillPack, out _selectionPosition);
+        // 包括点击确认在内，每次都重验目标存活、阵营及可达性。失效时不转打旁边的棋子。
+        bool locked = aimedAnchor != null && aimedAnchor.TryAim(_owner, _curSkillPack, out _selectionPosition);
         _selectionPosition = BattleRangeRules.ClampPosition(_owner, _curSkillPack, _selectionPosition);
         _curRange = BattleRangeRules.CastRange(_owner, _curSkillPack, _selectionPosition);
-        if (aimedDevice == null) ApplyTargets(SkillTargeting.Query(_owner, _curSkillPack, _selectionPosition));
-        else ApplyTargets(locked ? new List<PieceController> { aimedDevice } : new List<PieceController>());
+        if (aimedAnchor == null) ApplyTargets(SkillTargeting.Query(_owner, _curSkillPack, _selectionPosition));
+        else ApplyTargets(locked ? new List<PieceController> { aimedAnchor } : new List<PieceController>());
     }
 
     private void LateUpdate()
@@ -227,8 +227,7 @@ public partial class RangeUI
             foreach (var target in _curTargets)
             {
                 if (target == null) continue;
-                var device = target as SceneBattleDevice;
-                Ring(device != null ? device.TargetBase : target.transform.position, device != null ? device.TargetRadius : .55f,
+                Ring(target.TargetBase, target.TargetRadius,
                     target.isPlayerPiece ? BattleRangeStyle.Ally : BattleRangeStyle.Attack);
             }
         }

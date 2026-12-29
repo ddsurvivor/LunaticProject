@@ -155,8 +155,9 @@ public partial class ClickManager : MonoBehaviour
             nearest = piece;
             distance = hit.distance;
         }
-        // 实体优先，装置外露的本体和底圈也能查看目标及其作用范围。
-        return nearest != null ? nearest : SceneBattleDevice.PickTarget(ray, ground);
+        if (nearest != null && nearest.HasAimAnchor && ground.HasValue && distance > ground.Value.distance &&
+            ground.Value.point.y > nearest.transform.position.y + BattleRangeRules.SameLayerTolerance) nearest = null;
+        return PieceController.PickTarget(ray, ground, nearest);
     }
 
     /// <summary>交棒或聚能交接前清除选择、移动预览及相关操作 UI。</summary>

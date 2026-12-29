@@ -64,7 +64,7 @@ B54/B55通过双程序集编译和51项隔离Unity检查，实际渲染截图与
 
 ## 模板与手调
 
-四种独立装置在 LateUpdate 调用 PieceController.RefreshOutline，按 TargetAnchor 和 Target Radius 生成阵营底圈。ClickManager 悬停与 RangeUI 选敌共用 SceneBattleDevice.PickTarget，在实体之外识别精灵当前帧与底圈。PieceController 在鼠标左键确认时调用 RefreshPointerAim。即时单体选敌保留装置引用，RangeUI.RefreshTargets 在预览和出手时通过 TryAim 复核，PieceOverheadStatusUI 从选中目标读取伤害预览。范围和延迟技能保留形状查询。配置见[03.05 场景装置](../规范/战斗场景搭建与验收规范.md#guide-03-05)。
+四种独立装置和三种爆炸桶预制体在 LateUpdate 调用 PieceController.RefreshOutline，按 TargetAnchor 和 Target Radius 生成阵营底圈。ClickManager 悬停与 RangeUI 选敌共用 PieceController.PickTarget，识别当前帧精灵网格和底圈。PieceController 在鼠标左键确认时调用 RefreshPointerAim。即时单体选敌保留装置或爆炸物引用，RangeUI.RefreshTargets 在预览和出手时通过 TryAim 复核，PieceOverheadStatusUI 从选中目标读取伤害预览。范围和延迟技能保留形状查询。配置见[03.05 场景装置](../规范/战斗场景搭建与验收规范.md#guide-03-05)。
 
 B77装置影响范围由`ClickManager.DeviceRange`接入既有悬停入口，独立复用`BattleRangeStyle`世界圆环，不占用`RangeUI`的技能/移动状态。显示规则、颜色及水平截面边界见[场景装置](../规范/战斗场景搭建与验收规范.md#guide-03-05)。
 

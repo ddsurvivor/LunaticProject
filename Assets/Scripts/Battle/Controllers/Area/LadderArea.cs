@@ -17,58 +17,68 @@ public class LadderArea : InteractArea
     public GameObject upFogEffect;// 楼梯上方可以添加迷雾
     public GameObject downFogEffect;
 
-    public override void TriggerAction(PieceController piece = null)
+    [Header("玩家攀爬黄框（未指定时沿用端点距离）")]
+    [SerializeField] private SpriteRenderer downZone;
+    [SerializeField] private SpriteRenderer upZone;
+
+    internal bool HasPlayerZones => downZone != null && upZone != null;
+
+    /// <summary>按两端黄框映射玩家的相对站位。只读取绘制范围，移开鼠标隐藏高亮后仍可攀爬。</summary>
+    internal bool TryMapPlayerZone(Vector3 position, out Vector3 destination, float inset = 0f)
     {
-        // if (pieces.Count >= maxCapacity) return;
-        // if (pieces.Contains(piece)) return;
-        // // 扣除所有行动力，并且在下个回合开始的时候转移平台
-        // piece.unitAttrCenter.CostMP(piece.unitAttrCenter.CurMovePoint);
-        // pieces.Add(piece);
-        
-        // 直接攀爬
-        // 暂时关闭nav mesh agent
-        piece.GetComponent<NavMeshAgent>().enabled = false;
-            //piece.unitAttrCenter.CostMP(piece.unitAttrCenter.CurMovePoint);
+        destination = default;
+        if (!HasPlayerZones || !isActiveAndEnabled || !ableToTrigger || upPos == null || downPos == null) return false;
+        bool upper = Mathf.Abs(position.y - upPos.position.y) < 1f;
+        if (!upper && Mathf.Abs(position.y - downPos.position.y) >= 1f) return false;
+        var from = upper ? upZone : downZone;
+        var to = upper ? downZone : upZone;
+        var bounds = from.localBounds;
+        var delta = from.transform.InverseTransformPoint(position) - bounds.center;
+        if (bounds.extents.x <= 0 || bounds.extents.y <= 0 ||
+            Mathf.Abs(delta.x) > bounds.extents.x || Mathf.Abs(delta.y) > bounds.extents.y) return false;
 
-        // 如果这个棋子的y坐标与uppos之差小于1，则移动到downpos，否则移动到uppos
-        if (Mathf.Abs(piece.transform.position.y - upPos.position.y) < 1f)
-        {
-            // 记录棋子与当前的upPos的xz偏差值
-            Vector3 offset = piece.transform.position - upPos.position;
-            offset.y = 0;
-            piece.transform.position = (downPos.position + offset);
-            
-            if (downFogEffect != null)// 如果有迷雾，触发迷雾效果
-            {
-                downFogEffect.SetActive(false);
-                BattleScene.Ins.BM.AIController.OnScanFog(downFogEffect);
-            }
-        }
-        else
-        {
-            // 记录棋子与当前的downPos的xz偏差值
-            Vector3 offset = piece.transform.position - downPos.position;
-            offset.y = 0;
-            piece.transform.position = (upPos.position + offset);
-
-            if (upFogEffect != null)// 如果上方有迷雾，触发迷雾效果
-            {
-                upFogEffect.SetActive(false);
-                BattleScene.Ins.BM.AIController.OnScanFog(upFogEffect);
-            }
-        }
-        BattleScene.Ins.BM.cameraController.SetFollow(piece.transform);
-        piece.GetComponent<NavMeshAgent>().enabled = true;
+        // 两层黄框的中心、朝向及大小均可能不同，不能直接沿用端点之间的世界坐标差。
+        var target = to.localBounds;
+        destination = to.transform.TransformPoint(target.center + new Vector3(
+            delta.x / bounds.extents.x * target.extents.x, delta.y / bounds.extents.y * target.extents.y, 0));
+        if (inset > 0f) destination = Vector3.MoveTowards(destination, to.transform.TransformPoint(target.center), inset);
+        destination.y = upper ? downPos.position.y : upPos.position.y;
+        return true;
     }
 
-    /// <summary>AI在确认入口、落点及占用后提交攀爬；Warp失败时保留原位置，不揭示迷雾。</summary>
+    /// <summary>保留场景交互入口，正式玩家操作由 TryInteract 检查行动资格及支付费用。</summary>
+    public override void TriggerAction(PieceController piece = null) => TryClimb(piece);
+
+    /// <summary>付款后再次检查出口，移动成功才揭开目标层的门雾。</summary>
+    internal bool TryClimb(PieceController piece)
+    {
+        if (piece == null || !piece.TryGetPlayerLadderLanding(this, out var landing, out _)) return false;
+        var agent = piece.GetComponent<NavMeshAgent>();
+        // 玩家到达后导航可能已停用，攀爬结束恢复原状态。
+        bool enabledBefore = agent.enabled;
+        agent.enabled = true;
+        bool moved = agent.isOnNavMesh && agent.Warp(landing);
+        if (moved) agent.ResetPath();
+        agent.enabled = enabledBefore;
+        if (!moved) return false;
+        OnArrived(piece, landing);
+        return true;
+    }
+
+    /// <summary>AI在确认入口、落点及占用后提交攀爬。Warp失败时保留原位置，不揭示迷雾。</summary>
     public void TriggerAIAction(PieceController piece, Vector3 landing)
     {
         if (piece == null || !isActiveAndEnabled || !ableToTrigger) return;
         var agent = piece.GetComponent<NavMeshAgent>();
         if (agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.Warp(landing)) return;
+        OnArrived(piece, landing);
+    }
+
+    private void OnArrived(PieceController piece, Vector3 landing)
+    {
         var fog = Mathf.Abs(landing.y - upPos.position.y) < 1f ? upFogEffect : downFogEffect;
-        if (fog != null)
+        // 同组的门、雾及阻挡一次关闭，往返楼梯不重复激活敌组。
+        if (fog != null && fog.activeSelf)
         {
             fog.SetActive(false);
             BattleScene.Ins.BM.AIController.OnScanFog(fog);

@@ -124,7 +124,7 @@ public partial class PieceController
         return ExecuteInteraction(area);
     }
 
-    /// <summary>只读检查交互区域和费用；楼梯还检查入口阻挡、保留偏移后的出口及棋子占位。</summary>
+    /// <summary>只读检查交互区域和费用，楼梯还检查入口阻挡、出口导航及棋子占位。</summary>
     public bool CanInteract(InteractArea area, out string reason)
     {
         reason = null;
@@ -146,7 +146,7 @@ public partial class PieceController
         return false;
     }
 
-    /// <summary>计算玩家正式攀爬所保留的水平偏移，不移动Agent；不可达或被占用时拒绝。</summary>
+    /// <summary>按玩家黄框或原端点偏移计算楼梯落点，不移动 Agent。不可达或被占用时拒绝。</summary>
     public bool TryGetPlayerLadderLanding(LadderArea ladder, out Vector3 landing, out string reason)
     {
         landing = default;
@@ -157,16 +157,42 @@ public partial class PieceController
         bool upper = Mathf.Abs(transform.position.y - ladder.upPos.position.y) < 1f;
         var entry = upper ? ladder.upPos.position : ladder.downPos.position;
         var exit = upper ? ladder.downPos.position : ladder.upPos.position;
-        if (Mathf.Abs(transform.position.y - entry.y) >= 1f || Vector3.Distance(transform.position, entry) > MapController.LadderReach) return false;
+        if (Mathf.Abs(transform.position.y - entry.y) >= 1f) return false;
+        if (ladder.HasPlayerZones)
+        {
+            if (!ladder.TryMapPlayerZone(transform.position, out landing)) { reason = "未进入本层攀爬区域"; return false; }
+        }
+        else
+        {
+            if (Vector3.Distance(transform.position, entry) > MapController.LadderReach) return false;
+            var offset = transform.position - entry;
+            offset.y = 0f;
+            landing = exit + offset;
+        }
         var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
         // 静止玩家的Agent可被移动管理器停用，只读查询不能临时启用它。
         if (!NavMesh.SamplePosition(transform.position, out var startHit, .1f, filter) ||
             !NavMesh.SamplePosition(entry, out var entryHit, .75f, filter) || Mathf.Abs(entryHit.position.y - entry.y) > .75f ||
             NavMesh.Raycast(startHit.position, entryHit.position, out _, filter)) return false;
-        var offset = transform.position - entry;
-        offset.y = 0f;
-        landing = exit + offset;
-        if (!NavMesh.SamplePosition(landing, out var hit, .1f, filter) || Vector3.Distance(hit.position, landing) > .1f) return false;
+        if (ladder.HasPlayerZones)
+        {
+            if (!NavMesh.SamplePosition(exit, out var exitHit, .75f, filter)) return false;
+            bool Reachable(Vector3 point, out NavMeshHit hit) =>
+                NavMesh.SamplePosition(point, out hit, .15f, filter) && Mathf.Abs(hit.position.y - exit.y) <= .75f &&
+                ladder.TryMapPlayerZone(hit.position, out _) && !NavMesh.Raycast(exitHit.position, hit.position, out _, filter);
+
+            // 黄框外沿可能越出烘焙网格。只向框内短距收回，不跨墙、不绕过下方的占位检查。
+            float inset = 0f;
+            NavMeshHit landingHit;
+            while (!Reachable(landing, out landingHit))
+            {
+                inset += .5f;
+                if (inset > 2f || !ladder.TryMapPlayerZone(transform.position, out landing, inset)) return false;
+            }
+            landing = landingHit.position;
+        }
+        else if (!NavMesh.SamplePosition(landing, out var originalHit, .1f, filter) ||
+            Vector3.Distance(originalHit.position, landing) > .1f) return false;
         foreach (var other in BattleScene.Ins.BM.SpeedParticipants())
         {
             if (other == this || Mathf.Abs(other.transform.position.y - landing.y) >= 1f) continue;
@@ -187,6 +213,8 @@ public partial class PieceController
         // 付费可能触发状态和生命变化，不能把已中断动作继续交给交互对象。
         if (isDead || area == null || !area.isActiveAndEnabled || !area.ableToTrigger) return BattleCommandResult.Interrupted;
         BattleScene.Ins.BM.ClearMoveUndo();
+        if (area is LadderArea ladder)
+            return ladder.TryClimb(this) ? BattleCommandResult.Executed : BattleCommandResult.Interrupted;
         area.TriggerAction(this);
         return BattleCommandResult.Executed;
     }

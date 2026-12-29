@@ -6,7 +6,7 @@ public partial class PieceController
     private bool outlineSelected; // 出手会关闭范围圈，选中状态持续到取消选择。
     private bool outlinePinned; // 敌方目标线的锁定独立于行动者选择和范围预览。
     private MeshRenderer outlineRenderer;
-    protected MeshRenderer factionDisc; // 装置按实际显示的底圈拾取鼠标。
+    private MeshRenderer factionDisc; // 单体选取使用实际绘制的底圈。
     private MaterialPropertyBlock outlineProperties;
 
     /// <summary>更新鼠标悬停提示，移开后仍保留技能目标和行动提示。</summary>
@@ -23,13 +23,13 @@ public partial class PieceController
         if (outlineEffect != null) outlineEffect.SetActive(false);
     }
 
-    /// <summary>刷新棋子描边和阵营底圈，独立装置可以指定可见基座的落点和世界半径。</summary>
-    protected void RefreshOutline(Transform discAnchor = null, float discRadius = .55f)
+    /// <summary>刷新棋子描边和阵营底圈，装置和爆炸物使用独立基座与半径。</summary>
+    protected void RefreshOutline()
     {
         bool acting = outlineSelected || IsPerformingAction || (rangeUI != null && rangeUI.selectCircle != null &&
             rangeUI.selectCircle.activeInHierarchy);
         bool frozen = pieceDisplay != null && pieceDisplay.BurstFrozen;
-        var source = pieceDisplay != null ? pieceDisplay.pieceSpriteRenderer : null;
+        var source = TargetSprite;
         // 底圈跟随真实棋子，预览或隐藏的棋子不单独露出位置。
         bool visible = !(this is RangeBarrier) && source != null && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy &&
             source.sprite != null && source.color.a > 0 && unitAttrCenter != null && !isDead;
@@ -44,8 +44,8 @@ public partial class PieceController
             }
             Color discColor = acting && isPlayerPiece ? BattleRangeStyle.Move : faction;
             discColor.a = source.color.a;
-            var foot = discAnchor != null ? discAnchor : transform;
-            BattleRangeStyle.ShowDisc(ref factionDisc, foot, foot.position + Vector3.up * .08f, discRadius, discColor);
+            var foot = targetAnchor != null ? targetAnchor : transform;
+            BattleRangeStyle.ShowDisc(ref factionDisc, foot, foot.position + Vector3.up * .08f, TargetRadius, discColor);
         }
         else if (factionDisc != null) factionDisc.gameObject.SetActive(false);
         if (!(outlineHovered || outlineTargeted || outlinePinned || acting || frozen) || source == null ||

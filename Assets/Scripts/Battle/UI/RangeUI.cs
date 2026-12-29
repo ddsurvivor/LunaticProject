@@ -50,7 +50,7 @@ public partial class RangeUI : MonoBehaviour
     public SkillPack PreviewSkill => _curSkillPack;
     private SkillPack _curSkillPack;
     private bool aimTooltipShown;
-    private SceneBattleDevice aimedDevice; // 单体选中的装置不能被落点附近的另一枚棋子替换。
+    private PieceController aimedAnchor; // 单体锁定的装置或爆炸物不能被附近棋子替换。
 
     private static bool HasFreeAim(SkillPack skill) => skill != null &&
         (skill.target == SkillTarget.Area || skill.rangeType == RangeType.Fan ||
@@ -133,7 +133,7 @@ public partial class RangeUI : MonoBehaviour
         aimTooltipShown = false;
         ApplyTargets(new List<PieceController>());
         _curSkillPack = null;
-        aimedDevice = null;
+        aimedAnchor = null;
         circle.SetActive(false);
         //moveIcon.SetActive(false);
         ShowMoveIcon(false);
@@ -197,46 +197,44 @@ public partial class RangeUI : MonoBehaviour
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
         bool single = !freeAim && _curSkillPack.target == SkillTarget.Enemy;
         RaycastHit? ground = null;
+        PieceController direct = null;
         foreach (var hit in hits)
         {
-            var piece = hit.collider.GetComponentInParent<PieceController>();
-            if (!freeAim && piece != null && piece != _owner)
-            {
-                if (single && piece is SceneBattleDevice device) AimAtDevice(device);
-                else SetSelectionPosition(piece.transform.position);
-                return;
-            }
             if (hit.collider.CompareTag("Ground")) { ground = hit; break; }
+            if (freeAim || direct != null) continue;
+            var piece = hit.collider.GetComponentInParent<PieceController>();
+            if (piece != null && piece != _owner) direct = piece;
         }
-
-        if (single)
+        var target = single ? PieceController.PickTarget(ray, ground, direct, _owner, _curSkillPack) : direct;
+        if (target != null)
         {
-            var device = SceneBattleDevice.PickTarget(ray, ground, _owner, _curSkillPack);
-            if (device != null) { AimAtDevice(device); return; }
+            if (single && target.HasAimAnchor) AimAtAnchor(target);
+            else SetSelectionPosition(target.transform.position);
+            return;
         }
         if (ground.HasValue) { SetSelectionPosition(ground.Value.point); return; }
         Plane groundPlane = new Plane(Vector3.up, _owner.transform.position);
         if (groundPlane.Raycast(ray, out float enter)) SetSelectionPosition(ray.GetPoint(enter));
     }
 
-    private void AimAtDevice(SceneBattleDevice device)
+    private void AimAtAnchor(PieceController target)
     {
-        // 扇形、弧形和延迟落点保留形状查询，只有即时单体攻击绑定所点击的装置。
+        // 扇形、弧形和延迟落点保留形状查询，只有即时单体攻击绑定所点击的装置或爆炸物。
         if (_curSkillPack.isDelaySkill || _curSkillPack.rangeType is not (RangeType.Circle or RangeType.Grenade))
         {
-            SetSelectionPosition(device.transform.position);
+            SetSelectionPosition(target.transform.position);
             return;
         }
-        device.TryAim(_owner, _curSkillPack, out var point);
-        SetSelectionPosition(point, device);
+        target.TryAim(_owner, _curSkillPack, out var point);
+        SetSelectionPosition(point, target);
     }
 
     /// <summary>鼠标或 AI 指定同一套世界坐标输入，同时更新形状和目标高亮。</summary>
     public void SetSelectionPosition(Vector3 position) => SetSelectionPosition(position, null);
 
-    private void SetSelectionPosition(Vector3 position, SceneBattleDevice device)
+    private void SetSelectionPosition(Vector3 position, PieceController target)
     {
-        aimedDevice = device;
+        aimedAnchor = target;
         if (_owner == null) return;
         Vector3 origin = _owner.transform.position;
         _curRange = _curSkillPack != null ? BattleRangeRules.CastRange(_owner, _curSkillPack, position) : _curRange;

@@ -131,6 +131,10 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
         InteractArea area = null;
         foreach (var candidate in pc.interactAreas)
             if (candidate != null && candidate.actionType == action && candidate.ableToTrigger) { area = candidate; break; }
+        // 重新选中、换层或读档时，移动结束时缓存的交互区可能已过期。
+        if (action == ActionType.Climb && BattleScene.Ins.BM.AIController?.mapController?.ladderAreas is { } ladders)
+            foreach (var ladder in ladders)
+                if (ladder != null && ladder.TryMapPlayerZone(pc.transform.position, out _)) { area = ladder; break; }
         if (!force && !HasAction(action) && area == null) return;
         var entry = MakeAction(action);
         if (area != null)
