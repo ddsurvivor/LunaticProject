@@ -131,6 +131,11 @@ public sealed class DamageManager
         foreach (var pack in skill.attackPacks) preview.ByType[pack.damageType] = default;
         // 1. 和实战共用目标与命中规则；屏障不会产生生命伤害。
         if (!SkillTargeting.IsValid(attacker, target, skill)) return preview;
+        if (MemeService.IsTakeoverRelay(attacker, target, skill))
+        {
+            preview.HitRate = 100;
+            return preview;
+        }
         Context context = CreateContext(attacker, target, skill, checkResult ?? CheckResult.None, isFlank);
         context.PassiveMultiplier = battle.characterSkillManager.PreviewDamageMultiplier(attacker.gameObject, target.gameObject);
         if (battle.Training?.GuaranteesHit(attacker, target, skill, null, true) == true) context.HitRate = 100;

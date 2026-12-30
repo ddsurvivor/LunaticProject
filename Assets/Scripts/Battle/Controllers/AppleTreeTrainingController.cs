@@ -76,10 +76,14 @@ public sealed class AppleTreeTrainingController : MonoBehaviour
 
     public bool Owns(SceneBattleDevice device) => device != null && towers.Contains(device);
 
-    /// <summary>仅训练中的绿临时获得现有骇入，不学习、不配置永久技能，也不改共享技能资源。</summary>
+    /// <summary>只有本关控制器启用且操作角色是绑定的我方绿，才允许使用强制接管。</summary>
+    internal bool CanUseForcedTakeover(PieceController actor) =>
+        isActiveAndEnabled && actor != null && actor == green && actor.isPlayerPiece;
+
+    /// <summary>仅训练中的绿临时获得强制接管，不修改永久技能配置或共享技能资源。</summary>
     internal void AddTrainingSkills(PieceController actor)
     {
-        if (actor != green) return;
+        if (!CanUseForcedTakeover(actor)) return;
         var skill = actor.pieceData?.skillLibrary?.GetById(SkillPack.AdultGreenHackId);
         if (skill != null && !actor.availableSkills.Contains(skill)) actor.availableSkills.Add(skill);
     }

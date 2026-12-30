@@ -691,6 +691,7 @@ public partial class PieceController : MonoBehaviour
             }
             // 不靠固定秒数猜测受击何时结束；聚能保持最后一帧不算仍在播放。
             while (BattleScene.Ins.BM.HasPendingRecognitionSettlement || HasPendingReaction(targets) ||
+                (skill.IsWitness && diceManager.IsPresenting) ||
                 (pieceDisplay != null && pieceDisplay.IsPlayingOneShot))
             {
                 if (isDead) yield break;
@@ -848,6 +849,7 @@ public partial class PieceController : MonoBehaviour
 
     public void StartSkillAttack(SkillPack skillPack)
     {
+        if (skillPack == null || !CanUseTrainingSkill(skillPack)) return;
         if (isPlayerPiece && BattleScene.Ins.BM.Training != null && !BattleScene.Ins.BM.Training.AllowsAction(this, ActionType.Skill)) return;
         if (IsPerformingAction) return;
         pendingAttackItem = null;
@@ -862,8 +864,12 @@ public partial class PieceController : MonoBehaviour
         _skillPack = skillPack;
     }
 
+    private bool CanUseTrainingSkill(SkillPack skill) => skill.skillId != SkillPack.AdultGreenHackId ||
+        BattleScene.Ins?.BM?.AppleTraining?.CanUseForcedTakeover(this) == true;
+
     public bool SkillAvailable(SkillPack skillPack)
     {
+        if (skillPack == null || !CanUseTrainingSkill(skillPack)) return false;
         if (!BarrierEmitter.CanUse(this, skillPack)) return false;
         if (!unitAttrCenter.HasMana(unitAttrCenter.GetSkillManaCost(skillPack))) return false;
         if (!unitAttrCenter.HasItem(skillPack.consumeItems)) return false;

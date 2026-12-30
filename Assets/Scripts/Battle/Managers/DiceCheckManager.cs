@@ -9,6 +9,13 @@
         /// <summary>只有正在滚动或停留展示结果的面板才阻塞战斗结算。</summary>
         public bool IsPresenting => checkDicePanel != null && checkDicePanel.IsPresenting;
 
+        /// <summary>对抗与模式识别共用 3D6。接管不触发模式识别被动，也不回改已经结算的伤害。</summary>
+        internal static int Roll3D6(out int[] dice)
+        {
+            dice = new[] { BattleRandom.Range(1, 7), BattleRandom.Range(1, 7), BattleRandom.Range(1, 7) };
+            return dice[0] + dice[1] + dice[2];
+        }
+
         /// <summary>模式识别只掷一次 3D6。训练中绿的成功门槛封顶，必暴仍取目标原始对抗值。</summary>
         public CheckResult ModeRecognitionCheck(PieceController attacker, PieceController defender, bool showPresentation = true)
         {
@@ -19,10 +26,7 @@
                  battle.AppleTraining != null && battle.AppleTraining.isActiveAndEnabled);
             int threshold = trainingGreen ? Mathf.Min(counterAttr, TrainingGreenThreshold) : counterAttr;
 
-            int[] diceResult = new int[3];
-            for (int i = 0; i < diceResult.Length; i++)
-                diceResult[i] = BattleRandom.Range(1, 7);
-            int diceSum = diceResult[0] + diceResult[1] + diceResult[2];
+            int diceSum = Roll3D6(out var diceResult);
             bool isSuccess = diceSum >= threshold;
 
             // 骰面、成功事件与伤害分支共用同一次判定，关闭演出也不改变结果。

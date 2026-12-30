@@ -130,6 +130,9 @@ public partial class BattleManager
             // 每个普通棋子回合只触发自身开始事件和 Buff 结算。
             // 新状态在事件前快照，保护TurnStart内施加或刷新的持续时间。
             timedMemeStatuses.BeginNormalTurn(next);
+            // 聚能插入本回合才接管的移动中心，从下一个完整的自身回合开始计时。
+            var takeoverDevice = next is SceneBattleDevice center && center.HasCommandTurn &&
+                center.TakeoverTurnsRemaining > 0 ? center : null;
             next.TurnStart();
             SceneBattleDevice.OnNormalTurnStart(next, this);
             if (!inBattle || !SpeedTurnsActive) yield break;
@@ -185,6 +188,7 @@ public partial class BattleManager
             {
                 next.TurnEnd();
                 timedMemeStatuses.EndNormalTurn(next);
+                if (takeoverDevice != null) takeoverDevice.AdvanceTakeoverTurn();
                 AppleTraining?.OnNormalTurnEnded();
             }
             if (manual) PlayerController.EndPieceTurn();

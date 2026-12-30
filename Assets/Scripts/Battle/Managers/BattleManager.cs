@@ -199,8 +199,24 @@ public partial class BattleManager : MonoBehaviour
                 targetPos, actionType, checkResult, isFlank, memeAction, passiveMultiplier));
             return;
         }
+        // 苹果树临时技能只换边，不能触发伤害、装备追击或模因。
+        if (skillPack.skillId == SkillPack.AdultGreenHackId)
+        {
+            if (validTargets.Count == 1 && validTargets[0] is SceneBattleDevice tower && tower.SetFaction(true))
+                BattleScene.Ins.UM.logPanel.PlayerLog($"{attacker.pieceData.pieceName}强制接管了{tower.displayName}");
+            return;
+        }
+        // 已接管的装置作为模因传递点，不扣己方生命、不重置计时、不再触发换边检定。
+        if (validTargets.Count == 1 && MemeService.IsTakeoverRelay(attacker, validTargets[0], skillPack))
+        {
+            var relay = validTargets[0];
+            memeService.ResolveTarget(attacker, relay, skillPack, checkResult, memeAction);
+            BattleScene.Ins.UM.logPanel.PlayerLog($"{attacker.pieceData.pieceName}通过{relay.pieceData.pieceName}发起模因攻击");
+            return;
+        }
         bool isCrit = false;
         var hitTargets = new List<PieceController>();
+        List<(SceneBattleDevice device, int life)> takeoverTargets = null;
         foreach (var target in validTargets)
         {
             // 1. 伤害管理器统一处理目标校验、命中、暴击与各段扣血。
@@ -231,7 +247,17 @@ public partial class BattleManager : MonoBehaviour
             ApplySKillEffect(skillPack, attacker, target, targetPos);
             ApplyAddEffect(skillPack, attacker, target, targetPos, actualHealthLoss);
             if (skillPack.hackDevice && target is SceneBattleDevice hacked) hacked.SetFaction(true);
-            if (settlement.HitAttack && target is SceneBattleDevice device) device.NotifySkillHit(attacker, skillPack);
+            if (settlement.HitAttack && target is SceneBattleDevice device)
+            {
+                // 先完整处理范围内所有目标，不让换边或光环改变后续目标的伤害。
+                if (skillPack.IsWitness && attacker.isPlayerPiece && (attacker.pieceID == 2 || attacker.pieceID == 102) &&
+                    !device.isPlayerPiece && !device.isDead && AppleTraining?.Owns(device) != true)
+                {
+                    takeoverTargets ??= new();
+                    takeoverTargets.Add((device, device.BattleLifeVersion));
+                }
+                else device.NotifySkillHit(attacker, skillPack);
+            }
             else if (settlement.HitAttack && target.TryGetComponent<CommandAura>(out var command)) command.NotifyHit(attacker, this);
             if (skillPack.memeCureTags != MemeCureTag.None) timedMemeStatuses.TryCure(target, skillPack.memeCureTags);
             if (BattleActionContext.Current.IsBurst && !skillPack.hackDevice) // 沿用本次行动聚能归属，骇入不造成伤害或位移。
@@ -297,7 +323,28 @@ public partial class BattleManager : MonoBehaviour
         // 处理附加效果
         ApplySKillEffectOnce(skillPack, attacker, targetPos);
 
-        //BattleScene.Ins.BM.camera.FocusShake(validTargets[0].transform);
+        if (takeoverTargets != null) ResolveWitnessTakeovers(attacker, skillPack, takeoverTargets);
+    }
+
+    // 独立装置逐个对抗。对抗失败仍触发原命中报警或集火，成功时不对新友军报警。
+    private void ResolveWitnessTakeovers(PieceController attacker, SkillPack skill,
+        List<(SceneBattleDevice device, int life)> targets)
+    {
+        const int turns = 4;
+        foreach (var (device, life) in targets)
+        {
+            if (device == null || device.BattleLifeVersion != life || !device.CanAimAtDevice ||
+                !device.isActiveAndEnabled || device.isDead || device.isPlayerPiece) continue;
+            int threshold = device.unitAttrCenter.CON;
+            int sum = DiceCheckManager.Roll3D6(out var dice);
+            bool taken = sum >= threshold && device.TryTakeOver(turns);
+            if (!taken) device.NotifySkillHit(attacker, skill);
+            string result = taken ? $"接管成功，持续 {turns} 回合" : "接管失败";
+            BattleScene.Ins.UM.logPanel.PlayerLog($"{skill.skillName} · {device.displayName}  对抗 {sum} / {threshold}  {result}");
+            // 单目标显示骰面，多装置时逐条展示各自结果，不互相覆盖骰子面板。
+            if (targets.Count == 1 && !HasExternalPlayerControl && !diceCheckManager.IsPresenting)
+                diceCheckManager.checkDicePanel?.ShowResult(dice.Length, dice, taken);
+        }
     }
 
     private static bool IsEliminated(PlayerController side) =>

@@ -14,14 +14,14 @@ public partial class PieceController
     public void RefreshConfiguredSkills()
     {
         EnsureSkillLoadout();
-        availableSkills = _pieceData?.skillLibrary != null ? skillLoadout.Resolve(_pieceData.skillLibrary)
+        availableSkills = _pieceData?.skillLibrary != null ? skillLoadout.Resolve(_pieceData.skillLibrary, _pieceData.pieceId)
             : _pieceData?.DefaultSkills ?? new List<SkillPack>();
         foreach (var data in ComponentEquipment.Equipped(playerData))
             if (data.effectType == ComponentEffect.ActiveSkill && data.skillPack != null &&
                 !string.IsNullOrWhiteSpace(data.skillPack.skillName) && !availableSkills.Contains(data.skillPack))
                 availableSkills.Add(data.skillPack);
-        // 成年与少年绿共用玩家存档，专属技能只在成年形态显示。
-        if (_pieceData?.pieceId != 102) availableSkills.RemoveAll(s => s != null && s.skillId == SkillPack.AdultGreenHackId);
+        // 兼容内嵌技能与插件引用，强制接管只能由当前苹果树训练控制器授予。
+        availableSkills.RemoveAll(s => s != null && s.skillId == SkillPack.AdultGreenHackId);
         BattleScene.Ins?.BM?.AppleTraining?.AddTrainingSkills(this);
     }
 
@@ -40,7 +40,7 @@ public partial class PieceController
     {
         if (IsPerformingAction) return false;
         EnsureSkillLoadout();
-        if (!skillLoadout.Configure(skillIds, _pieceData?.skillLibrary)) return false;
+        if (!skillLoadout.Configure(skillIds, _pieceData?.skillLibrary, _pieceData?.pieceId ?? 0)) return false;
         OnSkillConfigurationChanged();
         return true;
     }

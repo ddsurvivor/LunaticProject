@@ -129,12 +129,30 @@ public sealed class MemeService
         return true;
     }
 
+    /// <summary>接管期间可点选己方装置传递攻击词条。只开放单体主动攻击，范围误伤和普通友军不参与。</summary>
+    internal static bool IsTakeoverRelay(PieceController actor, PieceController target, SkillPack skill) =>
+        target is SceneBattleDevice device && device != null && device.TakeoverTurnsRemaining > 0 && device.isPlayerPiece &&
+        device.isActiveAndEnabled && !device.isDead && actor != null && actor.isPlayerPiece && actor != device &&
+        skill?.target == SkillTarget.Enemy && skill.attackPacks?.Count > 0 && !skill.hackDevice;
+
+    /// <summary>瞄准时只检查可能生效的来源，不掷骰或施加状态。</summary>
+    internal bool CanTargetRelay(PieceController actor, PieceController target, SkillPack skill)
+    {
+        if (!IsTakeoverRelay(actor, target, skill) || actor.isDead || !BattleRelations.CanInitiateAttack(actor) ||
+            !BuffManager.CanTarget(actor, target)) return false;
+        var predicted = skill.isRecognitionCheck ? CheckResult.DamageIncreased : CheckResult.None;
+        foreach (var attempt in PreviewTarget(actor, target, skill, predicted))
+            if (attempt.Outcome == MemeOutcome.Eligible) return true;
+        return false;
+    }
+
     private IReadOnlyList<MemeAttempt> ProcessTarget(PieceController actor, PieceController target, SkillPack skill,
         CheckResult check, MemeActionContext action, bool preview)
     {
         var attempts = new List<MemeAttempt>();
         if (actor == null || actor.isDead || target == null || target.isDead || skill == null || action == null) return attempts;
         var catalog = Catalog;
+        bool relayOnly = IsTakeoverRelay(actor, target, skill);
         foreach (var source in action.Sources)
         {
             var meme = catalog != null ? catalog.GetDefinition(source.Id) : null;
@@ -142,14 +160,14 @@ public sealed class MemeService
                 preview ? null : action.EnsureAction(actor, skill));
             var targetContext = BuildTarget(actor, target, skill, check, source.Id);
             MemeOutcome outcome = resolver.Preview(meme, targetContext, action);
-            if (outcome == MemeOutcome.Eligible && !CanApply(context)) outcome = MemeOutcome.UnsupportedEffect;
+            if (!relayOnly && outcome == MemeOutcome.Eligible && !CanApply(context)) outcome = MemeOutcome.UnsupportedEffect;
             if (!preview && outcome == MemeOutcome.Eligible)
             {
                 outcome = resolver.Resolve(meme, targetContext, action);
                 if (outcome == MemeOutcome.Applied)
                 {
                     QueueCommandRelay(context, skill, check, action);
-                    ApplyEffects(context);
+                    if (!relayOnly) ApplyEffects(context);
                 }
             }
             int chance = meme == null ? 0 : Math.Max(0, Math.Min(100, meme.chancePercent));
@@ -164,15 +182,20 @@ public sealed class MemeService
 
     private void QueueCommandRelay(MemeEffectContext source, SkillPack skill, CheckResult check, MemeActionContext action)
     {
-        if (!source.Actor.isPlayerPiece || source.Target.isPlayerPiece ||
-            !source.Target.TryGetComponent(out CommandAura aura) || !aura.RelaysMemes) return;
+        if (!source.Actor.isPlayerPiece) return;
+        var device = source.Target as SceneBattleDevice;
+        CommandAura aura = null;
+        if (!IsTakeoverRelay(source.Actor, source.Target, skill))
+        {
+            if (source.Target.isPlayerPiece || !source.Target.TryGetComponent(out aura) || !aura.RelaysMemes) return;
+        }
 
         // 在麻痹、阵营逆转或击退改变节点状态前快照范围。仅本次传递开放跨身体类型资格。
         var meme = source.Meme;
         foreach (var target in battle.SpeedParticipants())
         {
             if (target == source.Target || target.isPlayerPiece || target.gameObject.scene != source.Target.gameObject.scene ||
-                !aura.Contains(target.transform.position)) continue;
+                !(device != null ? device.Contains(target.transform.position) : aura.Contains(target.transform.position))) continue;
             var candidate = BuildTarget(source.Actor, target, skill, check, meme.id);
             candidate.networkLinked = true;
             // 沿用标签和完全免疫门槛，已成功的词条不再重掷。
@@ -186,12 +209,13 @@ public sealed class MemeService
 
     private static MemeTargetContext BuildTarget(PieceController actor, PieceController target, SkillPack skill, CheckResult check, int id)
     {
+        bool relayOnly = IsTakeoverRelay(actor, target, skill);
         return new MemeTargetContext
         {
             targetId = target.GetInstanceID(), bodyType = target.pieceData?.memeBodyType ?? MemeBodyType.None,
-            tags = target.pieceData?.memeTargetTags, networkLinked = target.MemeState.NetworkLinked,
+            tags = target.pieceData?.memeTargetTags, networkLinked = relayOnly || target.MemeState.NetworkLinked,
             friendly = skill.attackPacks != null && skill.attackPacks.Count > 0
-                ? !BattleRelations.CanAttack(actor, target) : BattleRelations.CanSupport(actor, target),
+                ? !relayOnly && !BattleRelations.CanAttack(actor, target) : BattleRelations.CanSupport(actor, target),
             trigger = skill.attackPacks != null && skill.attackPacks.Count > 0 ? MemeTrigger.AttackHit : MemeTrigger.SupportResolved,
             recognitionPassed = skill.isRecognitionCheck && (check == CheckResult.DamageIncreased || check == CheckResult.MustCrit),
             resistancePercent = target.pieceData?.permanentMemeImmunities?.Contains(id) == true

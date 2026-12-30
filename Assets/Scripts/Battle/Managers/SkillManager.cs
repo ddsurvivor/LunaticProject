@@ -196,7 +196,13 @@ public static class SkillTargeting
     {
         if (skill != null && skill.hackDevice && (!(target is SceneBattleDevice device) ||
             caster == null || !caster.isPlayerPiece || device.isPlayerPiece)) return false;
+        // 旧存档或外部命令即使持有技能引用，也不能在苹果树训练以外使用强制接管。
+        if (skill?.skillId == SkillPack.AdultGreenHackId &&
+            BattleScene.Ins?.BM?.AppleTraining?.CanUseForcedTakeover(caster) != true) return false;
         if (target is RangeBarrier && (skill?.attackPacks == null || skill.attackPacks.Count == 0)) return false;
+        if (MemeService.IsTakeoverRelay(caster, target, skill))
+            return (!skill.layerSkill || Mathf.Abs(caster.transform.position.y - target.transform.position.y) <= BattleRangeRules.SameLayerTolerance) &&
+                BattleScene.Ins?.BM?.memeService?.CanTargetRelay(caster, target, skill) == true;
         return skill != null && (!BattleRelations.IsOffensive(skill) || BattleRelations.CanInitiateAttack(caster)) && IsValid(caster, target, skill.target, skill.AllowDeadCaster) &&
             (!skill.layerSkill || Mathf.Abs(caster.transform.position.y - target.transform.position.y) <= BattleRangeRules.SameLayerTolerance);
     }

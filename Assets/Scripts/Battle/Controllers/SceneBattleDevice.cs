@@ -27,6 +27,8 @@ public sealed class SceneBattleDevice : PieceController
     [Min(0)] public float commandMoveRange; // 每回合支援距离，固定指挥节点保持为零。
     internal bool HasCommandTurn => kind == SceneDeviceKind.MobileCommandCenter && commandMoveRange > 0 && Movement != null;
     internal bool SwitchedFaction => isPlayerPiece != initialPlayerFaction;
+    /// <summary>目击接管还可维持的装置回合数，永久换边和未接管均为零。</summary>
+    public int TakeoverTurnsRemaining { get; private set; }
     [Min(0)] public float speedBonus = 1f;
     [Min(1)] public float hitMultiplier = 1.2f;
     [Range(0, 100)] public int criticalBonus = 5;
@@ -252,10 +254,27 @@ public sealed class SceneBattleDevice : PieceController
     public bool Contains(Vector3 point) => radius >= 0 && !float.IsNaN(radius) && !float.IsInfinity(radius) &&
         (point - transform.position).sqrMagnitude <= radius * radius;
 
-    /// <summary>变更装置阵营并清除旧集火和范围记录；返回是否实际变更。</summary>
+    /// <summary>检定成功且攻击结算后，只有仍存活的初始敌方装置可被临时接管。</summary>
+    internal bool TryTakeOver(int turns)
+    {
+        if (turns <= 0 || initialPlayerFaction || isPlayerPiece || !SetFaction(true)) return false;
+        TakeoverTurnsRemaining = turns;
+        return true;
+    }
+
+    /// <summary>固定装置由标准轮、移动中心由自身普通回合各自结算一次。</summary>
+    internal void AdvanceTakeoverTurn()
+    {
+        if (TakeoverTurnsRemaining <= 0 || !isActiveAndEnabled || isDead || destroying) return;
+        if (--TakeoverTurnsRemaining == 0) SetFaction(initialPlayerFaction);
+    }
+
+    /// <summary>显式换边会取消旧接管计时。实际变更时清除集火和范围记录，并返回 true。</summary>
     public bool SetFaction(bool playerFaction)
     {
-        if (!IsInitialized || !isActiveAndEnabled || isDead || isPlayerPiece == playerFaction) return false;
+        if (!IsInitialized || !isActiveAndEnabled || isDead || destroying) return false;
+        TakeoverTurnsRemaining = 0;
+        if (isPlayerPiece == playerFaction) return false;
         isPlayerPiece = playerFaction;
         RefreshDeviceIdle();
         command?.ClearFocus();
@@ -342,6 +361,7 @@ public sealed class SceneBattleDevice : PieceController
             if (device == null || device.HasCommandTurn || !device.IsInitialized || device.isDead || device.gameObject.scene != battle.gameObject.scene) continue;
             battle.buffManager.ProcessBuffs(device.unitAttrCenter);
             battle.buffManager.ProcessBuffDurations(device.unitAttrCenter);
+            device.AdvanceTakeoverTurn();
         }
     }
 
@@ -387,10 +407,12 @@ public sealed class SceneBattleDevice : PieceController
     internal Action CaptureDeviceTurnState()
     {
         bool raised = AlarmRaised, dying = destroying;
+        int remaining = TakeoverTurnsRemaining; // 阵营由棋子快照恢复，装置只补回倒计时。
         var savedVisits = visits.ToDictionary(p => p.Key, p => new Visit { Life = p.Value.Life, Inside = p.Value.Inside, Position = p.Value.Position });
         return () =>
         {
             AlarmRaised = raised; destroying = dying; visits.Clear();
+            TakeoverTurnsRemaining = remaining;
             RefreshDeviceIdle();
             foreach (var pair in savedVisits) visits.Add(pair.Key, new Visit { Life = pair.Value.Life, Inside = pair.Value.Inside, Position = pair.Value.Position });
             if (isActiveAndEnabled) Active.Add(this);
@@ -404,6 +426,7 @@ public sealed class SceneBattleDevice : PieceController
     {
         if (destroying) return;
         destroying = true; command?.ClearFocus();
+        TakeoverTurnsRemaining = 0;
         Movement?.StopNavigation();
         foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
         if (!BattleScene.Ins.BM.TryDeferBurstEffect(this, CompleteDestruction)) CompleteDestruction();

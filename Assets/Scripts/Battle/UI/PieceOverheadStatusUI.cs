@@ -243,7 +243,10 @@ public sealed class PieceOverheadStatusUI : MonoBehaviour
         bool enemy = battle.AIController.pieces.Contains(Piece) ||
             Piece is RangeBarrier barrier && battle.AIController.pieces.Contains(barrier.Emitter?.Owner);
         Color color = Piece.isPlayerPiece ? GameConst.UIColors.Ally : enemy ? GameConst.UIColors.Enemy : GameConst.UIColors.Accent;
-        UpdateTitle(Piece.pieceData?.pieceName ?? Piece.name);
+        var label = Piece.pieceData?.pieceName ?? Piece.name;
+        if (Piece is SceneBattleDevice controlled && controlled.TakeoverTurnsRemaining > 0)
+            label += $" · 接管{controlled.TakeoverTurnsRemaining}";
+        UpdateTitle(label);
         factionAccent.color = color;
         bar.color = new Color32(238, 234, 211, 255);
         healthAnimation.Update(bar, shadow, attr.MaxHealth > 0 ? (float)attr.CurHealth / attr.MaxHealth : 0f, Piece);

@@ -56,7 +56,8 @@ using UnityEngine.UI;
     public List<BuffCell> buffCells = new();
     public void OnSelectPiece(PieceController piece)
     {
-        if(piece.isPlayerPiece== false) return;// 只显示玩家棋子信息
+        // 接管只改变装置阵营，不能按角色编号读取队员档案。
+        if (piece == null || !piece.isPlayerPiece || piece is SceneBattleDevice) return;
         this.piece = piece;
         GetComponent<ActionCostPreviewUI>()?.Bind(piece.unitAttrCenter);
         UpdateDisplay();

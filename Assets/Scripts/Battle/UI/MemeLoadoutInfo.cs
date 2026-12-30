@@ -35,7 +35,7 @@ public static class MemeLoadoutInfo
         foreach (int id in data?.innateMemeIds ?? new List<int>()) Add(id, "角色固有");
         var skills = new List<SkillPack>();
         if (actor != null) skills.AddRange(actor.availableSkills);
-        else if (player?.skills?.initialized == true) skills.AddRange(player.skills.Resolve(data?.skillLibrary));
+        else if (player?.skills?.initialized == true) skills.AddRange(player.skills.Resolve(data?.skillLibrary, data?.pieceId ?? 0));
         else if (data != null) skills.AddRange(data.DefaultSkills);
         if (data?.MeleeAttack != null) skills.Add(data.MeleeAttack);
         if (data?.RangedAttack != null) skills.Add(data.RangedAttack);
