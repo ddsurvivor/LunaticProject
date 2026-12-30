@@ -124,14 +124,15 @@ public sealed class SceneBattleDevice : PieceController
         return count;
     }
 
-    /// <summary>为装置粒子绑定静态地板，裁去地板外和被上层挡住的部分。</summary>
-    internal static void BindAuraFloors(SpriteRenderer aura)
+    /// <summary>为装置范围绑定静态地板和排序，保留楼层边界与上层遮挡。</summary>
+    internal static void BindAuraFloors(Renderer aura, Material material = null)
     {
-        // 独立范围粒子覆盖场地实体，但留在 mist（UI/500）下方。无裁剪地板时也保持此顺序。
-        aura.sortingLayerName = "UI";
-        aura.sortingOrder = 499;
+        // 范围覆盖 Piece/100 棋子，深度不受三维墙体截断；上层地板和迷雾仍遮挡范围。
+        aura.sortingLayerName = "Piece";
+        aura.sortingOrder = 110;
+        aura.sharedMaterial = material != null ? material : Resources.Load<Material>("Battle/DeviceAura");
         // 地板为静态场景配置，只在创建范围层时读取一次，移动和换帧共用。
-        const int capacity = 16; // 与 DeviceAura.shader 的地板数组一致。
+        const int capacity = 16; // 与 DeviceAuraFloors.cginc 的地板数组一致。
         var xs = new Vector4[capacity];
         var zs = new Vector4[capacity];
         int count = 0;
@@ -156,7 +157,8 @@ public sealed class SceneBattleDevice : PieceController
             }
             else continue;
             if (bounds.extents.x <= 0 || bounds.extents.z <= 0) continue;
-            if (count == capacity) return;
+            // 槽位不足时放弃本次裁剪，避免只绑定半张地图而误截断范围。
+            if (count == capacity) { count = 0; break; }
 
             // 将旋转地板的局部边界归一化，避免世界包围盒把平台边角外的空地算进去。
             var local = floor.transform.worldToLocalMatrix;
@@ -165,9 +167,8 @@ public sealed class SceneBattleDevice : PieceController
             zs[count] = new Vector4(local.m20, local.m22, local.m23 - bounds.center.z, 0) / bounds.extents.z;
             count++;
         }
-        if (count == 0) return;
-        aura.sharedMaterial = Resources.Load<Material>("Battle/DeviceAura");
         var block = new MaterialPropertyBlock();
+        aura.GetPropertyBlock(block);
         block.SetInt("_FloorCount", count);
         block.SetVectorArray("_FloorX", xs);
         block.SetVectorArray("_FloorZ", zs);

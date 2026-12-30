@@ -26,6 +26,7 @@ public partial class ClickManager
         if (deviceRangeOutline == null)
         {
             deviceRangeOutline = BattleRangeStyle.CreateLine(transform, "DeviceRangeInspection", true);
+            SceneBattleDevice.BindAuraFloors(deviceRangeOutline, Resources.Load<Material>("Battle/DeviceRange"));
             deviceRangeOutline.positionCount = DeviceRangeSegments + 1;
         }
         deviceRangeOutline.gameObject.SetActive(true);
@@ -35,7 +36,9 @@ public partial class ClickManager
         deviceRangeOutline.startColor = deviceRangeOutline.endColor = color;
         // 直接读取装置判定半径，显示同高度截面；不占用技能范围或改变目标/效果。
         var center = owner.transform.position + Vector3.up * .08f;
+        bool newDisc = deviceDisc == null;
         BattleRangeStyle.ShowDisc(ref deviceDisc, transform, center, radius, color, true);
+        if (newDisc) SceneBattleDevice.BindAuraFloors(deviceDisc, Resources.Load<Material>("Battle/DeviceRange"));
         for (int i = 0; i <= DeviceRangeSegments; i++)
         {
             float angle = i * Mathf.PI * 2 / DeviceRangeSegments;

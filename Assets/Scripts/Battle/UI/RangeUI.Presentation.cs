@@ -51,7 +51,8 @@ public static class BattleRangeStyle
         var scale = parent.lossyScale;
         disc.transform.localScale = new Vector3(2 * radius / Mathf.Max(.001f, Mathf.Abs(scale.x)),
             2 * radius / Mathf.Max(.001f, Mathf.Abs(scale.z)), 1);
-        properties.Clear();
+        // 保留调用方绑定的楼层裁剪参数。
+        disc.GetPropertyBlock(properties);
         properties.SetColor("_DiscColor", color);
         properties.SetFloat("_FillOnly", fillOnly ? 1 : 0);
         disc.SetPropertyBlock(properties);
