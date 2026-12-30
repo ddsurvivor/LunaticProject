@@ -50,6 +50,28 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
         if (!menuReady) return;
         ClearHover();
         pc = piece;
+        BuildActions();
+    }
+
+    private LadderArea menuLadder;
+
+    private LadderArea FindPlayerLadder()
+    {
+        if (!pc.HasClimbAction || BattleScene.Ins.BM.Training?.AllowsAction(pc, ActionType.Climb) == false)
+            return null;
+        var position = pc.transform.position;
+        if (BattleScene.Ins.BM.AIController?.mapController?.ladderAreas is { } ladders)
+            foreach (var ladder in ladders)
+                if (ladder != null && ladder.ContainsPlayer(position)) return ladder;
+        // 兼容只登记在交互列表的旧关卡，缓存不能代替当前站位。
+        foreach (var area in pc.interactAreas)
+            if (area is LadderArea ladder && ladder != null && ladder.ContainsPlayer(position)) return ladder;
+        return null;
+    }
+
+    private void BuildActions()
+    {
+        menuLadder = FindPlayerLadder();
         expandedEntry = null;
         expandedRow = null;
         ClearRows(secondaryRows);
@@ -139,9 +161,11 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
                 if (hit.TryGetComponent<FogArea>(out var door) && door.actionType == action && door.ContainsPlayer(pc.transform.position))
                 { area = door; break; }
         }
-        if (action == ActionType.Climb && BattleScene.Ins.BM.AIController?.mapController?.ladderAreas is { } ladders)
-            foreach (var ladder in ladders)
-                if (ladder != null && ladder.TryMapPlayerZone(pc.transform.position, out _)) { area = ladder; break; }
+        if (action == ActionType.Climb)
+        {
+            if (menuLadder == null) return;
+            area = menuLadder;
+        }
         if (!force && !HasAction(action) && area == null) return;
         var entry = MakeAction(action);
         if (area != null)

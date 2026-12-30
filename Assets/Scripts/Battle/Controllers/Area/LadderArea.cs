@@ -5,7 +5,7 @@ using UnityEngine.AI;
 /// <summary>
 /// 梯子交互行为
 /// </summary>
-public class LadderArea : InteractArea
+public partial class LadderArea : InteractArea
 {
     //public List<PieceController> pieces = new();
     //public int maxCapacity = 2;
@@ -22,6 +22,16 @@ public class LadderArea : InteractArea
     [SerializeField] private SpriteRenderer upZone;
 
     internal bool HasPlayerZones => downZone != null && upZone != null;
+
+    /// <summary>只检查玩家脚点是否处于本层入口，行动费用与出口占用另由 CanInteract 检查。</summary>
+    internal bool ContainsPlayer(Vector3 position)
+    {
+        if (HasPlayerZones) return TryMapPlayerZone(position, out _);
+        if (!isActiveAndEnabled || !ableToTrigger || upPos == null || downPos == null) return false;
+        var entry = Mathf.Abs(position.y - upPos.position.y) < 1f ? upPos : downPos;
+        return Mathf.Abs(position.y - entry.position.y) < 1f &&
+            Vector3.Distance(position, entry.position) <= MapController.LadderReach;
+    }
 
     /// <summary>按两端黄框映射玩家的相对站位。只读取绘制范围，移开鼠标隐藏高亮后仍可攀爬。</summary>
     internal bool TryMapPlayerZone(Vector3 position, out Vector3 destination, float inset = 0f)
@@ -133,12 +143,4 @@ public class LadderArea : InteractArea
     //     }
     // }
     
-    private void OnMouseEnter()
-    {
-        highlightEffect.SetActive(true);
-    }
-    private void OnMouseExit()
-    {
-        highlightEffect.SetActive(false);
-    }
 }

@@ -56,6 +56,12 @@ public partial class PieceActionListPanel
     {
         if (!menuReady || pc == null) return;
         if (!CanAct()) { HidePanel(); return; }
+        // 面板保持打开时跨越入口边界或切换楼梯，重新绑定行及点击目标。
+        if (!ReferenceEquals(menuLadder, FindPlayerLadder()))
+        {
+            ClearHover();
+            BuildActions();
+        }
         foreach (var row in primaryRows) if (row.gameObject.activeSelf) row.Refresh();
         foreach (var row in secondaryRows) if (row.gameObject.activeSelf) row.Refresh();
         RefreshHover();

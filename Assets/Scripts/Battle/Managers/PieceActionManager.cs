@@ -22,6 +22,10 @@ public class PieceActionManager : MonoBehaviour
         ActionType.Wait
     };
 
+    [LabelText("本关额外禁用的行动")]
+    [Tooltip("从允许列表中排除这些行动；保留旧场景的允许列表和教学授权逻辑。修改后重新应用到棋子。")]
+    public List<ActionType> disabledActions = new List<ActionType>();
+
     // 当前棋子临时禁用的行动（用于处理战场上的 Debuff，比如缴械、定身）
     private HashSet<ActionType> _tempDisabledActions = new HashSet<ActionType>();
 
@@ -51,7 +55,7 @@ public class PieceActionManager : MonoBehaviour
         foreach (var action in configuredActions)
         {
             // 只要在面板中配置了，且当前未被临时禁用，才放入最终可用列表
-            if (!_tempDisabledActions.Contains(action))
+            if (!disabledActions.Contains(action) && !_tempDisabledActions.Contains(action) && !availableList.Contains(action))
             {
                 availableList.Add(action);
             }

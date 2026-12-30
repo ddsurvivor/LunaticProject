@@ -126,6 +126,10 @@ public partial class PieceController
         return ExecuteInteraction(area);
     }
 
+    /// <summary>移动权限允许使用场景楼梯，同时兼容旧关卡单独授权攀爬。</summary>
+    internal bool HasClimbAction => availableActions != null &&
+        (availableActions.Contains(ActionType.Move) || availableActions.Contains(ActionType.Climb));
+
     /// <summary>只读检查交互区域和费用，楼梯还检查入口阻挡、出口导航及棋子占位。</summary>
     public bool CanInteract(InteractArea area, out string reason)
     {
@@ -133,8 +137,9 @@ public partial class PieceController
         var battle = BattleScene.Ins?.BM;
         if (battle == null || !battle.CanControlPiece(this)) { reason = "当前棋子不可行动"; return false; }
         if (area == null || !area.isActiveAndEnabled || !area.ableToTrigger) { reason = "交互对象已失效"; return false; }
+        if (area is FogArea fog && fog.Fade != null) { reason = "门雾正在开启"; return false; }
         var action = area is LadderArea ? ActionType.Climb : ActionType.Interact;
-        if (action == ActionType.Climb && (availableActions == null || !availableActions.Contains(ActionType.Move) && !availableActions.Contains(ActionType.Climb)))
+        if (action == ActionType.Climb && !HasClimbAction)
         { reason = "尚未解锁攀爬行动"; return false; }
         if (battle.Training?.AllowsAction(this, action) == false || unitAttrCenter.GetBuffStacks(BuffType.Stun) > 0 ||
             action == ActionType.Climb && unitAttrCenter.GetBuffStacks(BuffType.Bind) > 0)
@@ -172,7 +177,7 @@ public partial class PieceController
         }
         else
         {
-            if (Vector3.Distance(transform.position, entry) > MapController.LadderReach) return false;
+            if (!ladder.ContainsPlayer(transform.position)) return false;
             var offset = transform.position - entry;
             offset.y = 0f;
             landing = exit + offset;

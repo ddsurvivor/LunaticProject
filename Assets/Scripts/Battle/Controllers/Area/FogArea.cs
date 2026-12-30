@@ -46,6 +46,8 @@ public class FogArea : InteractArea
     /// </summary>
     public override void TriggerAction(PieceController piece = null)
     {
+        // 门雾淡出期间不重新提交，避免重置开启计时及重复唤醒敌组。
+        if (Fade != null) return;
         if (HasInteractionZone)
         {
             if (piece == null || !ContainsPlayer(piece.transform.position)) return;
