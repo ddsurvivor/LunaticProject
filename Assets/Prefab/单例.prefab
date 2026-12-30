@@ -19,7 +19,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &7735868407385727045
 RectTransform:
   m_ObjectHideFlags: 0
@@ -218,7 +218,7 @@ RectTransform:
   m_GameObject: {fileID: 953089116684577557}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.1, y: 1.1, z: 1.1}
+  m_LocalScale: {x: 0.293073, y: 0.293073, z: 0.293073}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 577405725858810132}
@@ -226,7 +226,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: 0, y: 50}
+  m_AnchoredPosition: {x: -958.72, y: 45}
   m_SizeDelta: {x: 730, y: 46}
   m_Pivot: {x: 1, y: 0}
 --- !u!222 &4358597588412142384
@@ -417,7 +417,7 @@ RectTransform:
   m_GameObject: {fileID: 3549420743227726267}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.1, y: 1.1, z: 1.1}
+  m_LocalScale: {x: 0.293073, y: 0.293073, z: 0.293073}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 577405725858810132}
@@ -425,7 +425,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 50}
+  m_AnchoredPosition: {x: 14, y: 45}
   m_SizeDelta: {x: 730, y: 46}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &5643455062432885770
@@ -539,45 +539,10 @@ MonoBehaviour:
     Prefab: {fileID: 0}
     PrefabModificationsReferencedUnityObjects: []
     PrefabModifications: []
-    SerializationNodes:
-    - Name: "\u5FAA\u73AF\u97F3\u6548\u5B57\u5178"
-      Entry: 7
-      Data: 0|System.Collections.Generic.Dictionary`2[[System.String, mscorlib],[UnityEngine.GameObject,
-        UnityEngine.CoreModule]], mscorlib
-    - Name: comparer
-      Entry: 7
-      Data: 1|System.Collections.Generic.GenericEqualityComparer`1[[System.String,
-        mscorlib]], mscorlib
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: "\u6240\u6709\u97F3\u6548\u5B57\u5178"
-      Entry: 7
-      Data: 2|System.Collections.Generic.Dictionary`2[[System.String, mscorlib],[System.Collections.Generic.List`1[[UnityEngine.GameObject,
-        UnityEngine.CoreModule]], mscorlib]], mscorlib
-    - Name: comparer
-      Entry: 9
-      Data: 1
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
+    SerializationNodes: []
   audioConfig: {fileID: 11400000, guid: 3b17bdc71db32174e950fb183c094597, type: 2}
   audioMixer: {fileID: 24100000, guid: 370e8a7181026514da85a9e43913f357, type: 2}
+  useAddressablesInEditor: 0
 --- !u!114 &1449785373
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -602,6 +567,9 @@ MonoBehaviour:
     - Name: PLAYERPROFILE
       Entry: 7
       Data: 0|PLAYERPROFILE, Assembly-CSharp
+    - Name: sideQuestStates
+      Entry: 6
+      Data: 
     - Name: finishNodeDic
       Entry: 7
       Data: 1|System.Collections.Generic.Dictionary`2[[System.String, mscorlib],[System.Int32,
@@ -622,6 +590,9 @@ MonoBehaviour:
     - Name: 
       Entry: 8
       Data: 
+    - Name: claimedChoiceExperience
+      Entry: 6
+      Data: 
     - Name: player
       Entry: 7
       Data: 3|Player[], Assembly-CSharp
@@ -631,6 +602,33 @@ MonoBehaviour:
     - Name: 
       Entry: 13
       Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: memeProgress
+      Entry: 7
+      Data: 4|MemeProgress, Assembly-CSharp
+    - Name: unlockedIds
+      Entry: 7
+      Data: 5|System.Collections.Generic.List`1[[System.Int32, mscorlib]], mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: powerSpineProgress
+      Entry: 7
+      Data: 6|PowerSpineProgress, Assembly-CSharp
+    - Name: level
+      Entry: 3
+      Data: 0
     - Name: 
       Entry: 8
       Data: 
@@ -649,12 +647,15 @@ MonoBehaviour:
     - Name: currentMap
       Entry: 1
       Data: TEST
+    - Name: currentScene
+      Entry: 6
+      Data: 
     - Name: curSmallMapIndex
       Entry: 3
       Data: 0
     - Name: itemPacks
       Entry: 7
-      Data: 4|System.Collections.Generic.List`1[[ItemPack, Assembly-CSharp]], mscorlib
+      Data: 7|System.Collections.Generic.List`1[[ItemPack, Assembly-CSharp]], mscorlib
     - Name: 
       Entry: 12
       Data: 0
@@ -669,7 +670,7 @@ MonoBehaviour:
       Data: 0
     - Name: seenTutorials
       Entry: 7
-      Data: 5|System.Collections.Generic.List`1[[System.String, mscorlib]], mscorlib
+      Data: 8|System.Collections.Generic.List`1[[System.String, mscorlib]], mscorlib
     - Name: 
       Entry: 12
       Data: 0
@@ -691,9 +692,33 @@ MonoBehaviour:
     - Name: isNewGame
       Entry: 5
       Data: false
+    - Name: chapterNumber
+      Entry: 3
+      Data: 0
+    - Name: chapterTitle
+      Entry: 6
+      Data: 
+    - Name: currentStoryId
+      Entry: 6
+      Data: 
+    - Name: currentScriptFile
+      Entry: 6
+      Data: 
+    - Name: isStoryInProgress
+      Entry: 5
+      Data: false
+    - Name: resumeStoryScript
+      Entry: 6
+      Data: 
+    - Name: selectedChoiceId
+      Entry: 6
+      Data: 
+    - Name: choiceReturnCommand
+      Entry: 6
+      Data: 
     - Name: componentInventory
       Entry: 7
-      Data: 6|System.Collections.Generic.List`1[[System.Int32, mscorlib]], mscorlib
+      Data: 9|System.Collections.Generic.List`1[[System.Int32, mscorlib]], mscorlib
     - Name: 
       Entry: 12
       Data: 0
@@ -711,22 +736,36 @@ MonoBehaviour:
   battleSetting: 0
   PLAYERPROFILE:
     player: []
+    memeProgress:
+      unlockedIds: 
+    powerSpineProgress:
+      level: 0
     dateYear: 0
     dateMonth: 0
     dateDay: 0
     daytime: 0
     currentMap: TEST
+    currentScene: 
     curSmallMapIndex: 0
     itemPacks: []
     coins: 0
     seenTutorials: []
     isNewGame: 0
+    chapterNumber: 0
+    chapterTitle: 
+    currentStoryId: 
+    currentScriptFile: 
+    isStoryInProgress: 0
+    resumeStoryScript: 
+    selectedChoiceId: 
+    choiceReturnCommand: 
     componentInventory: 
   DM: {fileID: 640456764101210058}
   AM: {fileID: 1449785372}
   marketSystem: {fileID: 180363243980686535}
   pieceHPInherit: 0
   battleTransitionPanel: {fileID: 5774923829400233020}
+  sceneFadeDuration: 0.5
 --- !u!114 &180363243980686535
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -785,6 +824,8 @@ MonoBehaviour:
       Data: 
   settingsData:
     textSpeed: 1
+    autoPlayDelay: 3
+    fastForwardInterval: 0.3
     showImportantBranchPrompt: 1
     languageIndex: 0
     isFullScreen: 0
@@ -798,6 +839,7 @@ MonoBehaviour:
     voiceVolume: 0.8
   levelUpConfig: {fileID: 11400000, guid: de013d6c130ec034a854fa41acfca3dc, type: 2}
   componentConfig: {fileID: 11400000, guid: 2f42288e3738fc6498026cfa3f26d832, type: 2}
+  memeCatalog: {fileID: 0}
   pieceDataListSO: {fileID: 11400000, guid: df52c853d61d0014ea7cb63307708d78, type: 2}
   passiveSkillConfigSO: {fileID: 11400000, guid: 2f6b39c31911af84394228670327cc01, type: 2}
   skillPackListSO: {fileID: 11400000, guid: 7ea3fdde9bf05f844961457eb22c2ff6, type: 2}
@@ -1014,6 +1056,9 @@ MonoBehaviour:
   progressBar: {fileID: 1987646831743894051}
   progressBar2: {fileID: 5699325663274878105}
   progressText: {fileID: 7205934725509501396}
+  tipCatalog: {fileID: 0}
+  tipRotationInterval: 6
+  tipClickInterval: 0.5
   fadeDuration: 0.8
   fakeLoadingDuration: 1
 --- !u!1 &7967315506273025745
@@ -1051,7 +1096,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 1.5643e-10, y: 70}
+  m_AnchoredPosition: {x: -517, y: 65}
   m_SizeDelta: {x: 1048, y: 512}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!222 &8540775172003737139
@@ -1082,7 +1127,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 807e3ab8571378b4cb733ab4c0b46697, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 9fa5a9c9e1098c443bafc18d4ff45084, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1119,7 +1164,7 @@ RectTransform:
   m_GameObject: {fileID: 8931560414118402413}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.25, y: 0.25, z: 0.25}
+  m_LocalScale: {x: 0.18032219, y: 0.18032219, z: 0.18032219}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 577405725858810132}
@@ -1127,7 +1172,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 13, y: 1}
   m_SizeDelta: {x: 7686.864, y: 1400}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!222 &7625595016154222245
