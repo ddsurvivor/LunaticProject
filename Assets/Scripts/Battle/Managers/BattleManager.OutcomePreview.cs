@@ -32,7 +32,8 @@ public partial class BattleManager
             if (partner == attacker || !CanReact(partner) || !BattleRelations.CanAttack(partner, target) ||
                 partner.pieceData.MeleeAttack == null || !partner.ableStrick) continue;
             float distance = Vector3.Distance(partner.transform.position, targetPosition);
-            if (distance <= partner.pieceData.MeleeAttack.rangeValue && distance < minDistance)
+            if (distance <= partner.pieceData.MeleeAttack.rangeValue && distance < minDistance &&
+                BattleRangeRules.HasClearShot(partner, partner.pieceData.MeleeAttack, partner.transform.position, targetPosition))
             { minDistance = distance; closest = partner; }
         }
         return closest;

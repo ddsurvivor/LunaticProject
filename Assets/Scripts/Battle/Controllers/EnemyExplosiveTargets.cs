@@ -29,6 +29,8 @@ public static class EnemyExplosiveTargets
         LayerMask mask, SkillPack skill)
     {
         if (source == null || skill == null) return 0;
+        // 预估的是引爆后的波及，和桶、无人机死亡时共用爆炸技能副本。
+        skill = skill.WithDeadCaster();
         int count = 0;
         foreach (var piece in SkillTargeting.Filter(source, CollectTargets(source, position, radius, mask), skill, position))
         {

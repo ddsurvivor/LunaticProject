@@ -40,13 +40,18 @@ public sealed class DamageManager
         public int Total;
     }
 
+    // 聚能延后结算时再验直击线。爆心已由选点层验证，不能改用受击者位置。
+    private static bool CanHit(PieceController attacker, PieceController target, SkillPack skill) =>
+        SkillTargeting.IsValid(attacker, target, skill) && (BattleRangeRules.IsBlastPoint(skill) ||
+            BattleRangeRules.HasClearShot(attacker, skill, attacker.transform.position, target.transform.position));
+
     /// <summary>结算单个目标；显式行动上下文可供多目标共享，返回请求伤害展示及各段实际生命损失。</summary>
     public Settlement ResolveSkillTarget(PieceController attacker, PieceController target,
         SkillPack skill, CheckResult checkResult = CheckResult.None, bool isFlank = false, float passiveMultiplier = 1f, BattleActionContext action = null)
     {
         var result = new Settlement();
         // 1. 校验目标，读取掩体、屏障与命中规则。
-        if (!SkillTargeting.IsValid(attacker, target, skill)) return result;
+        if (!CanHit(attacker, target, skill)) return result;
         if (battle.PlayerController.isBursting && !battle.IsBurstActor(attacker) && skill.attackPacks.Count > 0 &&
             battle.TryDeferBurstEffect(attacker, () => ResolveSkillTarget(attacker, target, skill, checkResult, isFlank, passiveMultiplier, action))) return result;
         action ??= BattleActionContext.Current ?? new BattleActionContext(attacker, skill, isFlank);
@@ -130,7 +135,7 @@ public sealed class DamageManager
         if (skill == null) return preview;
         foreach (var pack in skill.attackPacks) preview.ByType[pack.damageType] = default;
         // 1. 和实战共用目标与命中规则；屏障不会产生生命伤害。
-        if (!SkillTargeting.IsValid(attacker, target, skill)) return preview;
+        if (!CanHit(attacker, target, skill)) return preview;
         if (MemeService.IsTakeoverRelay(attacker, target, skill))
         {
             preview.HitRate = 100;

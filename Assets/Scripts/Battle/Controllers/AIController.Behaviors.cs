@@ -22,10 +22,12 @@ public partial class AIController
         if (mode == EnemyAIType.WeakestDefenseShooter)
         {
             if (TryAttackPlan(piece, NormalPlan(piece, target, true), false) || actionAttempted) return true;
-            if (allowMove && TryShooterEvade(piece)) return true;
+            // 隔墙时优先找能开火的位置，避免把墙另一侧的近距离目标当成必须后撤的威胁。
+            if (allowMove && BattleRangeRules.HasClearShot(piece, piece.pieceData.RangedAttack,
+                piece.transform.position, target.transform.position) && TryShooterEvade(piece)) return true;
             if (!allowMove) return false;
             return TryAttackPlan(piece, NormalPlan(piece, target, true)) || actionAttempted ||
-                TryApproach(piece, target.transform.position, piece.pieceData.RangedAttack?.rangeValue ?? 0f);
+                TryApproachForAttack(piece, target, piece.pieceData.RangedAttack);
         }
 
         bool crowd = (mode == EnemyAIType.DamageHunterAOE || mode == EnemyAIType.DamageHunterRangedSkill) && HasMultiTargetAttack(piece, target);
@@ -60,8 +62,7 @@ public partial class AIController
         if (TryAttackPlan(piece, NormalPlan(piece, target, ranged), allowMove) || actionAttempted) return true;
         if (!allowMove) return false;
         // 模式1无弹药或处于半射程内时坚持近战，不通过失败回退偷偷改成射击。
-        float range = (ranged ? piece.pieceData.RangedAttack : piece.pieceData.MeleeAttack)?.rangeValue ?? 0f;
-        return TryApproach(piece, target.transform.position, range);
+        return TryApproachForAttack(piece, target, ranged ? piece.pieceData.RangedAttack : piece.pieceData.MeleeAttack);
     }
 
     private bool TryModeSkill(EnemyController piece, PieceController target, EnemySkillRole? role, bool multiOnly, bool allowMove)

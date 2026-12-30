@@ -556,7 +556,8 @@ public partial class PieceController : MonoBehaviour
         if (IsPerformingAction || isDead || !BattleRelations.CanAttack(this, target) || !BuffManager.CanTarget(this, target)) return;
         var skill = range ? _pieceData.RangedAttack : _pieceData.MeleeAttack;
         var action = range ? ActionType.RangedAttack : ActionType.MeleeAttack;
-        if (skill == null || (range && unitAttrCenter.AmmoCount <= 0)) return;
+        if (skill == null || (range && unitAttrCenter.AmmoCount <= 0) ||
+            !BattleRangeRules.HasClearShot(this, skill, transform.position, target.transform.position)) return;
         var targets = isPlayerPiece ? new List<PieceController> { target }
             : SkillTargeting.Query(this, skill, target.transform.position);
         if (targets.Count == 0) return;
@@ -577,6 +578,7 @@ public partial class PieceController : MonoBehaviour
         bool ranged = action == ActionType.RangedAttack;
         if (ranged && unitAttrCenter.AmmoCount <= 0) return;
         Vector3 position = rangeUI.SelectionPosition;
+        if (skill.target == SkillTarget.Area && !BattleRangeRules.HasClearShot(this, skill, transform.position, position)) return;
         // 道具瞄准不预扣库存；确认时按菜单相同的 Item 费用一次性提交。
         if (action == ActionType.UseItem)
         {
@@ -883,6 +885,8 @@ public partial class PieceController : MonoBehaviour
     {
         var skill = _skillPack;
         if (skill == null || !_isUsingSkill || IsPerformingAction || isDead) return;
+        if ((skill.isDelaySkill || skill.target == SkillTarget.Area) &&
+            !BattleRangeRules.HasClearShot(this, skill, transform.position, rangeUI.SelectionPosition)) return;
         Transform atkPos = rangeUI.GetSkillTransform();
         if (skill.isDelaySkill)
         {

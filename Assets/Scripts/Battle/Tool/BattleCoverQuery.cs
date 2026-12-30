@@ -5,6 +5,52 @@ public static class BattleCoverQuery
 {
     public const float SightHeight = 1.2f; // 沿用现行攻击射线相对棋子脚点的高度。
 
+    private const float LowCoverHeight = 4.05f; // 现有矮掩体高 4，留少量导入误差。
+    private static readonly int WallLayer = LayerMask.NameToLayer("Wall");
+    private static readonly int GroundLayer = LayerMask.NameToLayer("Ground");
+    private static readonly int SolidLayers = LayerMask.GetMask("Default", "Ground", "Wall");
+    private static readonly RaycastHit[] SightHits = new RaycastHit[16];
+
+    /// <summary>检查两脚点上方的直击线。反向也检测一次，覆盖单面楼板和端点位于碰撞盒内的情况。</summary>
+    public static bool IsBlocked(Vector3 origin, Vector3 destination)
+    {
+        Vector3 delta = destination - origin;
+        float distance = delta.magnitude;
+        if (distance < 0.001f) return false;
+        Vector3 direction = delta / distance;
+        Vector3 offset = Vector3.up * SightHeight;
+        return HitsSolid(origin + offset, direction, distance) || HitsSolid(destination + offset, -direction, distance);
+    }
+
+    private static bool HitsSolid(Vector3 start, Vector3 direction, float distance)
+    {
+        int count = Physics.RaycastNonAlloc(start, direction, SightHits, distance, SolidLayers, QueryTriggerInteraction.Ignore);
+        // 密集区域命中数超出缓冲时不能漏过实体墙。
+        var hits = SightHits;
+        if (count == SightHits.Length)
+        {
+            hits = Physics.RaycastAll(start, direction, distance, SolidLayers, QueryTriggerInteraction.Ignore);
+            count = hits.Length;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            var body = hits[i].collider;
+            if (body.GetComponentInParent<PieceController>() != null) continue;
+            // 掩体的斜面鼠标遮罩常大于实体。保留矮掩体的闪避和减伤，纯障碍按实体阻挡。
+            var cover = body.GetComponentInParent<CaverSlot>();
+            if (cover != null)
+            {
+                if (body.gameObject != cover.gameObject && body.CompareTag("Mask")) continue;
+                if (!cover.ProvidesCover || body.bounds.size.y > LowCoverHeight) return true;
+                continue;
+            }
+            // Wall 层有些实体墙也带 Mask。Default 层的迷雾遮罩、楼梯和交互区不参与。
+            if (body.gameObject.layer == WallLayer || body.gameObject.layer == GroundLayer) return true;
+            if (!body.CompareTag("Mask") && body.GetComponentInParent<InteractArea>() == null) return true;
+        }
+        return false;
+    }
+
     /// <summary>攻击线命中且目标靠近实体表面的有效掩体中，选最高等级；同级按实例 ID 稳定选择。</summary>
     public static CaverSlot Find(Vector3 attackerPosition, PieceController target)
     {
