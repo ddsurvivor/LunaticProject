@@ -241,9 +241,16 @@ public static class SkillTargeting
             return result;
         }
         if (candidates == null) return result;
+        bool blast = BattleRangeRules.IsBlastPoint(skill);
+        if (blast && !BattleRangeRules.HasClearShot(caster, skill, caster.transform.position, selectionPosition)) return result;
         var seen = new HashSet<PieceController>();
         foreach (var candidate in candidates)
-            if (IsValid(caster, candidate, skill) && seen.Add(candidate)) result.Add(candidate);
+        {
+            if (!IsValid(caster, candidate, skill) || !seen.Add(candidate)) continue;
+            // 直击逐个过滤后再选最近或最远目标，爆炸只检查一次落点。
+            if (blast || BattleRangeRules.HasClearShot(caster, skill, caster.transform.position, candidate.transform.position))
+                result.Add(candidate);
+        }
         bool farthest = skill.target == SkillTarget.FarthestEnemy;
         bool single = skill.target is SkillTarget.Enemy or SkillTarget.Ally or SkillTarget.AllyBody || farthest;
         if (single && result.Count > 1)

@@ -77,6 +77,8 @@ public partial class BattleManager
     public bool QueueOrderReaction(UnitOrderState state, PieceController target, BattleActionContext parent)
     {
         if (state?.guard == null || target == null || !BattleRelations.CanAttack(state.guard, target)) return false;
+        var attack = state.profile.type == OrderType.Ranged ? state.guard.pieceData.RangedAttack : state.guard.pieceData.MeleeAttack;
+        if (!BattleRangeRules.HasClearShot(state.guard, attack, state.guard.transform.position, target.transform.position)) return false;
         ClearMoveUndo();
         if (PlayerController.isBursting && TryDeferBurstEffect(state.guard,
             () => { state.reactionQueued = QueueOrderReaction(state, target, parent); }, parent)) return true;
@@ -94,6 +96,7 @@ public partial class BattleManager
             bool ranged = state.profile.type == OrderType.Ranged;
             var skill = ranged ? state.guard.pieceData.RangedAttack : state.guard.pieceData.MeleeAttack;
             if (skill == null || (ranged && state.guard.unitAttrCenter.AmmoCount <= 0) ||
+                !BattleRangeRules.HasClearShot(state.guard, skill, state.guard.transform.position, target.transform.position) ||
                 !buffManager.OnAction(state.guard.unitAttrCenter) || !CanReact(state.guard)) yield break;
             reactionActor = state.guard;
             if (state.guard.isPlayerPiece) state.guard.CastNormalAttack(target, ranged, true);

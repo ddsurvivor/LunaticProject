@@ -161,12 +161,14 @@ public partial class EnemyController : PieceController
     public void CastAttackOnTarget(PieceController targetPc, bool isMemeReaction) =>
         CastAttackOnTarget(targetPc, isMemeReaction, false);
 
-    /// <summary>反应须标记isMemeReaction；警戒捕获的单体目标保留经过事实，范围攻击仍查询实际范围。</summary>
+    /// <summary>警戒保留单体目标经过扇区的事实，扣弹前仍须确认当前射线畅通。范围攻击按实际落点查询。</summary>
     public void CastAttackOnTarget(PieceController targetPc, bool isMemeReaction, bool capturedOrderTarget)
     {
         if (IsPerformingAction || isDead || !BattleRelations.CanAttack(this, targetPc) || !TryGetAttackPosition(targetPc, _curAttackPack, out var position)) return;
         var skill = _curAttackPack;
         var action = _curAtkType;
+        if (capturedOrderTarget && skill.target == SkillTarget.Enemy &&
+            !BattleRangeRules.HasClearShot(this, skill, transform.position, position)) return;
         var targets = capturedOrderTarget && skill.target == SkillTarget.Enemy
             ? new List<PieceController> { targetPc }
             : BattleScene.Ins.BM.skillManager.GetTargets(this, position, skill);

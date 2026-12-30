@@ -35,7 +35,8 @@ public partial class PieceController
         var origin = caster.transform.position;
         if (BattleRangeRules.CanReach(caster, skill, origin, this)) return true;
         point = TargetBase;
-        return BattleRangeRules.CanReach(caster, skill, origin, point);
+        return BattleRangeRules.CanReach(caster, skill, origin, point) &&
+            BattleRangeRules.HasClearShot(caster, skill, origin, transform.position);
     }
 
     private bool HitsBody(Ray ray, out float distance)

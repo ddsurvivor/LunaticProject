@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>施放距离与层高共用规则；不扩大范围形状或改变护甲、掩体及阵营规则。</summary>
+/// <summary>战斗选点、射程、层高和直击遮挡共用规则。</summary>
 public static class BattleRangeRules
 {
     public const float SameLayerTolerance = 0.1f; // 沿用既有 layerSkill 同层判定。
@@ -42,7 +42,21 @@ public static class BattleRangeRules
             ? range * rules.HighGroundRangeMultiplier : range;
     }
 
-    /// <summary>按共享水平施放距离和 layerSkill 检查目标点；AOE 的受击者仍由正式形状查询决定。</summary>
+    /// <summary>定点爆炸只检查施法者到爆心的一段，爆心到受击者之间允许有遮挡。</summary>
+    public static bool IsBlastPoint(SkillPack skill) => skill.rangeType == RangeType.Grenade &&
+        skill.target is SkillTarget.EnemyAll or SkillTarget.All or SkillTarget.Area;
+
+    /// <summary>检查实际或预计出手位置到直击目标或爆心的通路，不限制支援和原地爆炸的扩散。</summary>
+    public static bool HasClearShot(PieceController caster, SkillPack skill, Vector3 origin, Vector3 destination)
+    {
+        if (caster == null || skill == null) return false;
+        if (!BattleRelations.IsOffensive(skill) || skill.target is SkillTarget.Self or SkillTarget.Ally or SkillTarget.AllyBody ||
+            skill.rangeType == RangeType.Nova || skill.AllowDeadCaster) return true;
+        // 无人机的接触攻击附带自毁，仍要先能碰到目标。自毁后的爆炸按自身范围结算。
+        return !BattleCoverQuery.IsBlocked(origin, destination);
+    }
+
+    /// <summary>共用水平距离、同层限制和攻击线检查；范围攻击的受击者仍由正式形状查询决定。</summary>
     public static bool CanReach(PieceController caster, SkillPack skill, Vector3 origin, Vector3 target)
     {
         if (caster == null || skill == null ||
@@ -51,7 +65,8 @@ public static class BattleRangeRules
         direction.y = 0f;
         float range = CastRange(caster, skill, target, origin);
         return direction.sqrMagnitude <= range * range + 0.00001f &&
-            (skill.rangeType != RangeType.Fan || direction.sqrMagnitude >= 1f);
+            (skill.rangeType != RangeType.Fan || direction.sqrMagnitude >= 1f) &&
+            HasClearShot(caster, skill, origin, target);
     }
 
     /// <summary>单体近战以目标有效实体碰撞体的水平最近点判定；远程、范围形状及层高规则沿用原判定。</summary>
@@ -64,7 +79,8 @@ public static class BattleRangeRules
         if (skill.rangeType != RangeType.Circle || !BattleRelations.IsOffensive(skill) || IsRanged(caster, skill))
             return CanReach(caster, skill, origin, position);
         float range = CastRange(caster, skill, position, origin);
-        return BodyDistance(origin, target, targetPositionOverride) <= range + 0.00001f;
+        return BodyDistance(origin, target, targetPositionOverride) <= range + 0.00001f &&
+            HasClearShot(caster, skill, origin, position);
     }
 
     /// <summary>测量目标有效实体的水平最近距离；无实体碰撞体时退回根节点距离，预览可指定平移后的位置。</summary>

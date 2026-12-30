@@ -187,6 +187,9 @@ public partial class BattleManager : MonoBehaviour
         var memeAction = memeActionContext ?? memeService.BeginAction(attacker, skillPack, isFlank);
         using var actionScope = memeAction.EnsureAction(attacker, skillPack).Enter();
         var validTargets = SkillTargeting.Filter(attacker, targets, skillPack, targetPos);
+        // 穿墙的旧目标名单不能触发攻击被动或落点效果。合法的空地施法仍可结算。
+        if (validTargets.Count == 0 && BattleRelations.IsOffensive(skillPack) &&
+            (skillPack.target != SkillTarget.Area || !BattleRangeRules.HasClearShot(attacker, skillPack, attacker.transform.position, targetPos))) return;
         // 每次施法只消费一次攻击被动，全部目标与伤害段共享本次倍率。
         var hostileTarget = validTargets.FirstOrDefault(t => !t.isDead && BattleRelations.CanAttack(attacker, t));
         float passiveMultiplier = preparedPassiveMultiplier ?? PrepareAttackMultiplier(attacker, validTargets, skillPack, targetPos);

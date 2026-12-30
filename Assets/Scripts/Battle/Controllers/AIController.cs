@@ -205,7 +205,7 @@ public partial class AIController : PlayerController
                 (TryRetreat(aiPiece, target.transform.position, aiPiece.GetRange(false)) || actionAttempted))
                 return true;
             if (TryAttackPlan(aiPiece, NormalPlan(aiPiece, target, true)) || actionAttempted) return true;
-            return TryApproach(aiPiece, target.transform.position, aiPiece.GetRange(false));
+            return TryApproachForAttack(aiPiece, target, aiPiece.pieceData.RangedAttack);
         }
 
         // 4. 技能型未触发或无法施放时按混合型处理。
@@ -215,7 +215,7 @@ public partial class AIController : PlayerController
         // 5. 混合型优先本回合能完成的近战，再考虑射击，最后接近目标。
         if (TryAttackPlan(aiPiece, NormalPlan(aiPiece, target, false)) || actionAttempted) return true;
         if (TryAttackPlan(aiPiece, NormalPlan(aiPiece, target, true)) || actionAttempted) return true;
-        return TryApproach(aiPiece, target.transform.position, aiPiece.GetRange(true));
+        return TryApproachForAttack(aiPiece, target, aiPiece.pieceData.MeleeAttack ?? aiPiece.pieceData.RangedAttack);
     }
 
     private bool TryRangeBarrier(EnemyController piece)
@@ -312,9 +312,10 @@ public partial class AIController : PlayerController
         int reserved = ActionCost(plan.Action) + (needsReload ? ActionCost(ActionType.Reload) : 0);
         int moves = (piece.unitAttrCenter.CurMovePoint - reserved) / Mathf.Max(1, ActionCost(ActionType.Move));
         if (moves <= 0) return false;
-        var candidates = FindPositions(piece, plan.Target.transform.position, BattleRangeRules.CastRange(piece, plan.Skill, plan.Target.transform.position),
-            moves * piece.unitAttrCenter.MoveRange, p => CanAttackFrom(piece, p, plan.Target, plan.Skill) &&
-                (plan.Support || !NeedsClearShot(piece) || !CoverObstructsFrom(p, plan.Target)));
+        var center = AttackSearchCenter(piece, plan.Target, plan.Skill);
+        bool avoidCover = !plan.Support && NeedsClearShot(piece);
+        var candidates = FindPositions(piece, center, BattleRangeRules.CastRange(piece, plan.Skill, plan.Target.transform.position),
+            moves * piece.unitAttrCenter.MoveRange, p => CanAttackFrom(piece, p, plan.Target, plan.Skill, avoidCover));
         if (candidates.Count == 0) return false;
 
         // 同等移动次数中随机选合法落点，并记录移动后的施放计划。
@@ -336,8 +337,20 @@ public partial class AIController : PlayerController
         return EnemyBehaviorRules.IsOffensive(skill);
     }
 
-    private static bool CanAttackFrom(PieceController caster, Vector3 position, PieceController target, SkillPack skill) =>
-        target != null && BattleRangeRules.CanReach(caster, skill, position, target);
+    private static Vector3 AttackSearchCenter(EnemyController piece, PieceController target, SkillPack skill)
+    {
+        var origin = piece.transform.position;
+        var center = target.transform.position;
+        // 不走楼梯的射手遇到跨层遮挡时，在自己所在层找站位。射程和遮挡仍按目标真实高度计算。
+        if (!piece.navigate && !skill.layerSkill && Mathf.Abs(origin.y - center.y) > 1f &&
+            BattleRangeRules.IsRanged(piece, skill) && !BattleRangeRules.HasClearShot(piece, skill, origin, center))
+            center.y = origin.y;
+        return center;
+    }
+
+    private static bool CanAttackFrom(PieceController caster, Vector3 position, PieceController target, SkillPack skill, bool avoidCover) =>
+        target != null && BattleRangeRules.CanReach(caster, skill, position, target) &&
+        (!avoidCover || !CoverObstructsFrom(position, target));
 
     private static bool CanExecuteAttack(EnemyController piece, PieceController target, SkillPack skill)
     {
@@ -371,7 +384,7 @@ public partial class AIController : PlayerController
     }
 
     private List<MoveCandidate> FindPositions(EnemyController piece, Vector3 target, float range,
-        float pathBudget, Func<Vector3, bool> accepts)
+        float pathBudget, Func<Vector3, bool> accepts, bool tryInnerRing = false)
     {
         var result = new List<MoveCandidate>();
         var agent = piece.GetComponent<NavMeshAgent>();
@@ -384,12 +397,14 @@ public partial class AIController : PlayerController
         facing.Normalize();
 
         // 环绕目标采样，验证真实路径、落点占用和攻击条件；不修改全局移动预览。
-        for (int ring = 0; ring < 2; ring++)
+        for (int ring = 0; ring < 3; ring++)
         {
+            // 狭窄房间放不下射程环时，仅在追击选点失败后补查一圈近处站位。
+            if (ring == 2 && (!tryInnerRing || result.Count > 0 || radius <= 0f)) break;
+            float sampleRadius = radius * (1f - 0.35f * ring);
             for (int i = 0; i < PositionSamples; i++)
             {
-                Vector3 point = target + Quaternion.Euler(0, i * 360f / PositionSamples, 0) *
-                    facing * radius * (ring == 0 ? 1f : 0.65f);
+                Vector3 point = target + Quaternion.Euler(0, i * 360f / PositionSamples, 0) * facing * sampleRadius;
                 if (!BattleScene.Ins.BM.moveManager.TryGetAIMoveDestination(piece.gameObject, point,
                     pathBudget, out var destination, out float length, false)) continue;
                 if (!accepts(destination) || IsOccupied(piece, destination)) continue;
@@ -400,12 +415,21 @@ public partial class AIController : PlayerController
         return result;
     }
 
-    private bool TryApproach(EnemyController piece, Vector3 target, float range)
+    private bool TryApproachForAttack(EnemyController piece, PieceController target, SkillPack skill)
+    {
+        if (skill == null) return TryApproach(piece, target.transform.position, 0f);
+        var center = AttackSearchCenter(piece, target, skill);
+        float range = BattleRangeRules.CastRange(piece, skill, target.transform.position);
+        bool avoidCover = NeedsClearShot(piece);
+        // 射程环可能横跨墙体。先找能出手的终点，再沿完整路径截取本次移动，允许为绕墙暂时远离目标。
+        return TryApproach(piece, center, range, p => CanAttackFrom(piece, p, target, skill, avoidCover));
+    }
+
+    private bool TryApproach(EnemyController piece, Vector3 target, float range, Func<Vector3, bool> accepts = null)
     {
         if (!CanMove(piece)) return false;
-        var candidates = FindPositions(piece, target, range, float.PositiveInfinity, _ => true);
+        var candidates = FindPositions(piece, target, range, float.PositiveInfinity, accepts ?? (_ => true), accepts != null);
         if (candidates.Count == 0) return false;
-        // 即使本回合打不到，也沿完整导航路径接近，允许绕墙时暂时远离目标。
         float shortest = candidates.Min(c => c.PathLength);
         candidates.RemoveAll(c => c.PathLength > shortest + piece.unitAttrCenter.MoveRange * 0.2f);
         Shuffle(candidates);

@@ -89,6 +89,8 @@ public partial class PieceController
         var skill = special ? command.skill : ranged ? pieceData?.RangedAttack : pieceData?.MeleeAttack;
         if (skill == null || BattleRelations.IsOffensive(skill) && !BattleRelations.CanInitiateAttack(this) || special && !availableSkills.Contains(skill) || ranged && unitAttrCenter.AmmoCount <= 0) return BattleCommandResult.Rejected;
         Vector3 position = BattleRangeRules.ClampPosition(this, skill, command.position);
+        if ((skill.isDelaySkill || skill.target == SkillTarget.Area) &&
+            !BattleRangeRules.HasClearShot(this, skill, transform.position, position)) return BattleCommandResult.Rejected;
         var targets = SkillTargeting.Query(this, skill, position);
         if (targets.Count == 0 && skill.target != SkillTarget.Area && skill.target != SkillTarget.Self) return BattleCommandResult.Rejected;
         var action = special ? ActionType.Skill : ranged ? ActionType.RangedAttack : ActionType.MeleeAttack;
