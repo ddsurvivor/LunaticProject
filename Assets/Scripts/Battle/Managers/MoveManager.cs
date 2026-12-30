@@ -15,6 +15,10 @@ public class MoveManager : MonoBehaviour
     private bool isTracking = false;
     private PieceController movementAudioPiece; // 当前导航的音效所有者，Agent失效后仍可清理。
     private float movementDeadline;
+    public const float FlightClearance = 6.5f; // 越过高层边缘的 5.3 米护墙，保留机体净空。
+    private Vector3[] flightPath; // 非空时沿起飞、平移、降落三段移动。
+    private int flightSegment;
+    private bool flightUpdatePosition; // 飞行结束时归还 Agent 原有的位置写入设置。
     private float? speedBeforeSlow; // 单次移动结束或中断后归还导航速度。
     public bool IsMoving => isTracking;
     public PieceController MovingPiece => isTracking && agent != null ? agent.GetComponent<PieceController>() : null;
@@ -43,6 +47,11 @@ public class MoveManager : MonoBehaviour
     private void Update()
     {
         if (!isTracking) return;
+        if (flightPath != null)
+        {
+            UpdateFlight();
+            return;
+        }
         // 死亡、导航失效或被阻挡超时都要释放行动锁，不能卡住整场 AI 回合。
         if (agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh ||
             Time.time >= movementDeadline)
@@ -472,6 +481,106 @@ public class MoveManager : MonoBehaviour
             ResetPreviewState();
             return 0f;
         }
+        BeginTracking(movingAgent, movingPiece, target, length, onMoveComplete);
+        return length;
+    }
+
+    /// <summary>复核航线、支付一次移动及跨层费用并开始飞行，沿用普通移动锁和警戒事件。</summary>
+    internal float ExecuteFlight(GameObject pawnObject, Vector3 landing, UnityAction onMoveComplete = null)
+    {
+        if (isTracking || pawnObject == null || !isActiveAndEnabled) return 0f;
+        var movingAgent = pawnObject.GetComponent<NavMeshAgent>();
+        var piece = pawnObject.GetComponent<PieceController>();
+        var origin = pawnObject.transform.position;
+        if (!BattleFlight.CanLaunch(piece, movingAgent, landing) || !piece.unitAttrCenter.CostFlight()) return 0f;
+        // 付费触发的状态可能打断移动或改变场地，禁止带着过期落点起飞。
+        if (pawnObject.transform.position != origin || !BattleFlight.CanLaunch(piece, movingAgent, landing)) return 0f;
+        float height = Mathf.Max(origin.y, landing.y) + FlightClearance;
+        var ascent = new Vector3(origin.x, height, origin.z);
+        var descent = new Vector3(landing.x, height, landing.z);
+        float length = height - origin.y + Vector3.Distance(ascent, descent) + height - landing.y;
+        if (float.IsNaN(length) || float.IsInfinity(length)) return 0f;
+
+        // 导航保留起点，避免飞行期间吸附到下方地板。到达后一次性切换到已验证的目标层。
+        SetupMovementPriorities(pawnObject);
+        movingAgent.ResetPath();
+        flightUpdatePosition = movingAgent.updatePosition;
+        movingAgent.updatePosition = false;
+        flightPath = new[] { origin, ascent, descent, landing };
+        flightSegment = 1;
+        BattleScene.Ins.BM.cameraController?.SetFollow(piece.transform);
+        BeginTracking(movingAgent, piece, landing, length, onMoveComplete);
+        return length;
+    }
+
+    private void UpdateFlight()
+    {
+        var battle = BattleScene.Ins?.BM;
+        if (battle == null || !battle.IsBattleRunning)
+        {
+            CancelFlight();
+            return;
+        }
+        if (agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh ||
+            movementAudioPiece == null || movementAudioPiece.isDead || !movementAudioPiece.isActiveAndEnabled ||
+            Time.time >= movementDeadline)
+        {
+            EndFlight(false);
+            return;
+        }
+        // 升降段不按慢速支援单位的地面速度爬行，保留减速倍率，平移仍按导航速度。
+        float speed = agent.speed;
+        if (flightSegment != 2 && speed > 0f) speed *= Mathf.Max(1f, 20f / (speedBeforeSlow ?? speed));
+        float step = speed * Time.deltaTime;
+        movementAudioPiece.UpdateMovementAudio(step > 0f);
+        if (step <= 0f) return;
+        // 每帧最多走到当前拐点，避免低帧率下斜穿平台边缘。
+        var position = Vector3.MoveTowards(agent.transform.position, flightPath[flightSegment], step);
+        agent.transform.position = position;
+        if (position != flightPath[flightSegment]) return;
+        if (++flightSegment == flightPath.Length) EndFlight(true);
+    }
+
+    private void EndFlight(bool reached)
+    {
+        bool landed = reached && agent.Warp(flightPath[flightPath.Length - 1]);
+        RestoreFlightPosition(landed);
+        // 中断时不能把回到起点的纠正位移算作警戒穿越。
+        if (!landed) BattleScene.Ins.BM.orderManager.CancelMovementTracking();
+        FinishMovement(landed);
+    }
+
+    private void RestoreFlightPosition(bool landed)
+    {
+        if (agent != null)
+        {
+            // 击落时留在实际死亡位置，避免尸体和自爆结算被导航同步拉回起点。
+            bool dead = movementAudioPiece != null && movementAudioPiece.isDead;
+            if (dead) agent.enabled = false;
+            Vector3 point = dead ? agent.transform.position : landed ? flightPath[flightPath.Length - 1] : flightPath[0];
+            if (!landed && agent.isActiveAndEnabled && agent.isOnNavMesh) agent.Warp(point);
+            agent.transform.position = point;
+            agent.updatePosition = flightUpdatePosition;
+        }
+        flightPath = null;
+    }
+
+    private void CancelFlight()
+    {
+        // 退出战斗及禁用时只释放动作，不补发回调或反应。
+        RestoreFlightPosition(false);
+        BattleScene.Ins?.BM?.orderManager?.CancelMovementTracking();
+        isTracking = false;
+        onReachDestination = null;
+        RestoreMoveSpeed();
+        StopMovementAudio();
+        HideEnemyMovePath();
+        ResetPreviewState();
+    }
+
+    private void BeginTracking(NavMeshAgent movingAgent, PieceController movingPiece, Vector3 target,
+        float length, UnityAction onMoveComplete)
+    {
         agent = movingAgent;
         movementAudioPiece = movingPiece;
         if (movingPiece != null && movingPiece.unitAttrCenter.GetBuffStacks(BuffType.MoveSlow) != 0)
@@ -483,12 +592,11 @@ public class MoveManager : MonoBehaviour
         onReachDestination = onMoveComplete;
         isTracking = true;
         if (movementAudioPiece is EnemyController enemy && enemy.isActived)
-            DrawEnemyMovePath(tempPath, movingAgent.transform.position);
+            DrawEnemyMovePath(flightPath ?? tempPath.corners, movingAgent.transform.position);
         else HideEnemyMovePath();
-        BattleScene.Ins.BM.StartUndoableMove(pawnObject.GetComponent<PieceController>(), target);
+        BattleScene.Ins.BM.StartUndoableMove(movingPiece, target);
         movementDeadline = Time.time + Mathf.Max(3f, length / Mathf.Max(0.1f, agent.speed) * 3f + 2f);
-        BattleScene.Ins.BM.orderManager.OnUnitMoveStart(pawnObject.GetComponent<PieceController>());
-        return length;
+        BattleScene.Ins.BM.orderManager.OnUnitMoveStart(movingPiece);
     }
 
     /*/// <summary>
@@ -562,6 +670,7 @@ public class MoveManager : MonoBehaviour
 
     private void OnDisable()
     {
+        if (flightPath != null) { CancelFlight(); return; }
         RestoreMoveSpeed();
         StopMovementAudio();
         HideEnemyMovePath();
@@ -576,12 +685,13 @@ public class MoveManager : MonoBehaviour
             return;
         }
         if (agent.pathPending) return;
-        DrawEnemyMovePath(agent.path, agent.transform.position);
+        if (agent.pathStatus != NavMeshPathStatus.PathComplete) { HideEnemyMovePath(); return; }
+        DrawEnemyMovePath(agent.path.corners, agent.transform.position);
     }
 
-    private void DrawEnemyMovePath(NavMeshPath path, Vector3 origin)
+    private void DrawEnemyMovePath(Vector3[] corners, Vector3 origin)
     {
-        if (path.status != NavMeshPathStatus.PathComplete || path.corners.Length < 2)
+        if (corners.Length < 2)
         {
             HideEnemyMovePath();
             return;
@@ -592,10 +702,10 @@ public class MoveManager : MonoBehaviour
             enemyMovePath.startColor = enemyMovePath.endColor = BattleRangeStyle.Attack;
         }
         enemyMovePath.gameObject.SetActive(true);
-        enemyMovePath.positionCount = path.corners.Length;
+        enemyMovePath.positionCount = corners.Length;
         enemyMovePath.SetPosition(0, origin + Vector3.up * 0.08f);
-        for (int i = 1; i < path.corners.Length; i++)
-            enemyMovePath.SetPosition(i, path.corners[i] + Vector3.up * 0.08f);
+        for (int i = 1; i < corners.Length; i++)
+            enemyMovePath.SetPosition(i, corners[i] + Vector3.up * 0.08f);
     }
 
     private void HideEnemyMovePath()

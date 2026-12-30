@@ -33,22 +33,23 @@ public static class BattleCoverQuery
             count = hits.Length;
         }
         for (int i = 0; i < count; i++)
-        {
-            var body = hits[i].collider;
-            if (body.GetComponentInParent<PieceController>() != null) continue;
-            // 掩体的斜面鼠标遮罩常大于实体。保留矮掩体的闪避和减伤，纯障碍按实体阻挡。
-            var cover = body.GetComponentInParent<CaverSlot>();
-            if (cover != null)
-            {
-                if (body.gameObject != cover.gameObject && body.CompareTag("Mask")) continue;
-                if (!cover.ProvidesCover || body.bounds.size.y > LowCoverHeight) return true;
-                continue;
-            }
-            // Wall 层有些实体墙也带 Mask。Default 层的迷雾遮罩、楼梯和交互区不参与。
-            if (body.gameObject.layer == WallLayer || body.gameObject.layer == GroundLayer) return true;
-            if (!body.CompareTag("Mask") && body.GetComponentInParent<InteractArea>() == null) return true;
-        }
+            if (IsSolid(hits[i].collider, false)) return true;
         return false;
+    }
+
+    /// <summary>飞行与直击共用实体分类。矮掩体可以射击，但不可作为飞行落点。</summary>
+    internal static bool IsSolid(Collider body, bool movement)
+    {
+        if (body.GetComponentInParent<PieceController>() != null) return false;
+        var cover = body.GetComponentInParent<CaverSlot>();
+        if (cover != null)
+        {
+            if (body.gameObject != cover.gameObject && body.CompareTag("Mask")) return false;
+            return movement || !cover.ProvidesCover || body.bounds.size.y > LowCoverHeight;
+        }
+        // Wall 层有些实体墙也带 Mask。Default 层的迷雾遮罩、楼梯和交互区不参与。
+        if (body.gameObject.layer == WallLayer || body.gameObject.layer == GroundLayer) return true;
+        return !body.CompareTag("Mask") && body.GetComponentInParent<InteractArea>() == null;
     }
 
     /// <summary>攻击线命中且目标靠近实体表面的有效掩体中，选最高等级；同级按实例 ID 稳定选择。</summary>

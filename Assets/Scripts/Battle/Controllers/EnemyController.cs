@@ -2,6 +2,14 @@ using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 
+/// <summary>场景敌人的飞行权限，旧实例默认沿用棋子数据。</summary>
+public enum FloorFlightOverride
+{
+    [Sirenix.OdinInspector.LabelText("继承棋子配置")] Inherit = 0,
+    [Sirenix.OdinInspector.LabelText("开启")] Enabled = 1,
+    [Sirenix.OdinInspector.LabelText("禁用")] Disabled = 2
+}
+
 /// <summary>
 /// 敌人单位棋子控制器
 /// </summary>
@@ -18,6 +26,12 @@ public partial class EnemyController : PieceController
     public bool isActived = false; // 是否被激活
 
     public bool navigate;
+    [Sirenix.OdinInspector.LabelText("跨层飞行"), Tooltip("只覆盖当前敌人的飞行权限。飞行跨层比普通移动多消耗 1 AP。")]
+    public FloorFlightOverride floorFlight;
+
+    /// <summary>供跨层追击读取实例覆盖或共享棋子配置，不改写同编号的其他敌人。</summary>
+    public bool CanFlyBetweenFloors => floorFlight == FloorFlightOverride.Enabled ||
+        (floorFlight == FloorFlightOverride.Inherit && pieceData?.canFlyBetweenFloors == true);
 
     /// 是否正在导航中
     //public bool ableFakeDeath = false; // 是否具有假死能力

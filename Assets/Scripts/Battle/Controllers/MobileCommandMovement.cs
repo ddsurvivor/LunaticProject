@@ -39,6 +39,7 @@ public sealed class MobileCommandMovement : MonoBehaviour
         center /= allies.Count;
         Vector3 start = transform.position, best = start;
         var score = Score(start, allies);
+        bool fly = false;
         // 集合点可能在障碍内或悬空，同时评估各成员周边的可达落点。先保证覆盖人数，再靠近队伍。
         void Consider(Vector3 desired)
         {
@@ -48,13 +49,36 @@ public sealed class MobileCommandMovement : MonoBehaviour
             if (candidate.covered < score.covered || candidate.covered == score.covered && candidate.distance >= score.distance) return;
             score = candidate;
             best = point;
+            fly = false;
         }
         Consider(center);
         foreach (var ally in allies)
         {
             Vector3 p = ally.transform.position;
+            // 指挥中心按支援覆盖选点，接管后跟随当前阵营，固定节点不会进入本流程。
+            if (device.pieceData.canFlyBetweenFloors &&
+                BattleFlight.TryPlan(device, p, out var destination, out bool crossing))
+            {
+                if (!crossing) Consider(destination);
+                else
+                {
+                    var candidate = Score(destination, allies);
+                    if (candidate.covered > score.covered || candidate.covered == score.covered && candidate.distance < score.distance)
+                    {
+                        best = destination;
+                        score = candidate;
+                        fly = true;
+                    }
+                }
+            }
             for (int i = 0; i < 8; i++)
                 Consider(p + Quaternion.Euler(0, 45 * i, 0) * Vector3.forward * 4f);
+        }
+        if (fly)
+        {
+            if (battle.moveManager.ExecuteFlight(gameObject, best, ReturnToIdle) > 0f)
+                device.pieceDisplay?.ChangeDisplayState(PieceDisplayState.Move);
+            return;
         }
         if ((start - best).sqrMagnitude < 1f || !device.unitAttrCenter.CostMP(ActionType.Move) || device.isDead) return;
         if (battle.moveManager.ExecuteMove(gameObject, ReturnToIdle, best) > 0f)

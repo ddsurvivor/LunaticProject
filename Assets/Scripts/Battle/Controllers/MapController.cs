@@ -40,8 +40,9 @@ public class MapController : MonoBehaviour
         return ladder != null;
     }
 
-    /// <summary>攀爬提交前复核入口和保留水平偏移后的落点；入口隔墙、落点失效或无法到达目标时返回false。</summary>
-    public bool TryGetLadderLanding(NavMeshAgent agent, LadderArea ladder, Vector3 target, out Vector3 landing)
+    /// <summary>攀爬前复核入口和目标层通路。提供占位检查时，可从保留偏移的首选点改落出口附近的直通空位。</summary>
+    public bool TryGetLadderLanding(NavMeshAgent agent, LadderArea ladder, Vector3 target, out Vector3 landing,
+        System.Func<Vector3, bool> occupied = null)
     {
         landing = default;
         if (!CanQuery(agent) || !TryGetEnds(ladder, agent.transform.position, target, out var entry, out var exit)) return false;
@@ -50,13 +51,25 @@ public class MapController : MonoBehaviour
             approach > LadderReach || NavMesh.Raycast(agent.transform.position, reachableEntry, out _, filter)) return false;
         Vector3 offset = agent.transform.position - entry;
         offset.y = 0f;
-        Vector3 desired = exit + offset;
-        // 落点只允许很小的吸附，不能越过出口附近的墙或跳到另一片平台。
-        if (!NavMesh.SamplePosition(desired, out var hit, 0.1f, filter) ||
-            Vector3.Distance(desired, hit.position) > 0.1f ||
-            !TryPath(hit.position, target, filter, out _, out _)) return false;
-        landing = hit.position;
-        return true;
+        if (!NavMesh.SamplePosition(exit, out var center, FloorTolerance, filter)) return false;
+        bool Available(Vector3 desired, out Vector3 result)
+        {
+            result = default;
+            if (!NavMesh.SamplePosition(desired, out var hit, .1f, filter) ||
+                occupied?.Invoke(hit.position) == true || NavMesh.Raycast(center.position, hit.position, out _, filter) ||
+                !TryPath(hit.position, target, filter, out _, out _)) return false;
+            result = hit.position;
+            return true;
+        }
+
+        if (Available(exit + offset, out landing)) return true;
+        // 前一个追兵可能还站在梯口，只在出口直通的小范围内寻找空位。
+        if (occupied == null) return false;
+        if (Available(center.position, out landing)) return true;
+        for (int i = 0; i < 8; i++)
+            if (Available(center.position + Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 1.5f, out landing))
+                return true;
+        return false;
     }
 
     private static bool CanQuery(NavMeshAgent agent) =>

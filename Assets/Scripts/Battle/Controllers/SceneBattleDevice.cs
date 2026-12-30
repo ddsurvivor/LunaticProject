@@ -25,6 +25,8 @@ public sealed class SceneBattleDevice : PieceController
     private bool initialPlayerFaction; // 初始友方医疗站也使用普通序列。
     [Header("指挥中心")]
     [Min(0)] public float commandMoveRange; // 每回合支援距离，固定指挥节点保持为零。
+    [Sirenix.OdinInspector.LabelText("允许跨层飞行"), Tooltip("仅移动指挥中心生效。跨层飞行按移动范围选点，额外消耗 1 AP。")]
+    public bool canFlyBetweenFloors;
     internal bool HasCommandTurn => kind == SceneDeviceKind.MobileCommandCenter && commandMoveRange > 0 && Movement != null;
     internal bool SwitchedFaction => isPlayerPiece != initialPlayerFaction;
     /// <summary>目击接管还可维持的装置回合数，永久换边和未接管均为零。</summary>
@@ -79,7 +81,10 @@ public sealed class SceneBattleDevice : PieceController
         {
             pieceName = displayName, maxHealth = Mathf.Max(1, health), speed = HasCommandTurn ? 10 : 0,
             moveRange = HasCommandTurn ? commandMoveRange : 0,
-            maxMovePoint = HasCommandTurn ? Mathf.Max(1, GM.Ins.DM.gameConstSO.GetActionPointCost(ActionType.Move)) : 0,
+            canFlyBetweenFloors = HasCommandTurn && canFlyBetweenFloors,
+            // 指挥中心每轮仍只执行一次支援移动，预留飞行附加费用。
+            maxMovePoint = HasCommandTurn ? Mathf.Max(1, GM.Ins.DM.gameConstSO.GetActionPointCost(ActionType.Move)) +
+                (canFlyBetweenFloors ? UnitAttrCenter.FlightExtraCost : 0) : 0,
             memeBodyType = MemeBodyType.Mechanical,
             _armorDic = new Dictionary<DamageType, int> { [DamageType.Melee] = kineticArmor,
                 [DamageType.Ranged] = thermalArmor, [DamageType.Electric] = sparkArmor }

@@ -15,9 +15,9 @@ public partial class AIController
         bool far = distance > EnemyBehaviorRules.MaximumRange(piece, target.transform.position) * 0.5f;
         if (mode == EnemyAIType.WeakestDefenseShooter && allowMove && retreatAfterShot.Remove(piece) && TryShooterEvade(piece)) return true;
         if (TryCreateExplosivePlan(piece, out var explosive) && TryAttackPlan(piece, explosive, false)) return true;
-        if (allowMove && piece.navigate && Mathf.Abs(target.transform.position.y - piece.transform.position.y) > 1f &&
+        if (allowMove && (piece.navigate || piece.CanFlyBetweenFloors) && Mathf.Abs(target.transform.position.y - piece.transform.position.y) > 1f &&
             !CanUseCurrentLayerAttack(piece, target))
-            return EnemyMoveToLadder(piece, target.transform.position);
+            return TryPursueAcrossFloors(piece, target.transform.position);
 
         if (mode == EnemyAIType.WeakestDefenseShooter)
         {

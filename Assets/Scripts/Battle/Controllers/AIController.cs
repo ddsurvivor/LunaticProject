@@ -194,9 +194,9 @@ public partial class AIController : PlayerController
 
         if (TryCreateExplosivePlan(aiPiece, out var explosivePlan) &&
             (TryAttackPlan(aiPiece, explosivePlan) || actionAttempted)) return true;
-        if (aiPiece.navigate && Mathf.Abs(target.transform.position.y - aiPiece.transform.position.y) > 1f &&
+        if ((aiPiece.navigate || aiPiece.CanFlyBetweenFloors) && Mathf.Abs(target.transform.position.y - aiPiece.transform.position.y) > 1f &&
             !CanUseCurrentLayerAttack(aiPiece, target))
-            return EnemyMoveToLadder(aiPiece, target.transform.position);
+            return TryPursueAcrossFloors(aiPiece, target.transform.position);
 
         // 3. 射击型先开火，再寻找安全的侧向/斜向撤离点。
         if (strategy.Action == EnemyAIType.Shoot)
@@ -551,21 +551,41 @@ public partial class AIController : PlayerController
         else TryApproach(aiPiece, targetPos, range);
     }
 
-    private bool EnemyMoveToLadder(EnemyController aiPiece, Vector3 target)
+    private bool TryPursueAcrossFloors(EnemyController piece, Vector3 target)
     {
-        if (mapController == null || !CanMove(aiPiece)) return false;
-        var agent = aiPiece.GetComponent<NavMeshAgent>();
-        if (!mapController.TryGetLadder(agent, target, out var ladder, out var entrance, out float distance)) return false;
-        if (distance <= MapController.LadderReach &&
-            mapController.TryGetLadderLanding(agent, ladder, target, out var landing) && !IsOccupied(aiPiece, landing))
-            return SpendAction(aiPiece, ActionType.Climb, () =>
+        if (!piece.ableMove || piece.unitAttrCenter.GetBuffStacks(BuffType.Bind) != 0) return false;
+        if (piece.CanFlyBetweenFloors && BattleFlight.TryPlan(piece, target, out var destination, out bool fly))
+        {
+            if (fly)
             {
-                // 费用结算会触发状态效果，提交位移前再次确认路径与落点没有失效。
-                if (mapController.TryGetLadderLanding(agent, ladder, target, out var currentLanding) &&
-                    !IsOccupied(aiPiece, currentLanding)) ladder.TriggerAIAction(aiPiece, currentLanding);
+                var origin = piece.transform.position;
+                actionAttempted = true;
+                if (BattleScene.Ins.BM.moveManager.ExecuteFlight(piece.gameObject, destination, () =>
+                    {
+                        if (piece != null && !piece.isDead) piece.pieceDisplay.ChangeDisplayState(PieceDisplayState.Idle);
+                    }) <= 0f) return false;
+                previousPositions[piece] = origin;
+                piece.pieceDisplay.ChangeDisplayState(PieceDisplayState.Move);
+                piece.CheckFace(destination - origin);
+                return true;
+            }
+            if (TryMoveTo(piece, destination) || actionAttempted) return true;
+        }
+
+        // 无可飞航线时仍尊重各关卡的楼梯开关。已到入口只需支付攀爬费用。
+        if (!piece.navigate || mapController == null) return false;
+        var agent = piece.GetComponent<NavMeshAgent>();
+        if (!mapController.TryGetLadder(agent, target, out var ladder, out var entrance, out float distance)) return false;
+        bool Occupied(Vector3 point) => IsOccupied(piece, point);
+        if (distance <= MapController.LadderReach &&
+            mapController.TryGetLadderLanding(agent, ladder, target, out _, Occupied))
+            return SpendAction(piece, ActionType.Climb, () =>
+            {
+                // 费用结算可能改变占用或控制状态，落地前再次校验。
+                if (mapController.TryGetLadderLanding(agent, ladder, target, out var landing, Occupied))
+                    ladder.TriggerAIAction(piece, landing);
             });
-        // 沿已经验证的入口路径前进，下一次决策重新选路，不随机偏移到墙后或错误楼层。
-        return TryMoveTo(aiPiece, entrance);
+        return TryMoveTo(piece, entrance);
     }
 
     /// <summary>

@@ -452,7 +452,14 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         }
     }
 
-    public bool CostMP(ActionType actionType)
+    public const int FlightExtraCost = 1; // 飞行跨层在正常移动费用上加收的 AP。
+
+    /// <summary>一次提交跨层移动费用，移动限制和付费行动效果只结算一次。</summary>
+    public bool CostFlight() => CostAction(ActionType.Move, FlightExtraCost);
+
+    public bool CostMP(ActionType actionType) => CostAction(actionType, 0);
+
+    private bool CostAction(ActionType actionType, int extraCost)
     {
         if (pc.isPlayerPiece && BattleScene.Ins.BM.Training != null && !BattleScene.Ins.BM.Training.AllowsAction(pc, actionType)) return false;
         if (pc.isDead || GetBuffStacks(BuffType.Stun) != 0) return false;
@@ -460,7 +467,7 @@ public class UnitAttrCenter : SerializedMonoBehaviour
             !BattleRelations.CanInitiateAttack(pc)) return false;
         if ((actionType == ActionType.Move || actionType == ActionType.Climb) &&
             GetBuffStacks(BuffType.Bind) != 0) return false;
-        int costPoint = GM.Ins.DM.gameConstSO.GetActionPointCost(actionType);
+        int costPoint = GM.Ins.DM.gameConstSO.GetActionPointCost(actionType) + extraCost;
         if (_curMovePoint >= costPoint)
         {
             BattleScene.Ins.BM.RecordMovePayment(pc, actionType, costPoint);

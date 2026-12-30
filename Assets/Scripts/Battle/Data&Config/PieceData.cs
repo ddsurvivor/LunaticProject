@@ -31,6 +31,8 @@ public class PieceData
     [LabelText("生命值")]public int maxHealth;
     [LabelText("行动力")]public int maxMovePoint;
     [LabelText("移动范围")]public float moveRange;
+    [LabelText("允许跨层飞行"), Tooltip("在移动范围内直接飞往其他楼层，移动费用额外增加 1 AP。")]
+    public bool canFlyBetweenFloors;
     [NonSerialized, OdinSerialize, LabelText("技能库")] public SkillPackListSO skillLibrary; // 由 Odin 保存引用，避免 Unity 的旧内嵌列表覆盖迁移后的绑定。
     [LabelText("近战技能"), ValueDropdown(nameof(SkillChoices))] public string meleeSkillId;
     [LabelText("远程技能"), ValueDropdown(nameof(SkillChoices))] public string rangedSkillId;
