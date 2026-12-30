@@ -8,6 +8,7 @@ Shader "Lunatic/Battle/PieceOutline"
         _GlowWidth ("Outer radius at 1080p", Range(0,10)) = 4
         _GlowAlpha ("Glow opacity", Range(0,1)) = 0.25
         [HideInInspector] _UVRect ("Sprite UV", Vector) = (0,0,1,1)
+        [HideInInspector] _ZTest ("Depth test", Float) = 4
     }
     SubShader
     {
@@ -15,6 +16,7 @@ Shader "Lunatic/Battle/PieceOutline"
         Blend One OneMinusSrcAlpha
         Cull Off
         ZWrite Off
+        ZTest [_ZTest]
         Pass
         {
             CGPROGRAM

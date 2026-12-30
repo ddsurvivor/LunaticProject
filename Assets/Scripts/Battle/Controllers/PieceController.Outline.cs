@@ -8,6 +8,12 @@ public partial class PieceController
     private MeshRenderer outlineRenderer;
     private MeshRenderer factionDisc; // 单体选取使用实际绘制的底圈。
     private MaterialPropertyBlock outlineProperties;
+    private Material outlineDefaultMaterial;
+    private static Material obstructionMaterial;
+    private ObstructionOutline legacyObstruction;
+    private bool obstructionInitialized;
+    private bool outlineRevealed; // 本次生命已显现的敌人死亡冻结时，不能因清除激活标记提前丢失描边。
+    private static int defaultObstacleLayers = -1; // 在主线程首次刷新时解析项目层，避免加载线程调用 Unity API。
 
     /// <summary>更新鼠标悬停提示，移开后仍保留技能目标和行动提示。</summary>
     public virtual void ShowOutline(bool option) => outlineHovered = option;
@@ -18,6 +24,7 @@ public partial class PieceController
     private void ResetOutline()
     {
         outlineHovered = outlineTargeted = outlineSelected = outlinePinned = false;
+        outlineRevealed = false;
         if (outlineRenderer != null) outlineRenderer.enabled = false;
         if (factionDisc != null) factionDisc.gameObject.SetActive(false);
         if (outlineEffect != null) outlineEffect.SetActive(false);
@@ -30,11 +37,23 @@ public partial class PieceController
             rangeUI.selectCircle.activeInHierarchy);
         bool frozen = pieceDisplay != null && pieceDisplay.BurstFrozen;
         var source = TargetSprite;
+        if (!obstructionInitialized)
+        {
+            legacyObstruction = GetComponentInChildren<ObstructionOutline>(true);
+            obstructionInitialized = true;
+        }
+        var outlineCamera = Camera.main;
+        bool revealed = true;
+        if (this is EnemyController enemy)
+        {
+            outlineRevealed |= enemy.isActived;
+            revealed = enemy.isActived || (frozen && outlineRevealed);
+        }
         // 底圈跟随真实棋子，预览或隐藏的棋子不单独露出位置。
-        bool visible = !(this is RangeBarrier) && source != null && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy &&
-            source.sprite != null && source.color.a > 0 && unitAttrCenter != null && !isDead;
+        bool visible = revealed && !(this is RangeBarrier) && source != null && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy &&
+            source.sprite != null && source.color.a > 0 && unitAttrCenter != null && (!isDead || frozen);
         Color faction = isPlayerPiece ? BattleRangeStyle.Ally : BattleRangeStyle.Attack;
-        if (visible)
+        if (visible && !isDead)
         {
             if (factionDisc == null && this is EnemyController)
             {
@@ -48,8 +67,13 @@ public partial class PieceController
             BattleRangeStyle.ShowDisc(ref factionDisc, foot, foot.position + Vector3.up * .08f, TargetRadius, discColor);
         }
         else if (factionDisc != null) factionDisc.gameObject.SetActive(false);
-        if (!(outlineHovered || outlineTargeted || outlinePinned || acting || frozen) || source == null ||
-            (this is EnemyController enemy && !enemy.isActived && !frozen) ||
+        if (defaultObstacleLayers < 0) defaultObstacleLayers = LayerMask.GetMask("Wall");
+        int obstacleLayers = legacyObstruction != null ? legacyObstruction.obstacleLayer.value : defaultObstacleLayers;
+        bool obstructed = visible && revealed && outlineCamera != null &&
+            (outlineCamera.cullingMask & (1 << source.gameObject.layer)) != 0 &&
+            ObstructionOutline.IsObstructed(source, transform, outlineCamera, obstacleLayers);
+        if (!(outlineHovered || outlineTargeted || outlinePinned || acting || frozen || obstructed) || source == null ||
+            !revealed ||
             !source.enabled || source.forceRenderingOff || !source.gameObject.activeInHierarchy ||
             source.sprite == null || source.color.a <= 0 || (unitAttrCenter != null && isDead && !frozen))
         {
@@ -69,6 +93,7 @@ public partial class PieceController
         if (outlineRenderer == null)
         {
             outlineRenderer = Instantiate(Resources.Load<MeshRenderer>("Battle/PieceOutline"), source.transform, false);
+            outlineDefaultMaterial = outlineRenderer.sharedMaterial;
             outlineProperties = new MaterialPropertyBlock();
         }
 
@@ -81,8 +106,12 @@ public partial class PieceController
         t.localPosition = new Vector3(center.x * sx, center.y * sy, 0);
         t.localScale = new Vector3(size.x * sx, size.y * sy, 1);
         t.gameObject.layer = source.gameObject.layer;
-        outlineRenderer.sortingLayerID = source.sortingLayerID;
-        outlineRenderer.sortingOrder = source.sortingOrder;
+        // 仅遮挡提示越过场景实体，仍位于 UI/499 特效、迷雾和战斗界面下方。
+        outlineRenderer.sortingLayerID = obstructed ? SortingLayer.NameToID("UI") : source.sortingLayerID;
+        outlineRenderer.sortingOrder = obstructed ? 90 : source.sortingOrder;
+        if (obstructed && obstructionMaterial == null)
+            obstructionMaterial = Resources.Load<Material>("Battle/PieceOutlineXray");
+        outlineRenderer.sharedMaterial = obstructed ? obstructionMaterial : outlineDefaultMaterial;
 
         var texture = sprite.texture;
         var uv = new Vector4(rect.xMin / texture.width, rect.yMin / texture.height,
