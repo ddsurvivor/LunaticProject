@@ -139,6 +139,12 @@ public partial class PieceController
         { reason = "教学或状态禁止交互"; return false; }
         if (!ActionResourceCost.Query(this, action).CanPay(unitAttrCenter)) { reason = "交互资源不足"; return false; }
         if (area is LadderArea ladder) return TryGetPlayerLadderLanding(ladder, out _, out reason);
+        if (area is FogArea door && door.HasInteractionZone)
+        {
+            if (door.ContainsPlayer(transform.position)) return true;
+            reason = "请进入本层已开放的门前交互框";
+            return false;
+        }
         foreach (var collider in Physics.OverlapSphere(transform.position, 3f))
             if (collider.GetComponent<InteractArea>() == area && Mathf.Abs(collider.ClosestPoint(transform.position).y - transform.position.y) < 1f)
                 return true;
