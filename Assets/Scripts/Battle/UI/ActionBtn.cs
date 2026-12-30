@@ -52,6 +52,7 @@ public sealed class ActionBtn : MonoBehaviour, IPointerEnterHandler, IPointerExi
         visual.pivot = new Vector2(0, 0.5f);
         visual.anchoredPosition = Vector2.zero;
         button.transition = UnityEngine.UI.Selectable.Transition.None;
+        ButtonSound.UseBusinessClick(button);
         button.onClick.AddListener(HandleClick);
     }
 
@@ -148,7 +149,12 @@ public sealed class ActionBtn : MonoBehaviour, IPointerEnterHandler, IPointerExi
     }
 
     private bool Responds => shown && available && !expanded && isActiveAndEnabled;
-    private void HandleClick() { if (Responds) clicked?.Invoke(); }
+    private void HandleClick()
+    {
+        if (!Responds || clicked == null) return;
+        ButtonSound.Play(AudioCueType.Click);
+        clicked.Invoke();
+    }
     public void OnPointerEnter(PointerEventData eventData)
     {
         // 详情进入独立于资源可用性，禁用的技能和道具仍可阅读说明。

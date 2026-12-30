@@ -3,7 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using System;
 
-public class ItemSlot : MonoBehaviour, IPointerClickHandler
+public class ItemSlot : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler
 {
     [Header("组件引用")]
     [SerializeField] private Image iconImage;
@@ -82,7 +82,12 @@ public class ItemSlot : MonoBehaviour, IPointerClickHandler
         countText.enabled = false;
     }
 
-    // 实现 UGUI 点击接口
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if ((currentPack != null || currentComponentData != null) && onSlotClicked != null)
+            ButtonSound.Play(AudioCueType.Hover);
+    }
+
     public void OnPointerClick(PointerEventData eventData)
     {
         if (currentPack != null && onSlotClicked != null)
@@ -90,6 +95,7 @@ public class ItemSlot : MonoBehaviour, IPointerClickHandler
             ItemData data = GM.Ins.marketSystem.marketItemListSO.GetData(currentPack.itemName);
             if (data == null) return;
             // 传递当前物品数据和鼠标点击的屏幕坐标
+            ButtonSound.Play(AudioCueType.Click);
             onSlotClicked.Invoke(data.itemName.ToString(),data.itemDescription, eventData.position);
         }
         else if (currentComponentData != null && onSlotClicked != null)
@@ -97,6 +103,7 @@ public class ItemSlot : MonoBehaviour, IPointerClickHandler
             // 传递当前组件数据和鼠标点击的屏幕坐标
             string description = equippedOwner == null ? currentComponentData.description
                 : $"{equippedOwner.NAME}已装配\n{currentComponentData.description}";
+            ButtonSound.Play(AudioCueType.Click);
             onSlotClicked.Invoke(currentComponentData.itemName.ToString(), description, eventData.position);
         }
     }

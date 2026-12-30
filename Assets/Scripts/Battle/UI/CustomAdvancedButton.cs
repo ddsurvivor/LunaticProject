@@ -233,7 +233,7 @@ public class CustomAdvancedButton : MonoBehaviour, IPointerEnterHandler, IPointe
             SetIsOn(!isOn);
         }
 
-        GM.Ins.AM.PlayAudio(clickSound);
+        ButtonSound.Play(clickSound == 0 ? AudioCueType.Click : clickSound);
         if (onClickEvent != null)
         {
             onClickEvent.Invoke();
@@ -245,10 +245,10 @@ public class CustomAdvancedButton : MonoBehaviour, IPointerEnterHandler, IPointe
     // 鼠标进入
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (!Interactable) return;
+        if (!Interactable || isHovered) return;
         isHovered = true;
         suppressHoverFill = false;
-        GM.Ins.AM.PlayAudio(mouseOnSound);
+        ButtonSound.Play(mouseOnSound == 0 ? AudioCueType.Hover : mouseOnSound);
     }
 
     // 鼠标移出
@@ -261,7 +261,7 @@ public class CustomAdvancedButton : MonoBehaviour, IPointerEnterHandler, IPointe
     // 鼠标按下
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (!Interactable) return;
+        if (!Interactable || eventData.button != PointerEventData.InputButton.Left) return;
         isPressed = true;
 
         if (pressedImage != null)
@@ -273,7 +273,7 @@ public class CustomAdvancedButton : MonoBehaviour, IPointerEnterHandler, IPointe
     // 鼠标抬起
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (!Interactable) return;
+        if (!Interactable || !isPressed || eventData.button != PointerEventData.InputButton.Left) return;
         isPressed = false;
 
         // 如果此时键盘也没有在长按，才关闭按下贴图

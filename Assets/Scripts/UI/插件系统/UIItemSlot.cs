@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 /// <summary>
 /// 插件道具格子
 /// </summary>
-public class UIItemSlot : MonoBehaviour, IPointerClickHandler
+public class UIItemSlot : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler
 {
     public Image iconImage;
     public int currentItemID; // 当前格子存储的ID
@@ -41,10 +41,16 @@ public class UIItemSlot : MonoBehaviour, IPointerClickHandler
         ComponentInventoryUI.SetOwnerLabel(transform, ref equippedText, null, null);
     }
 
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (currentItemID != 0) ButtonSound.Play(AudioCueType.Hover);
+    }
+
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button == PointerEventData.InputButton.Right && currentItemID != 0)
         {
+            ButtonSound.Play(AudioCueType.Click);
             mainPage.ShowDetail(currentItemID, transform.position, equippedOwner);
         }
     }

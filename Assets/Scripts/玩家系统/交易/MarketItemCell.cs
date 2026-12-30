@@ -25,7 +25,11 @@ public sealed class MarketItemCell : MonoBehaviour, IPointerClickHandler, IPoint
         selected.text = reserved.ToString();
     }
 
-    public void OnPointerEnter(PointerEventData eventData) => panel.Inspect(item);
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        ButtonSound.Play(AudioCueType.Hover);
+        panel.Inspect(item);
+    }
 
     public void OnPointerClick(PointerEventData eventData)
     {

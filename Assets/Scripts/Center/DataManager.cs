@@ -253,6 +253,7 @@ public class DataManager : SerializedMonoBehaviour
         SetMixerVolume(BGM_PARAM, settingsData.bgmVolume);
         SetMixerVolume(SFX_PARAM, settingsData.sfxVolume);
         SetMixerVolume(VOICE_PARAM, settingsData.voiceVolume);
+        GM.Ins?.AM?.ApplySoundVolume(settingsData.sfxVolume);
 
 
         // ==========================================

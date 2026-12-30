@@ -35,7 +35,7 @@ public class SidePanel : MonoBehaviour
             if (prefab == null || !prefab.HasTemplateBindings || canvas == null) return;
             powerSpineWindow = Instantiate(prefab, canvas.rootCanvas.transform, false);
         }
-        ClosePanel();
+        HidePanel(); // 入口按钮已经播放点击音。
         powerSpineWindow.transform.SetAsLastSibling(); powerSpineWindow.gameObject.SetActive(true);
     }
 
@@ -71,6 +71,12 @@ public class SidePanel : MonoBehaviour
 
     public void ClosePanel()
     {
+        HidePanel();
+        GM.Ins.AM.PlayAudio(AudioCueType.Collapse);
+    }
+
+    private void HidePanel()
+    {
         // 移动侧栏回原位，并在动画完成后隐藏
         panel.DOMoveX(-slidePosX, slideDuration).SetEase(Ease.InCubic)
             .SetUpdate(UpdateType.Normal,true)
@@ -78,7 +84,6 @@ public class SidePanel : MonoBehaviour
         {
             panel.gameObject.SetActive(false);
         });
-        GM.Ins.AM.PlayAudio(AudioCueType.Collapse);
         if (bkBG != null)
         {
             bkBG.SetActive(false);

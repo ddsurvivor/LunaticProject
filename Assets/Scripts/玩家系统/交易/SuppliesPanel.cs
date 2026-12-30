@@ -52,6 +52,7 @@ public sealed class SuppliesPanel : MonoBehaviour
             changeMember.GetComponentInChildren<Text>().text = "切换队员";
             changeMember.onClick.AddListener(NextMember);
             equipmentAction = CreateAction(usage, "EquipmentAction", 1);
+            ButtonSound.UseBusinessClick(equipmentAction);
             equipmentAction.onClick.AddListener(ChangeEquipment);
         }
         usage.onClick.AddListener(() => ShowDescription(!showingUsage));

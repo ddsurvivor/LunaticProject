@@ -221,6 +221,8 @@ public class CharacterUIPage : UIPanel
 
 
             // 绑定按钮
+            ButtonSound.UseBusinessClick(row.plusBtn);
+            ButtonSound.UseBusinessClick(row.minusBtn);
             row.plusBtn.onClick.RemoveAllListeners();
             row.plusBtn.onClick.AddListener(() =>
             {

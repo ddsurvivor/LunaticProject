@@ -34,6 +34,8 @@ public sealed class AttributePanel : MonoBehaviour
         for (int i = 0; i < rows.Length; i++)
         {
             int index = i;
+            ButtonSound.UseBusinessClick(rows[i].plus);
+            ButtonSound.UseBusinessClick(rows[i].minus);
             rows[i].plus.onClick.AddListener(() => Change(index, 1));
             rows[i].minus.onClick.AddListener(() => Change(index, -1));
         }

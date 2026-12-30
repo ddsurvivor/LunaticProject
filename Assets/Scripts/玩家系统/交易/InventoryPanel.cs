@@ -168,6 +168,7 @@ public class InventoryPanel : UIPanel
             if (--pack.itemNum == 0) Cart.Remove(pack);
         }
         else return;
+        ButtonSound.Play(AudioCueType.Click);
         UpdateDisplay();
     }
 

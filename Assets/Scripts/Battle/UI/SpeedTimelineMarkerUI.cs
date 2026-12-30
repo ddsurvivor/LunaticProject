@@ -13,7 +13,7 @@ public sealed class TurnPortraitFraming
     private bool ShowContentRect => useOverride && !useFullSpriteRect;
 }
 
-public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSystems.IPointerClickHandler
+public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSystems.IPointerClickHandler, UnityEngine.EventSystems.IPointerEnterHandler
 {
     private PieceController boundUnit;
     private System.Action<PieceController> selectUnit;
@@ -46,11 +46,19 @@ public sealed class SpeedTimelineMarkerUI : MonoBehaviour, UnityEngine.EventSyst
         if (surface != null) surface.raycastTarget = true;
     }
 
+    public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData eventData)
+    {
+        if (selectUnit != null) ButtonSound.Play(AudioCueType.Hover);
+    }
+
     /// <summary>左键点击由选择协调器校验生命周期和操作占用，再选中并聚焦该单位。</summary>
     public void OnPointerClick(UnityEngine.EventSystems.PointerEventData eventData)
     {
         if (eventData.button == UnityEngine.EventSystems.PointerEventData.InputButton.Left && isActiveAndEnabled)
+        {
+            if (selectUnit != null) ButtonSound.Play(AudioCueType.Click);
             selectUnit?.Invoke(boundUnit);
+        }
     }
 
     /// <summary>供预制体生成器绑定头像、独立裁切窗口、缺图提示和蒙版外的状态装饰。</summary>

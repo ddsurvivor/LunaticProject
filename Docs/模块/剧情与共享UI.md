@@ -36,6 +36,12 @@ B99[关卡流程测试设计](关卡流程测试.md)拟定通过正式推进入�
 | 12 买入、13 售出 | MarketSystem、InventoryPanel、MarketItemCell | Playing、AVG 复用 [MarketPanel](../../Assets/Prefab/UI/Market/MarketPanel.prefab)，库存与清单只实例化 [ItemCell](../../Assets/Prefab/UI/Market/ItemCell.prefab)。悬停查看详情，左键加入，右键或点击清单减一。两页保留各自清单，确认时复查库存与玩家余额，按买入折扣价和售出原价合并结算，取消清空。商人编号取 shopId，商人库存与余额只在本次打开的副本中更新。沿用剧本折扣，不主动议价，商人余额不足时仍可收购物品。 |
 | 14 模因装配 | MemeLoadoutPanel | [双槽面板](../../Assets/Resources/UI/MemeLoadoutPanel.prefab)复用队员卡，优先读取对应棋子的行动条头像及构图，缺图时按棋子形态取立绘。按目录编号实例化 [词条预制体](../../Assets/Resources/UI/MemeLoadoutRow.prefab)。战外从物资或属性页进入，可切换队员，换人及离页丢弃草稿。角色详情与战斗行动入口锁定原角色，沿用教学、权限和 2 AP 验证。 |
 
+## 按钮音效
+
+AudioManager 在事件系统处理前检查启用的 Selectable 列表，只为变化位置上的普通 Button 和 Toggle 补一次 ButtonSound，涵盖窗口重开、克隆与池化复用。移入使用 Hover，点击和提交使用 Click，Close、Back、Resume 等使用 Close，Confirm、ConfirmDeployment 与 Cancel 使用各自提示。Toggle 的代码赋值静音。CustomAdvancedButton 独立处理悬停、点击和长按，未填音效时使用默认值。
+
+成功后才播放的按钮在绑定时调用 ButtonSound.UseBusinessClick，保留通用悬停。加减点用 AddPointButton，插件装卸用 Equip 和 Cancel。教程、侧栏和阅读器保留已有回调，旧表未配置 Collapse 时回退到 Close。地图节点展开只响一次。列表重绑只移除自身业务监听，避免移除公共音效。
+
 ## 剧情跳过与音频清理
 
 批量跳过先通过 `AudioManager.StopAll()` 停止全部音效并取消待加载音效；跳过过程中正文、选项提示及章节音效统一经 `PlayStorySound` 抑制，包括递归 NEXT 跳转。变量、奖励、分支与音乐指令继续执行；跳过在选项或控制行停止后，正常显示内容恢复音效。异常或提前离开都会释放跳过状态。

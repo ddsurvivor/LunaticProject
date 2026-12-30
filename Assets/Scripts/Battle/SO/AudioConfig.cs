@@ -45,6 +45,8 @@ public class AudioConfig : SerializedScriptableObject
             return string.Empty;
         }
 
+        // 旧表没有单独的收起音，沿用关闭音，保留后续独立配置的优先级。
+        if (type == AudioCueType.Collapse && !audioMap.ContainsKey(type)) type = AudioCueType.Close;
         if (audioMap.TryGetValue(type, out string path))
         {
             return path;

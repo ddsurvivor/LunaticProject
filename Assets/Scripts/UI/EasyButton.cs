@@ -90,9 +90,26 @@ public class EasyButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
             OnBtnDown.Invoke();
         }
     }
+    // 旧角色页由 Player 在装卸成功时播放专用提示，失败时不额外发声。
+    private bool HasEquipmentFeedback()
+    {
+        if (OnBtnClick == null) return false;
+        for (int i = 0; i < OnBtnClick.GetPersistentEventCount(); i++)
+        {
+            if (!(OnBtnClick.GetPersistentTarget(i) is UIDetailPanel)) continue;
+            var method = OnBtnClick.GetPersistentMethodName(i);
+            if (method == nameof(UIDetailPanel.OnEquipClick) || method == nameof(UIDetailPanel.OnUnequipClick))
+                return true;
+        }
+        return false;
+    }
+
     public void ButtonUp()
     {
         isHolding = false;
+        if (!HasEquipmentFeedback())
+            ButtonSound.Play(name == "Apply" ? AudioCueType.Confirm :
+                name == "Close" ? AudioCueType.Close : AudioCueType.Click);
 
         if (withAnim)
         {
@@ -127,6 +144,7 @@ public class EasyButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        ButtonSound.Play(AudioCueType.Hover);
         OnEnter.Invoke();
         
     }

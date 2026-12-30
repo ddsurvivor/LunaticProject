@@ -25,6 +25,7 @@ public class StartButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     /// <summary>指针移入时显示悬浮或拖回后的按下状态。</summary>
     public void OnPointerEnter(PointerEventData eventData)
     {
+        if (!hovered) ButtonSound.Play(AudioCueType.Hover);
         hovered = true;
         RefreshVisual();
     }
@@ -56,7 +57,10 @@ public class StartButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button == PointerEventData.InputButton.Left)
+        {
+            ButtonSound.Play(AudioCueType.Click);
             onPointerUp.Invoke();
+        }
     }
 
     private void RefreshVisual()

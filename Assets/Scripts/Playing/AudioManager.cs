@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Sirenix.OdinInspector;
 using UnityEngine;
 using UnityEngine.Audio;
+using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -10,6 +11,7 @@ using UnityEditor;
 using System.IO;
 #endif
 
+[DefaultExecutionOrder(-100)]
 public class AudioManager : SerializedMonoBehaviour
 {
     public float BGM音量 => GM.Ins.DM.settingsData.bgmVolume;
@@ -47,6 +49,44 @@ public class AudioManager : SerializedMonoBehaviour
     private long playbackVersion; // 全部音效的取消版本；BGM 由 musicVersion 独立取消。
     private long musicVersion;
     private bool isSceneTransitioning;
+
+    private Selectable[] controls = new Selectable[64];
+    private Selectable[] previous = new Selectable[64];
+    private int previousCount;
+
+    private void Update()
+    {
+        // 在 EventSystem 处理输入前只检查启用列表中变化的位置，兼容同帧等量替换与对象池复用。
+        int count = Selectable.allSelectableCount;
+        if (count > controls.Length)
+        {
+            controls = new Selectable[count * 2];
+            previous = new Selectable[controls.Length];
+        }
+        count = Selectable.AllSelectablesNoAlloc(controls);
+        for (int i = 0; i < count; i++)
+        {
+            var item = controls[i];
+            if (ReferenceEquals(item, previous[i])) continue;
+            previous[i] = item;
+            if ((item is Button || item is Toggle) && !item.TryGetComponent<ButtonSound>(out _) &&
+                !item.TryGetComponent<CustomAdvancedButton>(out _))
+                item.gameObject.AddComponent<ButtonSound>();
+        }
+        if (previousCount > count)
+        {
+            System.Array.Clear(previous, count, previousCount - count);
+            System.Array.Clear(controls, count, previousCount - count);
+        }
+        previousCount = count;
+    }
+
+    /// <summary>音效池直接使用音源音量，应用设置时同步已开始的音效，避免静音后仍有尾音。</summary>
+    internal void ApplySoundVolume(float volume)
+    {
+        foreach (var source in _sePool)
+            if (source != null) source.volume = volume;
+    }
 
     public void 初始化()
     {

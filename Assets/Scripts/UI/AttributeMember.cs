@@ -5,6 +5,7 @@ using UnityEngine.UI;
 public sealed class AttributeMember : MonoBehaviour
 {
     [SerializeField] private Button button;
+    private UnityEngine.Events.UnityAction selectionHandler;
     [SerializeField] private Image portrait;
     [SerializeField] private Text caption, points;
     [SerializeField] private GameObject selection, badge;
@@ -21,7 +22,8 @@ public sealed class AttributeMember : MonoBehaviour
     /// <summary>绑定本次队员及其棋子头像，未指定棋子时使用存档立绘。</summary>
     public void Bind(Player player, bool selected, UnityEngine.Events.UnityAction select, string badgeText = null, PieceData piece = null)
     {
-        button.onClick.RemoveAllListeners();
+        if (selectionHandler != null) button.onClick.RemoveListener(selectionHandler);
+        selectionHandler = select;
         button.onClick.AddListener(select);
         caption.text = $"{player.NAME}\nLv.{player.Level}";
         var sprite = piece?.turnPortrait;
