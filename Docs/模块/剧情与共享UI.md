@@ -42,6 +42,8 @@ AudioManager 在事件系统处理前检查启用的 Selectable 列表，只为�
 
 成功后才播放的按钮在绑定时调用 ButtonSound.UseBusinessClick，保留通用悬停。加减点用 AddPointButton，插件装卸用 Equip 和 Cancel。教程、侧栏和阅读器保留已有回调，旧表未配置 Collapse 时回退到 Close。地图节点展开只响一次。列表重绑只移除自身业务监听，避免移除公共音效。
 
+新旧剧本阅读器的 Next 按钮由 ButtonSound 读取 Click，Inspector 不再绑定固定音频名。旧装备详情的 EasyButton 遇到 UIDetailPanel 装卸回调时，由 Player 在成功后发声。应用音效设置时，同步更新 AudioManager 音效池中已开始的音源，恢复音量不会重新触发按钮。
+
 ## 剧情跳过与音频清理
 
 批量跳过先通过 `AudioManager.StopAll()` 停止全部音效并取消待加载音效；跳过过程中正文、选项提示及章节音效统一经 `PlayStorySound` 抑制，包括递归 NEXT 跳转。变量、奖励、分支与音乐指令继续执行；跳过在选项或控制行停止后，正常显示内容恢复音效。异常或提前离开都会释放跳过状态。
