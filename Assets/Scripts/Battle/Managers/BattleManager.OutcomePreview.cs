@@ -15,7 +15,15 @@ public partial class BattleManager
         if (wall) final = hit.position;
         else if (NavMesh.SamplePosition(final, out NavMeshHit sample, 1f, NavMesh.AllAreas)) final = sample.position;
         float allowed = Vector3.Distance(origin, final);
+        // 先截断击退路径，避免前排被推穿薄墙，连带扣除墙后棋子的生命。
+        if (BattleCoverQuery.TryFindKnockbackWall(origin, direction, allowed, out float wallDistance))
+        {
+            allowed = Mathf.Max(0f, wallDistance - 0.05f);
+            final = origin + direction * allowed;
+            wall = true;
+        }
         var result = CalculateValidMovePos(origin, direction, allowed, target.gameObject, logCollisions: false);
+        result.HitPieces.RemoveAll(p => BattleCoverQuery.IsBlocked(origin, p.transform.position));
         if (Vector3.Distance(origin, result.FinalPosition) >= allowed) result.FinalPosition = final;
         result.FinalPosition = new Vector3(result.FinalPosition.x, origin.y, result.FinalPosition.z);
         result.IsCollided |= wall;
@@ -30,7 +38,7 @@ public partial class BattleManager
         foreach (var partner in SpeedParticipants().Where(p => BattleRelations.CanSupport(attacker, p)))
         {
             if (partner == attacker || !CanReact(partner) || !BattleRelations.CanAttack(partner, target) ||
-                partner.pieceData.MeleeAttack == null || !partner.ableStrick) continue;
+                partner.disableFlank || !partner.ableStrick || partner.pieceData.MeleeAttack == null) continue;
             float distance = Vector3.Distance(partner.transform.position, targetPosition);
             if (distance <= partner.pieceData.MeleeAttack.rangeValue && distance < minDistance &&
                 BattleRangeRules.HasClearShot(partner, partner.pieceData.MeleeAttack, partner.transform.position, targetPosition))

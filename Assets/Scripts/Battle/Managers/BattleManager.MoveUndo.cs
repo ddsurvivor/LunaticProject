@@ -95,9 +95,13 @@ public partial class BattleManager
         if (!NavMesh.SamplePosition(s.Origin, out var hit, 0.1f, filter) ||
             Vector3.Distance(hit.position, s.Origin) > 0.1f) { ClearMoveUndo(); return false; }
         foreach (var other in SpeedParticipants())
-            if (other != s.Actor && Vector3.Distance(other.transform.position, s.Origin) <
-                nav.radius + (other.GetComponent<NavMeshAgent>()?.radius ?? 0.5f))
+        {
+            if (other == s.Actor) continue;
+            // 固定支援棋子没有导航代理，按普通移动的默认半径检查占位。
+            float radius = other.TryGetComponent<NavMeshAgent>(out var agent) ? agent.radius : 0.5f;
+            if (Vector3.Distance(other.transform.position, s.Origin) < nav.radius + radius)
             { ClearMoveUndo(); return false; }
+        }
         // 先消费快照，再同步导航；成功前不返还资源，也不调用 StopMove 的场景效果。
         BattleScene.Ins.CM.ClearTurnSelection();
         bool enabledBefore = nav.enabled;

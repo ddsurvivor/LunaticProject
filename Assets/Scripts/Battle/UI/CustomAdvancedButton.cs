@@ -262,6 +262,9 @@ public class CustomAdvancedButton : MonoBehaviour, IPointerEnterHandler, IPointe
     public void OnPointerDown(PointerEventData eventData)
     {
         if (!Interactable || eventData.button != PointerEventData.InputButton.Left) return;
+        // 指针停在灰色按钮上等它启用时，EventSystem 不会再发一次进入事件。
+        var hit = eventData.pointerCurrentRaycast.gameObject;
+        if (!isHovered && hit != null && hit.transform.IsChildOf(transform)) isHovered = true;
         isPressed = true;
 
         if (pressedImage != null)

@@ -100,7 +100,8 @@ public partial class PieceController : MonoBehaviour
     public bool ableMove = true; // 是否能移动
     public bool deadNotDelete = false; // 死亡后不删除，用于剧情需要
 
-    public bool ableStrick;// 能否触发夹击
+    [LabelText("禁止参与夹击")] public bool disableFlank; // 场景实例限制，独立于临时的无法操控状态。
+    public bool ableStrick; // 本轮剩余的夹击机会
     
     [FoldoutGroup("事件")] public UnityEvent OnInit;
     [FoldoutGroup("事件")] public UnityEvent OnTurnStart;
@@ -331,7 +332,7 @@ public partial class PieceController : MonoBehaviour
         BattleScene.Ins.UM.pieceInfoPanel.UpdateDisplay();
         // 恢复idle动画
         pieceDisplay.ChangeDisplayState(PieceDisplayState.Idle);
-        ableStrick = true;// 重置夹击状态
+        ableStrick = !disableFlank;
     }
 
     public void TurnEnd()
@@ -558,9 +559,11 @@ public partial class PieceController : MonoBehaviour
         var action = range ? ActionType.RangedAttack : ActionType.MeleeAttack;
         if (skill == null || (range && unitAttrCenter.AmmoCount <= 0) ||
             !BattleRangeRules.HasClearShot(this, skill, transform.position, target.transform.position)) return;
-        var targets = isPlayerPiece ? new List<PieceController> { target }
+        // 我方穿透远程警戒与主动瞄准共用范围和逐目标墙体检查，夹击仍只打触发者。
+        bool pierce = range && SkillTargeting.IsPiercingFan(this, skill);
+        var targets = isPlayerPiece && !pierce ? new List<PieceController> { target }
             : SkillTargeting.Query(this, skill, target.transform.position);
-        if (targets.Count == 0) return;
+        if (targets.Count == 0 || pierce && !targets.Contains(target)) return;
         if (range) unitAttrCenter.CostAmmo();
         _isAttacking = false;
         BeginCombatAction(skill, targets, target.transform.position,

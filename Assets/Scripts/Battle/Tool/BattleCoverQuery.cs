@@ -22,7 +22,14 @@ public static class BattleCoverQuery
         return HitsSolid(origin + offset, direction, distance) || HitsSolid(destination + offset, -direction, distance);
     }
 
-    private static bool HitsSolid(Vector3 start, Vector3 direction, float distance)
+    private static bool HitsSolid(Vector3 start, Vector3 direction, float distance) =>
+        TryFindSolid(start, direction, distance, out _);
+
+    /// <summary>从脚点上方沿击退方向查询最近的实体墙，防止未烘入导航的墙体漏判。</summary>
+    internal static bool TryFindKnockbackWall(Vector3 origin, Vector3 direction, float distance, out float wallDistance) =>
+        TryFindSolid(origin + Vector3.up * SightHeight, direction, distance, out wallDistance);
+
+    private static bool TryFindSolid(Vector3 start, Vector3 direction, float distance, out float wallDistance)
     {
         int count = Physics.RaycastNonAlloc(start, direction, SightHits, distance, SolidLayers, QueryTriggerInteraction.Ignore);
         // 密集区域命中数超出缓冲时不能漏过实体墙。
@@ -32,9 +39,11 @@ public static class BattleCoverQuery
             hits = Physics.RaycastAll(start, direction, distance, SolidLayers, QueryTriggerInteraction.Ignore);
             count = hits.Length;
         }
+        wallDistance = float.PositiveInfinity;
         for (int i = 0; i < count; i++)
-            if (IsSolid(hits[i].collider, false)) return true;
-        return false;
+            if (hits[i].distance < wallDistance && IsSolid(hits[i].collider, false))
+                wallDistance = hits[i].distance;
+        return wallDistance < float.PositiveInfinity;
     }
 
     /// <summary>飞行与直击共用实体分类。矮掩体可以射击，但不可作为飞行落点。</summary>

@@ -285,6 +285,24 @@ public partial class ClickManager : MonoBehaviour
     }
 
 
+    /// <summary>按行动者所在层选取可点击地面，避免穿过高台选中下一层或沿用上次落点。</summary>
+    internal static bool TryPickMoveGround(Ray ray, Vector3 origin, out Vector3 destination)
+    {
+        destination = origin;
+        float nearest = float.PositiveInfinity, maskDistance = float.PositiveInfinity;
+        foreach (var hit in Physics.RaycastAll(ray))
+        {
+            if (hit.collider.CompareTag("Mask")) maskDistance = Mathf.Min(maskDistance, hit.distance);
+            // RaycastAll 不保证顺序。梯口上下重叠时只接受当前层承重面。
+            if (!hit.collider.CompareTag("Ground") || hit.normal.y < 0.5f ||
+                Mathf.Abs(hit.point.y - origin.y) >= 1f || hit.distance >= nearest) continue;
+            nearest = hit.distance;
+            destination = hit.point;
+        }
+        // 下层遮罩可能在已选地面背后，只有前方遮罩才能拦截点击。
+        return nearest < maskDistance;
+    }
+
     public void DragPiece()
     {
         if (_selectedPiece == null)
@@ -292,19 +310,7 @@ public partial class ClickManager : MonoBehaviour
             return;
         }
 
-        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-        RaycastHit[] hits = Physics.RaycastAll(ray);
-
-        foreach (var hit in hits)
-        {
-            if (hit.collider.CompareTag("Mask")) return;
-            if (hit.collider.CompareTag("Ground"))
-            {
-                //Debug.Log("点击地面，移动棋子");
-                // 移动选中的棋子到地面点击位置
-                point = hit.point;
-            }
-        }
+        if (!TryPickMoveGround(Camera.main.ScreenPointToRay(Input.mousePosition), _dragStartPos, out point)) return;
 
         // 限制拖动范围
         Vector3 offset = point - _dragStartPos;
@@ -337,23 +343,11 @@ public partial class ClickManager : MonoBehaviour
             _rangeUI.ShowCircleRange(_dragStartPos, _dragRange);
         }
 
-        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-        RaycastHit[] hits = Physics.RaycastAll(ray);
-
-        foreach (var hit in hits)
+        if (!TryPickMoveGround(Camera.main.ScreenPointToRay(Input.mousePosition), _dragStartPos, out point))
         {
-            if (hit.collider.CompareTag("Mask"))
-            {
-                BattleScene.Ins.BM.moveManager.ResetPreviewState();
-                _rangeUI.ShowMoveIcon(false);
-                return;
-            }
-            if (hit.collider.CompareTag("Ground"))
-            {
-                //Debug.Log("点击地面，移动棋子");
-                // 移动选中的棋子到地面点击位置
-                point = hit.point;
-            }
+            BattleScene.Ins.BM.moveManager.ResetPreviewState();
+            _rangeUI.ShowMoveIcon(false);
+            return;
         }
 
         // 限制拖动范围

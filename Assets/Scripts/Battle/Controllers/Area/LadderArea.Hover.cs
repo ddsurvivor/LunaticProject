@@ -6,6 +6,8 @@ public partial class LadderArea
 {
     [Header("楼梯悬停描边")]
     [SerializeField] private SpriteRenderer[] hoverSprites = new SpriteRenderer[0];
+    [SerializeField, Tooltip("我方行动时常显本层攀爬区域，无需悬停楼梯美术。")]
+    private bool showFloorZone;
     private MeshRenderer[] hoverOutlines;
     private MaterialPropertyBlock hoverProperties;
     private bool pointerInside;
@@ -19,6 +21,11 @@ public partial class LadderArea
     private void HideHover()
     {
         if (highlightEffect != null) highlightEffect.SetActive(false);
+        HideOutlines();
+    }
+
+    private void HideOutlines()
+    {
         if (hoverOutlines == null) return;
         foreach (var outline in hoverOutlines) if (outline != null) outline.enabled = false;
     }
@@ -30,7 +37,9 @@ public partial class LadderArea
         bool hit = hoverSprites.Length > 0 ? HitsVisibleStairs() : pointerInside;
         bool visible = hit && ableToTrigger && battle != null && battle.CanInspectEnemyTargets &&
             !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
-        if (!visible) { HideHover(); return; }
+        // 箱体前的梯子可能被遮挡，常显入口只跟随行动者楼层，描边仍要求悬停。
+        bool showZone = showFloorZone && HasPlayerZones && ableToTrigger && actor != null && battle.CanInspectEnemyTargets;
+        if (!visible && !showZone) { HideHover(); return; }
         if (highlightEffect != null) highlightEffect.SetActive(true);
         if (HasPlayerZones)
         {
@@ -38,6 +47,7 @@ public partial class LadderArea
             downZone.enabled = actor != null && Mathf.Abs(actor.transform.position.y - downPos.position.y) < 1f;
             upZone.enabled = actor != null && Mathf.Abs(actor.transform.position.y - upPos.position.y) < 1f;
         }
+        if (!visible) { HideOutlines(); return; }
         if (hoverOutlines == null)
         {
             hoverOutlines = new MeshRenderer[hoverSprites.Length];

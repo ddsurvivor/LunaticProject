@@ -51,6 +51,12 @@ public static class SkillTargeting
 {
     public const float SingleTargetRadius = 1f;
 
+    /// <summary>绿的光矛和邱悟两种形态的远攻沿用原扇面，命中范围内的前后排。</summary>
+    internal static bool IsPiercingFan(PieceController caster, SkillPack skill) =>
+        caster.isPlayerPiece && skill.rangeType == RangeType.Fan && skill.target == SkillTarget.All &&
+        (skill.skillId == "87858b481678403e9ac46ba81dae719e" ||
+         caster.pieceID is 1 or 101 && caster.pieceData?.RangedAttack == skill);
+
     /// <summary>输入世界坐标即可查询，不依赖 RangeUI 或鼠标输入。</summary>
     public static List<PieceController> Query(PieceController caster, SkillPack skill, Vector3 targetPosition)
     {
@@ -95,20 +101,26 @@ public static class SkillTargeting
                 break;
             default: return candidates;
         }
+        bool piercing = IsPiercingFan(caster, skill);
+        bool InFan(PieceController piece)
+        {
+            Vector3 dir = piece.transform.position - origin;
+            dir.y = 0;
+            return dir.sqrMagnitude >= 1f && dir.sqrMagnitude <= radius * radius &&
+                Vector3.Angle(forward, dir) <= skill.rangeAgle / 2f;
+        }
+        // 瞄准范围按水平脚点绘制。高低差或偏移的碰撞体可能使后排棋子漏出三维球查询。
+        if (piercing && BattleScene.Ins?.BM != null)
+            foreach (var piece in BattleScene.Ins.BM.SpeedParticipants())
+                if (InFan(piece)) candidates.Add(piece);
         foreach (var collider in Physics.OverlapSphere(center, Mathf.Max(0f, radius)))
         {
             var piece = collider.GetComponentInParent<PieceController>();
             if (piece == null) continue;
             if (skill.rangeType == RangeType.Circle &&
                 !BattleRangeRules.CanReach(caster, skill, origin, piece)) continue;
-            if (skill.rangeType == RangeType.Fan)
-            {
-                Vector3 dir = piece.transform.position - origin;
-                dir.y = 0;
-                if (dir.sqrMagnitude < 1f || dir.sqrMagnitude > radius * radius ||
-                    Vector3.Angle(forward, dir) > skill.rangeAgle / 2f) continue;
-            }
-            else if (skill.rangeType == RangeType.Arc)
+            if (skill.rangeType == RangeType.Fan && !InFan(piece)) continue;
+            if (skill.rangeType == RangeType.Arc)
             {
                 Vector3 dir = piece.transform.position - center;
                 dir.y = 0;
@@ -120,7 +132,18 @@ public static class SkillTargeting
             }
             candidates.Add(piece);
         }
-        return Filter(caster, candidates, skill, selection);
+        var targets = Filter(caster, candidates, skill, selection);
+        // 光矛用首名目标检定。先按敌我关系再按距离选取，避免物理查询顺序让后排或友军先结算。
+        if (piercing && targets.Count > 1)
+            targets.Sort((a, b) =>
+            {
+                int side = BattleRelations.CanAttack(caster, b).CompareTo(BattleRelations.CanAttack(caster, a));
+                if (side != 0) return side;
+                int distance = BattleRangeRules.Distance(origin, a.transform.position)
+                    .CompareTo(BattleRangeRules.Distance(origin, b.transform.position));
+                return distance != 0 ? distance : a.GetInstanceID().CompareTo(b.GetInstanceID());
+            });
+        return targets;
     }
 
     public static Vector3 ClampPosition(Vector3 origin, Vector3 position, float range)
