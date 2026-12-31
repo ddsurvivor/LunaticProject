@@ -16,6 +16,8 @@ public partial class LadderArea : InteractArea
     
     public GameObject upFogEffect;// 楼梯上方可以添加迷雾
     public GameObject downFogEffect;
+    [SerializeField, Tooltip("仅我方成功攀爬后揭雾，敌方寻路经过时不触发。")]
+    private bool onlyPlayerReveals;
 
     [Header("玩家攀爬黄框（未指定时沿用端点距离）")]
     [SerializeField] private SpriteRenderer downZone;
@@ -88,7 +90,7 @@ public partial class LadderArea : InteractArea
     {
         var fog = Mathf.Abs(landing.y - upPos.position.y) < 1f ? upFogEffect : downFogEffect;
         // 同组的门、雾及阻挡一次关闭，往返楼梯不重复激活敌组。
-        if (fog != null && fog.activeSelf)
+        if (fog != null && fog.activeSelf && (!onlyPlayerReveals || piece.isPlayerPiece))
         {
             fog.SetActive(false);
             BattleScene.Ins.BM.AIController.OnScanFog(fog);

@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public partial class PieceController
 {
@@ -14,6 +16,59 @@ public partial class PieceController
     private bool obstructionInitialized;
     private bool outlineRevealed; // 本次生命已显现的敌人死亡冻结时，不能因清除激活标记提前丢失描边。
     private static int defaultObstacleLayers = -1; // 在主线程首次刷新时解析项目层，避免加载线程调用 Unity API。
+    private int floorOrder;
+    private List<(Renderer part, int layer, int order)> floorParts;
+    private SortingGroup floorGroup;
+    private int originalGroupOrder;
+
+    private void RefreshFloorOrder(SpriteRenderer body)
+    {
+        int order = body != null ? BattleFloorSorting.OrderAt(transform) : 0;
+        if (floorOrder == order) return;
+        RestoreFloorOrder();
+        if (order == 0) return;
+
+        // 仅进出平台时记录和修改棋子部件。独立范围特效、UI 和受遮挡描边保留自身排序。
+        int layer = SortingLayer.NameToID("Piece");
+        floorOrder = order;
+        floorParts ??= new();
+        var group = body.GetComponentInParent<SortingGroup>();
+        if (group != null && group.enabled && group.transform.IsChildOf(transform) && group.sortingLayerID == layer)
+        {
+            floorGroup = group;
+            originalGroupOrder = group.sortingOrder;
+            group.sortingOrder = order;
+        }
+        int baseOrder = body.sortingOrder;
+        foreach (var part in GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            if (part.sortingLayerID != layer || part.sortingOrder > baseOrder ||
+                floorGroup != null && part.transform.IsChildOf(floorGroup.transform)) continue;
+            floorParts.Add((part, layer, part.sortingOrder));
+            part.sortingOrder = part.sortingOrder < baseOrder ? order - 1 : order;
+        }
+        if (factionDisc != null && (floorGroup == null || !factionDisc.transform.IsChildOf(floorGroup.transform)))
+        {
+            floorParts.Add((factionDisc, factionDisc.sortingLayerID, factionDisc.sortingOrder));
+            factionDisc.sortingLayerID = layer;
+            factionDisc.sortingOrder = order - 1;
+        }
+    }
+
+    private void RestoreFloorOrder()
+    {
+        if (floorOrder == 0) return;
+        if (floorGroup != null) floorGroup.sortingOrder = originalGroupOrder;
+        floorGroup = null;
+        foreach (var (part, layer, order) in floorParts)
+        {
+            if (part == null) continue;
+            part.sortingLayerID = layer;
+            part.sortingOrder = order;
+        }
+        floorParts.Clear();
+        floorOrder = 0;
+    }
 
     /// <summary>更新鼠标悬停提示，移开后仍保留技能目标和行动提示。</summary>
     public virtual void ShowOutline(bool option) => outlineHovered = option;
@@ -23,6 +78,7 @@ public partial class PieceController
 
     private void ResetOutline()
     {
+        RestoreFloorOrder();
         outlineHovered = outlineTargeted = outlineSelected = outlinePinned = false;
         outlineRevealed = false;
         if (outlineRenderer != null) outlineRenderer.enabled = false;
@@ -67,6 +123,7 @@ public partial class PieceController
             BattleRangeStyle.ShowDisc(ref factionDisc, foot, foot.position + Vector3.up * .08f, TargetRadius, discColor);
         }
         else if (factionDisc != null) factionDisc.gameObject.SetActive(false);
+        RefreshFloorOrder(source);
         if (defaultObstacleLayers < 0) defaultObstacleLayers = LayerMask.GetMask("Wall");
         int obstacleLayers = legacyObstruction != null ? legacyObstruction.obstacleLayer.value : defaultObstacleLayers;
         bool obstructed = visible && revealed && outlineCamera != null &&

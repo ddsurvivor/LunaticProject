@@ -18,7 +18,7 @@ public class SelfRevive : MonoBehaviour
 
     private int compId = 5;
     public bool dropComponentOnDeath = true; // 是否在死亡时掉落插件
-    private int initialReviveCount; // 外部重新初始化时恢复配置，普通复活不补充次数。
+    private int? initialReviveCount; // 外部重新初始化时恢复配置，普通复活不补充次数。
     private bool reviving; // 区分消费复活机会的Init与外部重新初始化。
     private int trueDeathLife = -1; // 真死引信与表现持有的棋子生命版本。
     private Tween deathFade; // 停用或复用时取消本组件持有的淡出。
@@ -26,7 +26,7 @@ public class SelfRevive : MonoBehaviour
     /// <summary>真死表现持有当前生命；期间拒绝再次受击、复活或重新进入行动队列。</summary>
     public bool IsCompletingTrueDeath => piece != null && trueDeathLife == piece.BattleLifeVersion;
 
-    private void Awake() { initialReviveCount = reviveCount; }
+    private void Awake() { initialReviveCount ??= reviveCount; }
 
     /// <summary>由棋子Init清理旧生命的表现回调；普通复活保留已经消费的复活次数。</summary>
     public void ResetForReuse()
@@ -35,7 +35,9 @@ public class SelfRevive : MonoBehaviour
         deathFade = null;
         trueDeathLife = -1;
         isFakeDead = false;
-        if (!reviving) reviveCount = initialReviveCount;
+        // 雾后停用的敌人先执行名单初始化，登楼唤醒时才收到 Awake。
+        initialReviveCount ??= reviveCount;
+        if (!reviving) reviveCount = initialReviveCount.Value;
     }
 
     /// <summary>死亡事件进入假死；后续普通回合仍由原棋子触发复活入口。</summary>
