@@ -621,7 +621,8 @@ public class UnitAttrCenter : SerializedMonoBehaviour
         if (skill == null || !BarrierEmitter.CanUse(pc, skill) || BattleRelations.IsOffensive(skill) && !BattleRelations.CanInitiateAttack(pc) || !HasMana(manaCost) ||
             !TryGetItemCosts(skill.consumeItems, out var costs) || !HasItemCosts(costs)) return false;
         // CostMP 内部处理死亡、眩晕、行动点校验以及行动触发的 Buff。
-        if (!(skill.skillEffects.Contains(SkillEffect.RangeBarrier) ? CostMP(GetSkillAPCost(skill), true) : CostMP(ActionType.Skill))) return false;
+        var action = skill.IsOrbitalStrike ? ActionType.OrbitalStrike : ActionType.Skill;
+        if (!(skill.skillEffects.Contains(SkillEffect.RangeBarrier) ? CostMP(GetSkillAPCost(skill), true) : CostMP(action))) return false;
         _manaPoint -= manaCost;
         CommitItemCosts(costs);
         BattleScene.Ins.UM.OnPieceStateChance(pc);
@@ -630,9 +631,9 @@ public class UnitAttrCenter : SerializedMonoBehaviour
 
     public int GetSkillManaCost(SkillPack skill) => ComponentEquipment.ManaCost(pc?.playerData, skill);
 
-    /// <summary>技能菜单、AI及扣费共用AP费用；群体护盾固定2AP，其他技能沿用全局配置。</summary>
+    /// <summary>技能菜单、AI及扣费共用AP费用；群体护盾固定2AP，轨道支援和普通技能分别使用各自全局配置。</summary>
     public int GetSkillAPCost(SkillPack skill) => skill?.skillEffects?.Contains(SkillEffect.RangeBarrier) == true
-        ? 2 : GM.Ins.DM.gameConstSO.GetActionPointCost(ActionType.Skill);
+        ? 2 : GM.Ins.DM.gameConstSO.GetActionPointCost(skill?.IsOrbitalStrike == true ? ActionType.OrbitalStrike : ActionType.Skill);
 
     // 换装仅调整属性差值，不重置生命、能量、弹药、行动点或 Buff。
     public void RefreshPlayerAttributes(int[] previous, int[] current)

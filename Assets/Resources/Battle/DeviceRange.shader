@@ -9,6 +9,8 @@ Shader "Lunatic/Battle/DeviceRange"
         #pragma target 3.0
         #include "UnityCG.cginc"
         #include "DeviceAuraFloors.cginc"
+        int _NoStrikeCount;
+        float4x4 _NoStrikeBoxes[16];
         sampler2D _MainTex;
         float _Dash, _Flow, _Soft, _FillOnly, _LunaticThreatTime;
         fixed4 _DiscColor;
@@ -17,7 +19,11 @@ Shader "Lunatic/Battle/DeviceRange"
         v2f vert(appdata v) { v2f o; o.vertex=UnityObjectToClipPos(v.vertex); o.uv=v.uv; o.color=v.color; o.world=mul(unity_ObjectToWorld,v.vertex).xyz; return o; }
         fixed4 frag(v2f i) : SV_Target
         {
-            ClipDeviceFloor(i.world);
+            float3 surface = i.world;
+            surface.y = ClipDeviceFloor(i.world);
+            // 只有轨道支援的独立材质设置禁区，装置范围保持原样。
+            for (int k = 0; k < _NoStrikeCount; k++)
+                if (all(abs(mul(_NoStrikeBoxes[k], float4(surface, 1)).xyz) <= 1)) discard;
             if (_DiscColor.a > 0)
             {
                 float r = length(i.uv * 2 - 1);

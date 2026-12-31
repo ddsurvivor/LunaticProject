@@ -87,6 +87,7 @@ public partial class PieceController
         bool ranged = command.kind == PlayerBattleCommandKind.Ranged;
         if (!special && !ranged && command.kind != PlayerBattleCommandKind.Melee) return BattleCommandResult.Rejected;
         var skill = special ? command.skill : ranged ? pieceData?.RangedAttack : pieceData?.MeleeAttack;
+        if (special && skill?.IsOrbitalStrike == true) return TryRequestOrbitalStrike(skill, command.position);
         if (skill == null || BattleRelations.IsOffensive(skill) && !BattleRelations.CanInitiateAttack(this) || special && !availableSkills.Contains(skill) || ranged && unitAttrCenter.AmmoCount <= 0) return BattleCommandResult.Rejected;
         Vector3 position = BattleRangeRules.ClampPosition(this, skill, command.position);
         if ((skill.isDelaySkill || skill.target == SkillTarget.Area) &&
@@ -117,6 +118,22 @@ public partial class PieceController
         return BattleCommandResult.Executed;
     }
 
+    private BattleCommandResult TryRequestOrbitalStrike(SkillPack skill, Vector3 point)
+    {
+        // 菜单与外部命令从同一处提交。锁定地面坐标，落弹前允许敌人离开或进入范围。
+        var support = BattleScene.Ins.BM.OrbitalSupport;
+        if (support == null || !SkillAvailable(skill) ||
+            !BattleRangeRules.CanReach(this, skill, transform.position, point)) return BattleCommandResult.Rejected;
+        int ap = unitAttrCenter.CurMovePoint;
+        if (!unitAttrCenter.TryCostSkill(skill))
+            return ap == unitAttrCenter.CurMovePoint ? BattleCommandResult.Rejected : BattleCommandResult.Interrupted;
+        _isAttacking = _isUsingSkill = isUsingOrder = false;
+        rangeUI?.CloseRange();
+        support.Schedule(this, point);
+        NotifySkillUsed(skill);
+        return BattleCommandResult.Executed;
+    }
+
     /// <summary>玩家UI和外部控制共用的场景交互；校验当前行动、费用及楼梯落点后才提交。</summary>
     public BattleCommandResult TryInteract(InteractArea area, UnityEngine.Object owner = null)
     {
@@ -137,6 +154,7 @@ public partial class PieceController
         var battle = BattleScene.Ins?.BM;
         if (battle == null || !battle.CanControlPiece(this)) { reason = "当前棋子不可行动"; return false; }
         if (area == null || !area.isActiveAndEnabled || !area.ableToTrigger) { reason = "交互对象已失效"; return false; }
+        if (area is BombArea) { reason = "请在技能中选择轨道轰炸"; return false; }
         if (area is FogArea fog && fog.Fade != null) { reason = "门雾正在开启"; return false; }
         var action = area is LadderArea ? ActionType.Climb : ActionType.Interact;
         if (action == ActionType.Climb && !HasClimbAction)

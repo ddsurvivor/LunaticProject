@@ -42,7 +42,12 @@ public partial class SkillTooltipUI : MonoBehaviour
         sb.AppendLine(); // 换行
         
         sb.AppendLine("---------------------------");
-        sb.AppendLine($"技能描述: {skill.description}");
+        if (skill.IsOrbitalStrike && BattleScene.Ins?.BM?.OrbitalSupport is BombArea support)
+        {
+            string timing = skill.isDelaySkill ? "下轮开始" : "立即";
+            sb.AppendLine($"{timing}轰炸指定地点，可消灭假死目标。全队共享冷却 {support.coolDown} 轮。");
+        }
+        else sb.AppendLine($"技能描述: {skill.description}");
         if (freeAimHint) sb.AppendLine("按住 Ctrl 自由调整范围方向，松开恢复目标锁定");
 
         // 3. 新增：在描述末尾动态追加技能伤害信息

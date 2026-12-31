@@ -638,40 +638,30 @@ public partial class BattleManager : MonoBehaviour
         }
     }
 
-    // 处理临时效果
+    /// <summary>结算个人回合结束时的延时技能，场景舰炮独立按标准轮推进。</summary>
     public void HandleDelaySkill()
     {
-        if (_delaySkillPack != null && _delaySkillCaster != null)
+        if (_delaySkillPack == null || _delaySkillCaster == null) return;
+        using (delayAction?.Enter())
+            ResolveDelayedImpact(_delaySkillCaster, _delaySkillPack, _delaySkillTargetPos, ActionType.Skill);
+        if (_delaySkillEffectObj != null) _delaySkillEffectObj.SetActive(false);
+        _delaySkillPack = null;
+        delayAction = null;
+        _delaySkillCaster = null;
+    }
+
+    /// <summary>落弹时按原爆心重查，再由正式技能结算按阵营过滤并去重。</summary>
+    internal void ResolveDelayedImpact(PieceController caster, SkillPack skill, Vector3 point, ActionType action)
+    {
+        var targets = new List<PieceController>();
+        foreach (var hit in Physics.OverlapSphere(point, skill.explodeRadius))
         {
-            Debug.Log($"处理延时技能效果{_delaySkillPack.skillName}");
-            float explodeRadius = _delaySkillPack.explodeRadius;
-            // 检测球体范围内的所有敌人
-            Collider[] hitColliders =
-                Physics.OverlapSphere(_delaySkillTargetPos, explodeRadius);
-            List<PieceController> newTargets = new();
-            foreach (var collider in hitColliders)
-            {
-                PieceController piece = collider.transform.GetComponent<PieceController>();
-                if (piece == null) continue;
-                if (!piece.gameObject.activeInHierarchy) continue;
-                newTargets.Add(piece);
-            }
-
-            if (_delaySkillTargetPos != null && _delaySkillPack.skillVFXType != 0)
-            {
-                ObjectPool.Ins.GenerateObject(
-                    _delaySkillPack.skillVFXType,
-                    _delaySkillTargetPos + Vector3.up * 3f,
-                    Quaternion.identity);
-            }
-
-            using (delayAction?.Enter())
-                PieceSkill(_delaySkillCaster, newTargets, _delaySkillPack, _delaySkillTargetPos, ActionType.Skill);
-            if (_delaySkillEffectObj != null) _delaySkillEffectObj.SetActive(false);
-            _delaySkillPack = null;
-            delayAction = null;
-            _delaySkillCaster = null;
+            var piece = action == ActionType.OrbitalStrike ? hit.GetComponentInParent<PieceController>() : hit.GetComponent<PieceController>();
+            if (piece != null && piece.gameObject.activeInHierarchy) targets.Add(piece);
         }
+        if (skill.skillVFXType != 0)
+            ObjectPool.Ins.GenerateObject(skill.skillVFXType, point + Vector3.up * 3f, Quaternion.identity);
+        PieceSkill(caster, targets, skill, point, action);
     }
 
     [SerializeField] private Material gray;

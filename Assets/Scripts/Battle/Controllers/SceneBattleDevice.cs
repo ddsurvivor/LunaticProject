@@ -136,16 +136,28 @@ public sealed class SceneBattleDevice : PieceController
         aura.sortingLayerName = "Piece";
         aura.sortingOrder = 110;
         aura.sharedMaterial = material != null ? material : Resources.Load<Material>("Battle/DeviceAura");
+        int count = CollectFloorData(aura.gameObject.scene, out var xs, out var zs);
+        var block = new MaterialPropertyBlock();
+        aura.GetPropertyBlock(block);
+        block.SetInt("_FloorCount", count);
+        block.SetVectorArray("_FloorX", xs);
+        block.SetVectorArray("_FloorZ", zs);
+        aura.SetPropertyBlock(block);
+    }
+
+    /// <summary>装置与轨道支援共用静态地板轮廓，保留高台的凹角和地板旋转。</summary>
+    internal static int CollectFloorData(UnityEngine.SceneManagement.Scene scene, out Vector4[] xs, out Vector4[] zs)
+    {
         // 地板为静态场景配置，只在创建范围层时读取一次，移动和换帧共用。
         const int capacity = 16; // 与 DeviceAuraFloors.cginc 的地板数组一致。
-        var xs = new Vector4[capacity];
-        var zs = new Vector4[capacity];
+        xs = new Vector4[capacity];
+        zs = new Vector4[capacity];
         int count = 0;
         var floors = GameObject.FindGameObjectsWithTag("Ground");
         int spare = capacity - floors.Length; // 先为其它地板各留一个矩形槽。
         foreach (var floor in floors)
         {
-            if (floor.scene != aura.gameObject.scene || !floor.TryGetComponent<Collider>(out var surface) ||
+            if (floor.scene != scene || !floor.TryGetComponent<Collider>(out var surface) ||
                 !surface.enabled || surface.isTrigger || Mathf.Abs(floor.transform.up.y) < .999f) continue;
             Bounds bounds;
             if (surface is BoxCollider box) bounds = new Bounds(box.center, box.size);
@@ -172,12 +184,7 @@ public sealed class SceneBattleDevice : PieceController
             zs[count] = new Vector4(local.m20, local.m22, local.m23 - bounds.center.z, 0) / bounds.extents.z;
             count++;
         }
-        var block = new MaterialPropertyBlock();
-        aura.GetPropertyBlock(block);
-        block.SetInt("_FloorCount", count);
-        block.SetVectorArray("_FloorX", xs);
-        block.SetVectorArray("_FloorZ", zs);
-        aura.SetPropertyBlock(block);
+        return count;
     }
 
     private void UpdateAura(bool inBattle, float delta)

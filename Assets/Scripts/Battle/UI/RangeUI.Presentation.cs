@@ -132,6 +132,18 @@ public partial class RangeUI
         if (_curSkillPack == null) return;
         if (_owner == null || _owner.isDead || !_owner.gameObject.activeInHierarchy)
         { CloseRange(); return; }
+        if (_curSkillPack.IsOrbitalStrike)
+        {
+            bool allowed = !missingOrbitalGround &&
+                BattleRangeRules.CanReach(_owner, _curSkillPack, _owner.transform.position, _selectionPosition);
+            skillIcon.SetActive(allowed);
+            grenadeCircle.SetActive(allowed);
+            if (!allowed)
+            {
+                if (_curTargets.Count > 0) ApplyTargets(new List<PieceController>());
+                return;
+            }
+        }
         // 包括点击确认在内，每次都重验目标存活、阵营及可达性。失效时不转打旁边的棋子。
         bool locked = aimedAnchor != null && aimedAnchor.TryAim(_owner, _curSkillPack, out _selectionPosition);
         _selectionPosition = BattleRangeRules.ClampPosition(_owner, _curSkillPack, _selectionPosition);
@@ -150,6 +162,11 @@ public partial class RangeUI
     private void DrawRangePresentation()
     {
         PreparePresentation();
+        if (_curSkillPack?.IsOrbitalStrike == true && !skillIcon.activeSelf)
+        {
+            HideRangePresentation();
+            return;
+        }
         outlineCount = 0;
         Vector3 origin = _owner != null ? _owner.transform.position : transform.position - Vector3.up * 0.1f;
         if (_curSkillPack == null)
@@ -161,7 +178,7 @@ public partial class RangeUI
         {
             var skill = _curSkillPack;
             Color color = isPlayerRange ? Color.white : BattleRangeStyle.Attack;
-            bool valid = _curTargets.Count > 0 || skill.target == SkillTarget.Area;
+            bool valid = _curTargets.Count > 0 || skill.target == SkillTarget.Area || skill.IsOrbitalStrike;
             Color aimColor = valid ? color : BattleRangeStyle.Unavailable;
             Tint(skillIcon, aimColor);
             Tint(attackIcon, aimColor);
@@ -213,7 +230,7 @@ public partial class RangeUI
                     outlinePoints.Add(_selectionPosition + Vector3.up * SurfaceOffset +
                         Quaternion.AngleAxis(i * 90, Vector3.up) * Vector3.forward * .18f);
                 DrawOutline(aimColor, .09f, true);
-                if (skill.rangeType == RangeType.Grenade)
+                if (skill.rangeType == RangeType.Grenade && !skill.IsOrbitalStrike)
                 {
                     outlinePoints.Clear();
                     for (int i = 0; i <= 24; i++)
@@ -231,8 +248,16 @@ public partial class RangeUI
                 Ring(target.TargetBase, target.TargetRadius,
                     target.isPlayerPiece ? BattleRangeStyle.Ally : BattleRangeStyle.Attack);
             }
+            if (skill.IsOrbitalStrike) SetRangeMaterial(BattleScene.Ins.BM.OrbitalSupport.RangeMaterial);
         }
         for (int i = outlineCount; i < outlines.Count; i++) outlines[i].gameObject.SetActive(false);
+    }
+
+    private void SetRangeMaterial(Material material)
+    {
+        // 线和圆盘会被下一次移动或投掷复用，关闭轨道瞄准时恢复原材质。
+        if (areaDisc != null) areaDisc.sharedMaterial = material;
+        foreach (var line in outlines) line.sharedMaterial = material;
     }
 
     private void Ring(Vector3 center, float radius, Color color)

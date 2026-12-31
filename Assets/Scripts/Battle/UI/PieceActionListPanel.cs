@@ -86,7 +86,7 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
         if (pc.unitAttrCenter.MaxAmmoCount > 0 && pc.unitAttrCenter.AmmoCount < pc.unitAttrCenter.MaxAmmoCount
             && (HasAction(ActionType.Reload) || HasAction(ActionType.RangedAttack))) AddPrimaryAction(ActionType.Reload, true);
         foreach (var action in new[] { ActionType.Scan, ActionType.ReleaseBind, ActionType.Climb,
-            ActionType.Interact, ActionType.OrbitalStrike, ActionType.Talk }) AddPrimaryAction(action);
+            ActionType.Interact, ActionType.Talk }) AddPrimaryAction(action);
         primaryEntries.Add(new Entry { title = () => "模因装配", available = () => CanAct() &&
             (BattleScene.Ins.BM.Training == null || BattleScene.Ins.BM.Training.AllowsMeme(pc, BattleScene.Ins.BM.Training.dragonMemeId)),
             cost = () => new ActionResourceCost(MemeEquipment.BattleEquipCost),
@@ -152,7 +152,7 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
     {
         InteractArea area = null;
         foreach (var candidate in pc.interactAreas)
-            if (candidate != null && candidate.actionType == action && candidate.ableToTrigger) { area = candidate; break; }
+            if (candidate != null && candidate is not BombArea && candidate.actionType == action && candidate.ableToTrigger) { area = candidate; break; }
         // 重新选中、换层或读档时，移动结束时缓存的交互区可能已过期。
         if (action == ActionType.Interact && (area == null || area is FogArea { HasInteractionZone: true }))
         {
@@ -221,9 +221,11 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
                 if (HasAttack(ActionType.RangedAttack)) secondaryEntries.Add(MakeAction(ActionType.RangedAttack));
                 break;
             case Category.Skills:
+                // 地图提供全队共用的支援，不能装入棋子自己的技能槽或在一级交互重复收费。
+                var support = BattleScene.Ins.BM.OrbitalSupport;
                 foreach (var skill in pc.availableSkills)
                 {
-                    if (skill == null) continue;
+                    if (skill == null || skill.IsOrbitalStrike) continue;
                     var current = skill;
                     secondaryEntries.Add(new Entry
                     {
@@ -231,6 +233,18 @@ public partial class PieceActionListPanel : SerializedMonoBehaviour
                         cost = () => ActionResourceCost.Query(pc, ActionType.Skill, current),
                         execute = () => pc.StartSkillAttack(current),
                         showDetails = () => BattleScene.Ins.UM.skillTooltipUI.ShowTooltip(current, pc)
+                    });
+                }
+                if (support != null && support.Offers(pc))
+                {
+                    var strike = support.bombSkillPack;
+                    secondaryEntries.Add(new Entry
+                    {
+                        title = () => support.Remaining > 0 ? $"{strike.skillName} ({support.Remaining}轮)" : strike.skillName,
+                        available = () => pc.SkillAvailable(strike),
+                        cost = () => ActionResourceCost.Query(pc, ActionType.Skill, strike),
+                        execute = () => pc.StartSkillAttack(strike),
+                        showDetails = () => BattleScene.Ins.UM.skillTooltipUI.ShowTooltip(strike, pc)
                     });
                 }
                 break;

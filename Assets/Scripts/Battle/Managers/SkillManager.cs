@@ -66,6 +66,7 @@ public static class SkillTargeting
         var candidates = new List<PieceController>();
         Vector3 origin = caster.transform.position;
         Vector3 selection = BattleRangeRules.ClampPosition(caster, skill, targetPosition);
+        if (skill.IsOrbitalStrike && !BattleRangeRules.CanReach(caster, skill, origin, selection)) return candidates;
         if (IsSupportArea(skill))
             return QueryAreaAllies(caster, selection, skill.explodeRadius, skill.layerSkill);
         if (skill.rangeType == RangeType.Circle && BattleRelations.IsOffensive(skill) && !BattleRangeRules.IsRanged(caster, skill))
@@ -217,6 +218,9 @@ public static class SkillTargeting
 
     public static bool IsValid(PieceController caster, PieceController target, SkillPack skill)
     {
+        // 同一爆炸球可能重叠多层碰撞体，预览和落弹分别重验当前脚点。
+        if (skill?.IsOrbitalStrike == true && (target == null ||
+            BattleScene.Ins?.BM?.OrbitalSupport?.CanStrike(target.transform.position) != true)) return false;
         if (skill != null && skill.hackDevice && (!(target is SceneBattleDevice device) ||
             caster == null || !caster.isPlayerPiece || device.isPlayerPiece)) return false;
         // 旧存档或外部命令即使持有技能引用，也不能在苹果树训练以外使用强制接管。

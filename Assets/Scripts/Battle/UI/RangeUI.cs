@@ -50,6 +50,7 @@ public partial class RangeUI : MonoBehaviour
     public SkillPack PreviewSkill => _curSkillPack;
     private SkillPack _curSkillPack;
     private bool aimTooltipShown;
+    private bool missingOrbitalGround; // 悬空时清掉上一个落点，不能沿用旧准星确认。
     private PieceController aimedAnchor; // 单体锁定的装置或爆炸物不能被附近棋子替换。
 
     private static bool HasFreeAim(SkillPack skill) => skill != null &&
@@ -132,6 +133,7 @@ public partial class RangeUI : MonoBehaviour
         if (aimTooltipShown) BattleScene.Ins?.UM?.skillTooltipUI?.HideTooltip();
         aimTooltipShown = false;
         ApplyTargets(new List<PieceController>());
+        if (_curSkillPack?.IsOrbitalStrike == true) SetRangeMaterial(Resources.Load<Material>("Battle/Indicator"));
         _curSkillPack = null;
         aimedAnchor = null;
         circle.SetActive(false);
@@ -213,6 +215,13 @@ public partial class RangeUI : MonoBehaviour
             return;
         }
         if (ground.HasValue) { SetSelectionPosition(ground.Value.point); return; }
+        if (_curSkillPack.IsOrbitalStrike)
+        {
+            missingOrbitalGround = true;
+            RefreshTargets();
+            DrawRangePresentation();
+            return;
+        }
         Plane groundPlane = new Plane(Vector3.up, _owner.transform.position);
         if (groundPlane.Raycast(ray, out float enter)) SetSelectionPosition(ray.GetPoint(enter));
     }
@@ -234,6 +243,7 @@ public partial class RangeUI : MonoBehaviour
 
     private void SetSelectionPosition(Vector3 position, PieceController target)
     {
+        missingOrbitalGround = false;
         aimedAnchor = target;
         if (_owner == null) return;
         Vector3 origin = _owner.transform.position;

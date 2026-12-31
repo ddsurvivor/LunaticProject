@@ -62,10 +62,15 @@ public partial class BattleManager
         return result.Where(IsSpeedParticipant).Distinct().ToList();
     }
 
+    internal BombArea OrbitalSupport { get; private set; } // 仅配置了支援的战场在技能菜单中提供入口
+
     private void StartSpeedTurns()
     {
         if (SpeedTurnsActive || !inBattle || startupPhase != StartupPhase.Active) return;
         speedQueue.Clear();
+        OrbitalSupport = AIController.mapController != null
+            ? AIController.mapController.GetComponentInChildren<BombArea>(true) : null;
+        if (OrbitalSupport != null) OrbitalSupport.ResetSupport();
         SpeedTurnsActive = true;
         GM.Ins.CaptureDeviceAlarmDeployment(this);
         BattleScene.Ins.UM.EnableSpeedTimeline(this);
@@ -77,6 +82,7 @@ public partial class BattleManager
     {
         ClearMoveUndo();
         // 先撤销输入和活动者，再恢复额外 AP；清理回调不能在停止过程中重新发出合法命令。
+        if (OrbitalSupport != null) OrbitalSupport.ResetSupport();
         SpeedTurnsActive = false;
         var routine = speedRoutine;
         speedRoutine = null;
@@ -112,6 +118,9 @@ public partial class BattleManager
                     // 首次进入第 1 轮不扣时，之后在新一轮装置和剧情触发前清理治疗区。
                     if (_turnNumber > 0) CheckAllArea();
                     _turnNumber = round;
+                    // 先打击上轮锁定的落点，避免速度最快的敌人先行动或复活。
+                    if (OrbitalSupport != null) OrbitalSupport.OnTurnStart();
+                    if (!inBattle || !SpeedTurnsActive) yield break;
                     SceneBattleDevice.OnWorldRound(this);
                     battleDialogueManager?.TriggerTurnNumStart(round);
                     BattleScene.Ins.UM.turnNumberText.text = round.ToString();

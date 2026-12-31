@@ -12,8 +12,10 @@ public class SkillPack
     public const string WitnessId = "1639934d1acf423288b405b66c0e28e5";
     public const string WitnessArtId = "3fb8da3f078147809ea699f40d52f880";
     public bool IsWitness => skillId == WitnessId || skillId == WitnessArtId;
+    /// <summary>场景内联轰炸没有技能 ID，按轨道效果识别，不依赖显示名称。</summary>
+    public bool IsOrbitalStrike => skillEffects?.Contains(SkillEffect.SpaceBomb) == true;
     [LabelText("技能 ID"), ReadOnly] public string skillId; // 稳定引用标识，改名不影响角色配置或存档。
-    /// <summary>仅爆炸物死亡后的延迟结算使用；不序列化、不改变原技能。</summary>
+    /// <summary>仅爆炸物死亡和已发出的轨道支援落弹使用；不序列化、不改变原技能。</summary>
     [field: System.NonSerialized] public bool AllowDeadCaster { get; private set; }
     public SkillPack WithDeadCaster()
     {

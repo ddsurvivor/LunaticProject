@@ -455,7 +455,7 @@ public partial class PieceController : MonoBehaviour
         foreach (var collider in hitColliders)
         {
             InteractArea interactArea = collider.transform.GetComponent<InteractArea>();
-            if (interactArea != null)
+            if (interactArea != null && interactArea is not BombArea)
             {
                 interactAreas.Add(interactArea);
                 result = true;
@@ -855,6 +855,7 @@ public partial class PieceController : MonoBehaviour
     public void StartSkillAttack(SkillPack skillPack)
     {
         if (skillPack == null || !CanUseTrainingSkill(skillPack)) return;
+        if (skillPack.IsOrbitalStrike && !SkillAvailable(skillPack)) return;
         if (isPlayerPiece && BattleScene.Ins.BM.Training != null && !BattleScene.Ins.BM.Training.AllowsAction(this, ActionType.Skill)) return;
         if (IsPerformingAction) return;
         pendingAttackItem = null;
@@ -875,6 +876,7 @@ public partial class PieceController : MonoBehaviour
     public bool SkillAvailable(SkillPack skillPack)
     {
         if (skillPack == null || !CanUseTrainingSkill(skillPack)) return false;
+        if (skillPack.IsOrbitalStrike && BattleScene.Ins?.BM?.OrbitalSupport?.CanRequest(this, skillPack) != true) return false;
         if (!BarrierEmitter.CanUse(this, skillPack)) return false;
         if (!unitAttrCenter.HasMana(unitAttrCenter.GetSkillManaCost(skillPack))) return false;
         if (!unitAttrCenter.HasItem(skillPack.consumeItems)) return false;
@@ -888,6 +890,12 @@ public partial class PieceController : MonoBehaviour
     {
         var skill = _skillPack;
         if (skill == null || !_isUsingSkill || IsPerformingAction || isDead) return;
+        if (skill.IsOrbitalStrike)
+        {
+            if (rangeUI.PreviewSkill == skill && rangeUI.GetSkillTransform() != null)
+                TryRequestOrbitalStrike(skill, rangeUI.SelectionPosition);
+            return;
+        }
         if ((skill.isDelaySkill || skill.target == SkillTarget.Area) &&
             !BattleRangeRules.HasClearShot(this, skill, transform.position, rangeUI.SelectionPosition)) return;
         Transform atkPos = rangeUI.GetSkillTransform();

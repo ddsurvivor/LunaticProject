@@ -34,7 +34,7 @@ public static class BattleRangeRules
     {
         if (skill == null) return 0f;
         float range = Mathf.Max(0f, skill.rangeValue);
-        if (caster == null || skill.layerSkill || !IsRanged(caster, skill) ||
+        if (caster == null || skill.IsOrbitalStrike || skill.layerSkill || !IsRanged(caster, skill) ||
             skill.rangeType != RangeType.Circle && skill.rangeType != RangeType.Grenade) return range;
         var origin = originOverride ?? caster.transform.position;
         var rules = GM.Ins.DM.gameConstSO;
@@ -50,6 +50,8 @@ public static class BattleRangeRules
     public static bool HasClearShot(PieceController caster, SkillPack skill, Vector3 origin, Vector3 destination)
     {
         if (caster == null || skill == null) return false;
+        // 舰炮从上方打击露天落点。确认后呼叫者换层或移到掩体后不改变落点。
+        if (skill.IsOrbitalStrike) return BattleScene.Ins?.BM?.OrbitalSupport?.CanStrike(destination) == true;
         if (!BattleRelations.IsOffensive(skill) || skill.target is SkillTarget.Self or SkillTarget.Ally or SkillTarget.AllyBody ||
             skill.rangeType == RangeType.Nova || skill.AllowDeadCaster) return true;
         // 无人机的接触攻击附带自毁，仍要先能碰到目标。自毁后的爆炸按自身范围结算。
@@ -105,6 +107,8 @@ public static class BattleRangeRules
     /// <summary>保留可跨层技能的目标高度，只限制水平施放距离；支援与近战不获得高打低加成。</summary>
     public static Vector3 ClampPosition(PieceController caster, SkillPack skill, Vector3 position)
     {
+        // 禁区或射程外的轨道落点不能吸附到另一个合法爆心。
+        if (skill.IsOrbitalStrike) return position;
         var origin = caster.transform.position;
         var result = SkillTargeting.ClampPosition(origin, position, CastRange(caster, skill, position));
         if (!skill.layerSkill) result.y = position.y;
