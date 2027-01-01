@@ -13,8 +13,9 @@ public class BombArea : InteractArea
     [SerializeField, ReadOnly] private int currentCoolDown;
     [Header("爆炸技能数据")] public SkillPack bombSkillPack;
 
-    private int requestRound = -1;
+    private int requestRound = -1; // 标准轮只用于共享冷却。
     private PieceController caller;
+    private bool requestedInBurst; // 同一人插入聚能时，保留普通回合的呼叫。
     private Vector3 impactPoint;
     private MeshRenderer marker;
     private Collider[] floors;
@@ -133,12 +134,13 @@ public class BombArea : InteractArea
         if (CanRequest(piece, bombSkillPack)) piece.StartSkillAttack(bombSkillPack);
     }
 
-    /// <summary>仅在确认落点并完成支付后登记，独立于个人延迟技能和聚能结束回调。</summary>
+    /// <summary>确认落点并完成支付后，单独登记呼叫者及其行动阶段，不占用个人延迟技能。</summary>
     internal void Schedule(PieceController piece, Vector3 point)
     {
         var battle = BattleScene.Ins.BM;
         battle.ClearMoveUndo();
         caller = piece;
+        requestedInBurst = battle.PlayerController.isBursting;
         impactPoint = point;
         requestRound = battle.TunrNumber;
         currentCoolDown = Mathf.Max(0, coolDown);
@@ -151,13 +153,19 @@ public class BombArea : InteractArea
         marker.sortingOrder = 106;
     }
 
-    /// <summary>标准轮推进时处理落弹。旧场景按个人回合重复调用时不会多扣冷却或重复结算。</summary>
+    /// <summary>仅按已过标准轮刷新共享冷却，兼容旧场景的个人回合开始事件。</summary>
     public void OnTurnStart()
     {
         var battle = BattleScene.Ins?.BM;
         if (!isActiveAndEnabled || battle == null || requestRound < 0 || battle.TunrNumber <= requestRound) return;
         currentCoolDown = Mathf.Max(0, coolDown - (battle.TunrNumber - requestRound));
-        if (caller != null) Resolve(battle);
+    }
+
+    /// <summary>呼叫者结束对应的普通或聚能行动后立即落弹，其他人的交接不触发。</summary>
+    internal void ResolveAtTurnEnd(BattleManager battle, PieceController actor)
+    {
+        if (caller == null || caller != actor || requestedInBurst != battle.PlayerController.isBursting) return;
+        Resolve(battle);
     }
 
     private void Resolve(BattleManager battle)

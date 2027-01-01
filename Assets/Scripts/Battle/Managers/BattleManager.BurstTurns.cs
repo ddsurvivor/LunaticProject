@@ -248,9 +248,13 @@ public partial class BattleManager
 
     private void ResolveBurstDelaySkill()
     {
-        if (_delaySkillCaster == null) return;
-        if (IsBurstActor(_delaySkillCaster) && !_delaySkillCaster.isDead && _delaySkillCaster.gameObject.activeInHierarchy) HandleDelaySkill();
-        else ClearBurstDelaySkill(true);
+        if (_delaySkillCaster != null)
+        {
+            if (IsBurstActor(_delaySkillCaster) && !_delaySkillCaster.isDead && _delaySkillCaster.gameObject.activeInHierarchy) HandleDelaySkill();
+            else ClearBurstDelaySkill(true);
+        }
+        // 聚能内的呼叫沿用个人延迟技能的交接时点，包括切人、耗尽 AP 和提前结束。
+        if (OrbitalSupport != null) OrbitalSupport.ResolveAtTurnEnd(this, burstActor);
     }
 
     private void ClearBurstDelaySkill(bool hideEffect)

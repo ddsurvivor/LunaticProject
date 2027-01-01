@@ -638,7 +638,7 @@ public partial class BattleManager : MonoBehaviour
         }
     }
 
-    /// <summary>结算个人回合结束时的延时技能，场景舰炮独立按标准轮推进。</summary>
+    /// <summary>结算个人延时技能。轨道支援由调度器在呼叫者行动结束时单独结算。</summary>
     public void HandleDelaySkill()
     {
         if (_delaySkillPack == null || _delaySkillCaster == null) return;

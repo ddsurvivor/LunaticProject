@@ -44,7 +44,7 @@ public partial class SkillTooltipUI : MonoBehaviour
         sb.AppendLine("---------------------------");
         if (skill.IsOrbitalStrike && BattleScene.Ins?.BM?.OrbitalSupport is BombArea support)
         {
-            string timing = skill.isDelaySkill ? "下轮开始" : "立即";
+            string timing = skill.isDelaySkill ? "使用者行动结束后立即" : "立即";
             sb.AppendLine($"{timing}轰炸指定地点，可消灭假死目标。全队共享冷却 {support.coolDown} 轮。");
         }
         else sb.AppendLine($"技能描述: {skill.description}");

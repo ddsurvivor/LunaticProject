@@ -118,7 +118,7 @@ public partial class BattleManager
                     // 首次进入第 1 轮不扣时，之后在新一轮装置和剧情触发前清理治疗区。
                     if (_turnNumber > 0) CheckAllArea();
                     _turnNumber = round;
-                    // 先打击上轮锁定的落点，避免速度最快的敌人先行动或复活。
+                    // 轨道支援按标准轮更新共享冷却。
                     if (OrbitalSupport != null) OrbitalSupport.OnTurnStart();
                     if (!inBattle || !SpeedTurnsActive) yield break;
                     SceneBattleDevice.OnWorldRound(this);
@@ -204,6 +204,9 @@ public partial class BattleManager
             else if (next is EnemyController) AIController.EndPieceTurn();
             // 聚能额外行动及刚被插入聚能的普通回合均不抵扣新冷却。
             if (!burstUsedThisTurn) PlayerController.CompleteNormalTurnForBurst();
+            // 结束事件完成后立即落弹，下一位行动者仍由循环入口等待命中表现。
+            if (OrbitalSupport != null) OrbitalSupport.ResolveAtTurnEnd(this, next);
+            if (!inBattle || !SpeedTurnsActive) yield break;
             ActivePiece = null;
             PlayerCheckWin();
             yield return null;
