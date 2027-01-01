@@ -2841,6 +2841,10 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 1736105303}
     m_Modifications:
+    - target: {fileID: 1795838570375187714, guid: f877fe5d748d55245a6e43fc403e8eb8, type: 3}
+      propertyPath: level
+      value: 9
+      objectReference: {fileID: 0}
     - target: {fileID: 2730482834319442930, guid: f877fe5d748d55245a6e43fc403e8eb8, type: 3}
       propertyPath: m_LocalPosition.x
       value: -0.29
@@ -2920,6 +2924,10 @@ PrefabInstance:
     - target: {fileID: 6758062917722699897, guid: f877fe5d748d55245a6e43fc403e8eb8, type: 3}
       propertyPath: m_IsActive
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8167714234552161748, guid: f877fe5d748d55245a6e43fc403e8eb8, type: 3}
+      propertyPath: revivePercent
+      value: 30
       objectReference: {fileID: 0}
     - target: {fileID: 8667734774655650666, guid: f877fe5d748d55245a6e43fc403e8eb8, type: 3}
       propertyPath: serializationData.Prefab
@@ -4647,7 +4655,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   piece: {fileID: 341555874}
-  revivePercent: 50
+  revivePercent: 30
   isFakeDead: 0
   reviveCount: 1
   deadSpriteList:
@@ -4704,6 +4712,7 @@ MonoBehaviour:
     maxHealth: 0
     maxMovePoint: 0
     moveRange: 0
+    canFlyBetweenFloors: 0
     meleeSkillId: 
     rangedSkillId: 
     initialSkillIds: []
@@ -4846,6 +4855,7 @@ MonoBehaviour:
   cantControl: 0
   ableMove: 1
   deadNotDelete: 1
+  disableFlank: 0
   ableStrick: 0
   OnInit:
     m_PersistentCalls:
@@ -4887,11 +4897,15 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   outlineEffect: {fileID: 0}
-  level: 1
+  targetAnchor: {fileID: 0}
+  targetRadius: 2.236
+  targetSprite: {fileID: 0}
+  level: 9
   storyId: 
   enemyAIType: 3
   isActived: 1
   navigate: 0
+  floorFlight: 0
   enemyCanvas: {fileID: 1520086639}
   tagetLine: {fileID: 1994817291}
   targetStrategy: 0
@@ -13272,7 +13286,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   piece: {fileID: 955186778}
-  revivePercent: 50
+  revivePercent: 30
   isFakeDead: 0
   reviveCount: 1
   deadSpriteList:
@@ -13329,6 +13343,7 @@ MonoBehaviour:
     maxHealth: 0
     maxMovePoint: 0
     moveRange: 0
+    canFlyBetweenFloors: 0
     meleeSkillId: 
     rangedSkillId: 
     initialSkillIds: []
@@ -13471,6 +13486,7 @@ MonoBehaviour:
   cantControl: 0
   ableMove: 1
   deadNotDelete: 1
+  disableFlank: 0
   ableStrick: 0
   OnInit:
     m_PersistentCalls:
@@ -13512,11 +13528,15 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   outlineEffect: {fileID: 0}
-  level: 1
+  targetAnchor: {fileID: 0}
+  targetRadius: 2.236
+  targetSprite: {fileID: 0}
+  level: 9
   storyId: 
   enemyAIType: 3
   isActived: 1
   navigate: 0
+  floorFlight: 0
   enemyCanvas: {fileID: 1578678193}
   tagetLine: {fileID: 578379370}
   targetStrategy: 0
@@ -16521,6 +16541,10 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: -0.9
       objectReference: {fileID: 0}
+    - target: {fileID: 3819608013901936508, guid: 51359f3d12bb75b4f92cbfc60eb40631, type: 3}
+      propertyPath: level
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 5579657449458300739, guid: 51359f3d12bb75b4f92cbfc60eb40631, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -17829,8 +17853,16 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3435330607207741331, guid: 1248476a554905a49ae1e65484731d86, type: 3}
+      propertyPath: level
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 3435330607207741331, guid: 1248476a554905a49ae1e65484731d86, type: 3}
       propertyPath: isActived
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5051116303628005189, guid: 1248476a554905a49ae1e65484731d86, type: 3}
+      propertyPath: revivePercent
+      value: 30
       objectReference: {fileID: 0}
     - target: {fileID: 5051116303628005189, guid: 1248476a554905a49ae1e65484731d86, type: 3}
       propertyPath: dropComponentOnDeath
@@ -27506,6 +27538,10 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3435330607207741331, guid: 1248476a554905a49ae1e65484731d86, type: 3}
+      propertyPath: level
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 3435330607207741331, guid: 1248476a554905a49ae1e65484731d86, type: 3}
       propertyPath: isActived
       value: 1
       objectReference: {fileID: 0}
@@ -27888,7 +27924,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   piece: {fileID: 1881072696}
-  revivePercent: 50
+  revivePercent: 30
   isFakeDead: 0
   reviveCount: 1
   deadSpriteList:
@@ -27945,6 +27981,7 @@ MonoBehaviour:
     maxHealth: 0
     maxMovePoint: 0
     moveRange: 0
+    canFlyBetweenFloors: 0
     meleeSkillId: 
     rangedSkillId: 
     initialSkillIds: []
@@ -28087,6 +28124,7 @@ MonoBehaviour:
   cantControl: 0
   ableMove: 1
   deadNotDelete: 1
+  disableFlank: 0
   ableStrick: 0
   OnInit:
     m_PersistentCalls:
@@ -28128,11 +28166,15 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   outlineEffect: {fileID: 0}
-  level: 1
+  targetAnchor: {fileID: 0}
+  targetRadius: 2.236
+  targetSprite: {fileID: 0}
+  level: 9
   storyId: 
   enemyAIType: 3
   isActived: 1
   navigate: 0
+  floorFlight: 0
   enemyCanvas: {fileID: 1309120819}
   tagetLine: {fileID: 1592988438}
   targetStrategy: 0
