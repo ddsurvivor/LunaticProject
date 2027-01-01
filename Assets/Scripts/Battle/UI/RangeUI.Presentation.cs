@@ -11,6 +11,15 @@ public static class BattleRangeStyle
     public static readonly Color Unavailable = new Color32(166, 176, 186, 166);
     private static readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
 
+    /// <summary>将预览放到楼面与棋子之间。复用到普通地面时恢复该指示器原来的排序。</summary>
+    internal static void SortOnFloor(Renderer preview, int pieceOrder, int groundOrder = 20, int? groundLayer = null)
+    {
+        int layer = pieceOrder > 0 ? SortingLayer.NameToID("Piece") : groundLayer ?? SortingLayer.NameToID("BGUI");
+        int order = pieceOrder > 0 ? pieceOrder - 1 : groundOrder;
+        if (preview.sortingLayerID != layer) preview.sortingLayerID = layer;
+        if (preview.sortingOrder != order) preview.sortingOrder = order;
+    }
+
     /// <summary>实例化已配置的战场线，路径和范围使用世界单位平铺虚线。</summary>
     public static LineRenderer CreateLine(Transform parent, string name, bool dashed = false)
     {
@@ -87,6 +96,7 @@ public partial class RangeUI
     private Material rangeMaterial; // 此范围实例独占，销毁时释放。
     private readonly List<LineRenderer> outlines = new List<LineRenderer>();
     private int outlineCount;
+    private int previewFloor; // 同一次绘制的范围线、准星和填充共用楼面查询。
     private MeshRenderer areaDisc;
     private LineRenderer destinationMarker;
     private readonly List<Vector3> outlinePoints = new List<Vector3>(100);
@@ -169,6 +179,7 @@ public partial class RangeUI
         }
         outlineCount = 0;
         Vector3 origin = _owner != null ? _owner.transform.position : transform.position - Vector3.up * 0.1f;
+        previewFloor = BattleFloorSorting.OrderAt(transform, origin);
         if (_curSkillPack == null)
         {
             if (circle.activeSelf || attackCircle.activeSelf)
@@ -177,6 +188,8 @@ public partial class RangeUI
         else
         {
             var skill = _curSkillPack;
+            // 跨层瞄准时也要看见落在上层的准星。
+            previewFloor = Mathf.Max(previewFloor, BattleFloorSorting.OrderAt(transform, _selectionPosition));
             Color color = isPlayerRange ? Color.white : BattleRangeStyle.Attack;
             bool valid = _curTargets.Count > 0 || skill.target == SkillTarget.Area || skill.IsOrbitalStrike;
             Color aimColor = valid ? color : BattleRangeStyle.Unavailable;
@@ -248,6 +261,8 @@ public partial class RangeUI
                 Ring(target.TargetBase, target.TargetRadius,
                     target.isPlayerPiece ? BattleRangeStyle.Ally : BattleRangeStyle.Attack);
             }
+            if (areaDisc != null && areaDisc.gameObject.activeSelf)
+                BattleRangeStyle.SortOnFloor(areaDisc, previewFloor, 19);
             if (skill.IsOrbitalStrike) SetRangeMaterial(BattleScene.Ins.BM.OrbitalSupport.RangeMaterial);
         }
         for (int i = outlineCount; i < outlines.Count; i++) outlines[i].gameObject.SetActive(false);
@@ -297,6 +312,7 @@ public partial class RangeUI
             outlines.Add(line);
         }
         var outline = outlines[outlineCount++];
+        BattleRangeStyle.SortOnFloor(outline, previewFloor);
         outline.gameObject.SetActive(true);
         // 范围线会在技能瞄准与普通范围间复用，每次绘制按当前用途恢复宽度。
         outline.widthMultiplier = width ?? Mathf.Max(0.01f,
@@ -314,6 +330,7 @@ public partial class RangeUI
         {
             destinationMarker = BattleRangeStyle.CreateLine(transform, "MoveDestination");
         }
+        BattleRangeStyle.SortOnFloor(destinationMarker, BattleFloorSorting.OrderAt(transform, position));
         destinationMarker.gameObject.SetActive(_isShowMoveIcon);
         destinationMarker.startColor = destinationMarker.endColor =
             moveDestinationHasCover ? BattleRangeStyle.Support : BattleRangeStyle.Move;

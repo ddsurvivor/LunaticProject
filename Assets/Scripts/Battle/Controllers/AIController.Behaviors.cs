@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 public partial class AIController
 {
-    private readonly HashSet<EnemyController> woundedAttackDone = new(); // 个人回合内残血撤离前最多主动攻击一次。
+    private readonly HashSet<EnemyController> woundedAttackDone = new(); // 残血应对期间每个个人回合最多主动攻击一次。
     private readonly HashSet<EnemyController> healedThisTurn = new(); // 避免延迟治疗在同一回合重复施放。
 
     private bool TryDesignAttack(EnemyController piece, PieceController target, EnemyStrategy strategy, bool allowMove)
@@ -132,6 +132,83 @@ public partial class AIController
                     Strategy = strategy, Support = true };
                 if (TryAttackPlan(piece, plan) || actionAttempted) return true;
             }
+        return false;
+    }
+
+    private const int BlackSuitId = 1005; // 方尖碑也带“黑衣人”模因标签，只按棋子编号区分。
+    private const int WoundedRangedChance = 60; // 原本不优先远射时，额外改选远射的百分比。
+
+    private static bool CanSkirmishWhenWounded(EnemyController piece, EnemyStrategy strategy) =>
+        piece.pieceData?.pieceId == BlackSuitId && piece.pieceData.RangedAttack != null &&
+        !EnemyBehaviorRules.IsMeleeOnly(strategy.Action);
+
+    private static bool PreferWoundedShot(EnemyController piece, EnemyAIType mode, Vector3 target) =>
+        EnemyBehaviorRules.PreferRanged(piece, mode, BattleRangeRules.Distance(piece.transform.position, target), target) ||
+        BattleRandom.Range(0, 100) < WoundedRangedChance;
+
+    private bool TryWoundedSkirmish(EnemyController piece, PieceController target, EnemyStrategy strategy)
+    {
+        // 续接已为射击移动或装填的计划，不重选攻击方式。
+        bool committed = pendingAttacks.TryGetValue(piece, out var pending) &&
+            pending.Action == ActionType.RangedAttack && pending.Explosive == null && IsValidTarget(piece, pending.Target);
+        pendingAttacks.Remove(piece);
+        if (committed) target = pending.Target;
+        if (!IsValidTarget(piece, target)) return false;
+        var shot = NormalPlan(piece, target, true);
+        if (woundedAttackDone.Contains(piece)) return TryOpenShootingDistance(piece, shot, 0);
+
+        if (!committed && strategy.Action == EnemyAIType.SkillUser && TryModeSkill(piece, target, null, false, false)) return true;
+        var attr = piece.unitAttrCenter;
+        bool reload = attr.AmmoCount <= 0;
+        int reserve = ActionCost(ActionType.RangedAttack) + (reload ? ActionCost(ActionType.Reload) : 0);
+        if (attr.CurMovePoint >= reserve && (!reload || attr.MaxAmmoCount > 0))
+        {
+            if (!committed && !PreferWoundedShot(piece, strategy.Action, target.transform.position) &&
+                TryWoundedAttack(piece, target, strategy)) return true;
+
+            // 首选目标受阻时，沿用残血敌人可就地换目标的规则。
+            if (!CanExecutePlan(piece, shot))
+            {
+                foreach (var other in BattleScene.Ins.BM.PlayerController.pieces)
+                {
+                    if (other == target || !IsValidTarget(piece, other) || !CanExecuteAttack(piece, other, shot.Skill)) continue;
+                    shot.Target = other;
+                    break;
+                }
+            }
+            if (TryOpenShootingDistance(piece, shot, reserve) || TryAttackPlan(piece, shot))
+            {
+                if (!piece.isDead && !woundedAttackDone.Contains(piece)) pendingAttacks[piece] = shot;
+                return true;
+            }
+        }
+        if (actionAttempted || TryWoundedAttack(piece, target, strategy)) return true;
+        if (CanExecutePlan(piece, shot)) return false;
+        if (Mathf.Abs(target.transform.position.y - piece.transform.position.y) > 1f &&
+            TryPursueAcrossFloors(piece, target.transform.position)) return true;
+        return TryApproachForAttack(piece, target, shot.Skill);
+    }
+
+    private bool TryOpenShootingDistance(EnemyController piece, AttackPlan shot, int reserve)
+    {
+        if (previousPositions.ContainsKey(piece) || !CanMove(piece) ||
+            piece.unitAttrCenter.CurMovePoint < reserve + ActionCost(ActionType.Move)) return false;
+        var origin = piece.transform.position;
+        var center = shot.Target.transform.position;
+        float range = BattleRangeRules.CastRange(piece, shot.Skill, center);
+        var threats = BattleScene.Ins.BM.PlayerController.pieces.Where(p => IsValidTarget(piece, p)).ToList();
+        if (threats.Count == 0) return false;
+        float Nearest(Vector3 point) => threats.Min(p => BattleRangeRules.Distance(point, p.transform.position));
+        float initial = Nearest(origin);
+        if (initial >= range * 0.5f) return false;
+
+        // 只在本层拉开一次，必须能命中目标。超过六成射程后优先短路径，不再奖励后退。
+        center.y = origin.y;
+        var candidates = FindPositions(piece, center, range, piece.unitAttrCenter.MoveRange,
+            p => Nearest(p) > initial + MinimumMove && CanAttackFrom(piece, p, shot.Target, shot.Skill, NeedsClearShot(piece)));
+        foreach (var candidate in candidates.OrderByDescending(c => Mathf.Min(Nearest(c.Position), range * 0.6f))
+                     .ThenBy(c => c.PathLength))
+            if (TryMoveTo(piece, candidate.Position)) return true;
         return false;
     }
 

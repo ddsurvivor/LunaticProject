@@ -152,6 +152,7 @@ public class MoveManager : MonoBehaviour
             previewPawn = pawnObject;
         }
         pathRenderer.gameObject.SetActive(true);
+        BattleRangeStyle.SortOnFloor(pathRenderer, BattleFloorSorting.OrderAt(pawnObject.transform));
         // 同一鼠标位置下，移动预算、起点和动态障碍变化也必须重查。
         var navigation = pawnObject.GetComponent<NavMeshAgent>();
         tempPath ??= new NavMeshPath();
@@ -267,6 +268,7 @@ public class MoveManager : MonoBehaviour
 
             // 激活路径渲染器
             pathRenderer.gameObject.SetActive(true);
+            BattleRangeStyle.SortOnFloor(pathRenderer, BattleFloorSorting.OrderAt(pawnObject.transform));
             float totalPathLength = CalculatePathLength(tempPath);
 
             // 4. 距离步长判定
@@ -615,50 +617,26 @@ public class MoveManager : MonoBehaviour
         if (pathRenderer != null) pathRenderer.positionCount = 0;
     }
 
-    /// <summary>
-    /// 【新增公共接口】专治技能瞬移退回原点 Bug
-    /// </summary>
-    /// <param name="pawnObject">要瞬移的棋子</param>
-    /// <param name="targetPosition">技能锁定的目标点（可能不精准）</param>
-    /// <returns>是否成功定位并瞬移</returns>
+    /// <summary>在技能目标附近寻找合法落点，瞬移后保持原导航启用状态。落点无效时留在原地。</summary>
     public bool TeleportPawnSuccess(GameObject pawnObject, Vector3 targetPosition)
     {
         if (pawnObject == null) return false;
 
         NavMeshAgent agent = pawnObject.GetComponent<NavMeshAgent>();
 
-        // 1. 先关闭 Agent，防止它在此期间进行任何是非合法的坐标修正
-        if (agent != null)
+        var filter = new NavMeshQueryFilter
         {
-            agent.enabled = false;
+            agentTypeID = agent != null ? agent.agentTypeID : 0,
+            areaMask = agent != null ? agent.areaMask : NavMesh.AllAreas
+        };
+        if (!NavMesh.SamplePosition(targetPosition, out var hit, 2f, filter)) return false;
+        // 搏杀后仍需依靠活动的 Agent 查询楼梯。同步导航位置并清除瞬移前的路径。
+        if (agent != null && agent.isActiveAndEnabled)
+        {
+            if (!agent.Warp(hit.position)) return false;
+            agent.ResetPath();
         }
-
-        // 2. 核心：在目标点半径 2.0m 范围内，寻找最近的合法 NavMesh 烘焙表面点
-        // 如果你的地图落差很大，可以把 2.0f 稍微放大
-        NavMeshHit hit;
-        Vector3 safePosition = targetPosition;
-
-        if (NavMesh.SamplePosition(targetPosition, out hit, 2.0f, NavMesh.AllAreas))
-        {
-            // 找到了最近的合法网格点
-            safePosition = hit.position;
-        }
-        else
-        {
-            // 如果方圆 2 米内连物理网格都没有，说明这个技能点选得太离谱（比如掉出地图外了）
-            Debug.LogWarning($"[MoveManager] 瞬移目标点 {targetPosition} 附近没有合法的 NavMesh，强行矫正可能会出错！");
-            // 容错：可以保持原样，或者返回 false 拒绝瞬移
-        }
-
-        // 3. 强行更改物理坐标
-        pawnObject.transform.position = safePosition;
-
-        // 4. 重新开启 Agent（内部会自动刷新它在 NavMesh 上的采样点）
-        /*if (agent != null)
-        {
-            agent.enabled = true;
-        }*/
-
+        else pawnObject.transform.position = hit.position;
         return true;
     }
 
@@ -701,6 +679,7 @@ public class MoveManager : MonoBehaviour
             enemyMovePath = BattleRangeStyle.CreateLine(transform, "EnemyMovePath", true);
             enemyMovePath.startColor = enemyMovePath.endColor = BattleRangeStyle.Attack;
         }
+        BattleRangeStyle.SortOnFloor(enemyMovePath, BattleFloorSorting.OrderAt(transform, origin));
         enemyMovePath.gameObject.SetActive(true);
         enemyMovePath.positionCount = corners.Length;
         enemyMovePath.SetPosition(0, origin + Vector3.up * 0.08f);

@@ -175,9 +175,12 @@ public partial class AIController : PlayerController
         if (TryRangeBarrier(aiPiece)) return true;
         if (EnemyBehaviorRules.ShouldFlee(aiPiece))
         {
+            if (CanSkirmishWhenWounded(aiPiece, strategy))
+                return TryWoundedSkirmish(aiPiece, target, strategy);
             pendingAttacks.Remove(aiPiece);
             if (!woundedAttackDone.Contains(aiPiece) && TryWoundedAttack(aiPiece, target, strategy)) return true;
-            return TryFleeToEdge(aiPiece);
+            // 黑衣人即使被切到纯近战策略，也不再把场地边缘当目的地。
+            return aiPiece.pieceData?.pieceId != BlackSuitId && TryFleeToEdge(aiPiece);
         }
         if (!IsValidTarget(aiPiece, target)) return false;
 

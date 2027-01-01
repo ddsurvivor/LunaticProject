@@ -74,8 +74,9 @@ public partial class EnemyController
     [Sirenix.OdinInspector.LabelText("防御力比较类型")] public DamageType defenseType = DamageType.Ranged;
     [Sirenix.OdinInspector.LabelText("优先回复低血量友军")] public bool prioritizeHealing = true;
     [Sirenix.OdinInspector.LabelText("Boss（不自动残血撤离）")] public bool isBoss;
-    [Sirenix.OdinInspector.LabelText("残血时向场地边缘撤离")] public bool retreatWhenLowHealth = true;
-    [Sirenix.OdinInspector.LabelText("残血撤离阈值"), Range(0f, 1f)] public float retreatHealthRatio = 0.3f; // 严格低于此比例时触发撤离。
+    [Sirenix.OdinInspector.LabelText("残血应对"), Tooltip("黑衣人尝试拉开射距，其他普通敌人向场地边缘撤离。")]
+    public bool retreatWhenLowHealth = true;
+    [Sirenix.OdinInspector.LabelText("残血应对阈值"), Range(0f, 1f)] public float retreatHealthRatio = 0.3f; // 低于此比例时触发残血策略。
     [Sirenix.OdinInspector.LabelText("回复优先阈值"), Range(0f, 1f)] public float healHealthRatio = 0.5f; // 严格低于此比例时成为回复目标。
     [Sirenix.OdinInspector.LabelText("模式4·低血量技能优先阈值"), Range(0f, 1f)] public float executeHealthRatio = 0.3f;
 

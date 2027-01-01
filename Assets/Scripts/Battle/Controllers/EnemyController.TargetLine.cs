@@ -6,6 +6,7 @@ public partial class EnemyController
     private bool targetLineStyleCached;
     private Color targetLineStartColor, targetLineEndColor;
     private float targetLineWidth;
+    private int targetLineLayer, targetLineOrder; // 不同预制体的地面仇恨线排序不同。
 
     // 保留现有公开入口：点击显示交由统一交互管理器保持。
     public void ShowTargetLine()
@@ -33,8 +34,11 @@ public partial class EnemyController
         }
         CacheTargetLineStyle();
         Vector3 start = transform.position + Vector3.up * 1.5f;
-        Vector3 end = (_curTargetPc == previewPiece && previewPosition.HasValue
-            ? previewPosition.Value : _curTargetPc.transform.position) + Vector3.up * 1.5f;
+        Vector3 foot = _curTargetPc == previewPiece && previewPosition.HasValue
+            ? previewPosition.Value : _curTargetPc.transform.position;
+        BattleRangeStyle.SortOnFloor(tagetLine, Mathf.Max(BattleFloorSorting.OrderAt(transform),
+            BattleFloorSorting.OrderAt(transform, foot)), targetLineOrder, targetLineLayer);
+        Vector3 end = foot + Vector3.up * 1.5f;
         Vector3 control = (start + end) * 0.5f + Vector3.up * 2.5f;
         for (int i = 0; i < targetLinePositions.Length; i++)
         {
@@ -65,6 +69,8 @@ public partial class EnemyController
     {
         if (targetLineStyleCached) return;
         BattleRangeStyle.SetThreat(tagetLine);
+        targetLineLayer = tagetLine.sortingLayerID;
+        targetLineOrder = tagetLine.sortingOrder;
         targetLineStartColor = tagetLine.startColor;
         targetLineEndColor = tagetLine.endColor;
         targetLineWidth = tagetLine.widthMultiplier;

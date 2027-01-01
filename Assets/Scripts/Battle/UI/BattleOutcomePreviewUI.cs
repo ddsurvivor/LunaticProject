@@ -32,7 +32,7 @@ public sealed class BattleOutcomePreviewUI : MonoBehaviour
             float distance = effects?.Length == 1 ? effects[0].dis : 1f + preview.Total.MaxDamage * .05f;
             var move = battle.QueryKnockback(attacker, target, distance); landing = move.FinalPosition;
             text.AppendLine($"条件击退：预计 {Vector3.Distance(target.transform.position, landing):0.##} 米" + (effects?.Length == 1 ? "" : "（高伤害分支）"));
-            DrawLanding(target.transform.position, landing);
+            DrawLanding(target.transform, landing);
             if (move.IsCollided)
             {
                 var obstacle = move.HitPieces.FirstOrDefault(p => p != null && p != target);
@@ -47,7 +47,7 @@ public sealed class BattleOutcomePreviewUI : MonoBehaviour
         summary.text = text.ToString(); gameObject.SetActive(true);
     }
 
-    private void DrawLanding(Vector3 start, Vector3 end)
+    private void DrawLanding(Transform target, Vector3 end)
     {
         if (landingLine == null)
         {
@@ -55,8 +55,10 @@ public sealed class BattleOutcomePreviewUI : MonoBehaviour
             landingMaterial = new Material(Shader.Find("Sprites/Default")); landingLine.sharedMaterial = landingMaterial;
             landingLine.startWidth = landingLine.endWidth = .04f;
             landingLine.startColor = landingLine.endColor = new Color(.25f, .85f, 1f, .8f);
-            landingLine.sortingOrder = 5;
         }
+        Vector3 start = target.position;
+        BattleRangeStyle.SortOnFloor(landingLine, Mathf.Max(BattleFloorSorting.OrderAt(target),
+            BattleFloorSorting.OrderAt(target, end)), 5);
         landingLine.gameObject.SetActive(true);
         Vector3 lift = Vector3.up * .15f;
         landingLine.positionCount = 6;
