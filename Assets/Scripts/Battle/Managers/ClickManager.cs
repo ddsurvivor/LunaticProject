@@ -19,8 +19,6 @@ public partial class ClickManager : MonoBehaviour
     public bool IsChoosingMove(PieceController piece) => _isDragging && _selectedPiece == piece;
     
 
-    Vector3 point = Vector3.zero;
-
     [LabelText("拖动方式移动")]
     public bool dragMove;
     
@@ -58,7 +56,7 @@ public partial class ClickManager : MonoBehaviour
 
             if (dragMove)
             {
-                DragPiece();
+                if (!TryDragPiece() && Input.GetMouseButtonDown(0)) return;
             }
             else
             {
@@ -269,7 +267,6 @@ public partial class ClickManager : MonoBehaviour
         _isDragging = true;
         // 显示移动范围
         _dragStartPos = _selectedPiece.transform.position;
-        point = _dragStartPos;
         _dragRange = _selectedPiece.unitAttrCenter.MoveRange;
         _rangeUI.ShowCircleRange(_dragStartPos, _dragRange);
 
@@ -294,7 +291,7 @@ public partial class ClickManager : MonoBehaviour
         {
             if (hit.collider.CompareTag("Mask")) maskDistance = Mathf.Min(maskDistance, hit.distance);
             // RaycastAll 不保证顺序。梯口上下重叠时只接受当前层承重面。
-            if (!hit.collider.CompareTag("Ground") || hit.normal.y < 0.5f ||
+            if (!hit.collider.CompareTag("Ground") || hit.collider.isTrigger || hit.normal.y < 0.5f ||
                 Mathf.Abs(hit.point.y - origin.y) >= 1f || hit.distance >= nearest) continue;
             nearest = hit.distance;
             destination = hit.point;
@@ -303,27 +300,27 @@ public partial class ClickManager : MonoBehaviour
         return nearest < maskDistance;
     }
 
-    public void DragPiece()
+    private bool TryGetMovePoint(Ray ray, out Vector3 point)
     {
-        if (_selectedPiece == null)
-        {
-            return;
-        }
+        if (!TryPickMoveGround(ray, _dragStartPos, out point)) return false;
+        point = _dragStartPos + Vector3.ClampMagnitude(point - _dragStartPos, _dragRange);
+        return true;
+    }
 
-        if (!TryPickMoveGround(Camera.main.ScreenPointToRay(Input.mousePosition), _dragStartPos, out point)) return;
+    /// <summary>直接拖动时仅在有效地面上更新棋子位置。</summary>
+    public void DragPiece() => TryDragPiece();
 
-        // 限制拖动范围
-        Vector3 offset = point - _dragStartPos;
-        if (offset.magnitude > _dragRange)
-        {
-            offset = offset.normalized * _dragRange;
-            point = _dragStartPos + offset;
-        }
+    private bool TryDragPiece()
+    {
+        if (_selectedPiece == null) return false;
+        var ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        if (!TryGetMovePoint(ray, out var point)) return false;
 
         _selectedPiece.transform.position = (new Vector3(point.x
             , _selectedPiece.transform.position.y, point.z));
 
         _selectedPiece.CheckFace(_selectedPiece.transform.position - _dragStartPos);
+        return true;
     }
 
     /// <summary>
@@ -343,21 +340,15 @@ public partial class ClickManager : MonoBehaviour
             _rangeUI.ShowCircleRange(_dragStartPos, _dragRange);
         }
 
-        if (!TryPickMoveGround(Camera.main.ScreenPointToRay(Input.mousePosition), _dragStartPos, out point))
+        var ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        var movement = BattleScene.Ins.BM.moveManager;
+        if (!TryGetMovePoint(ray, out var point))
         {
-            BattleScene.Ins.BM.moveManager.ResetPreviewState();
+            // 离开地面后不能继续提交上一帧的落点。
+            movement.ResetPreviewState();
             _rangeUI.ShowMoveIcon(false);
             return;
         }
-
-        // 限制拖动范围
-        Vector3 offset = point - _dragStartPos;
-        if (offset.magnitude > _dragRange)
-        {
-            offset = offset.normalized * _dragRange;
-            point = _dragStartPos + offset;
-        }
-        var movement = BattleScene.Ins.BM.moveManager;
         movement.PreviewMove(_selectedPiece.gameObject, point, _dragRange);
         bool valid = movement.TryGetPreviewPosition(_selectedPiece.gameObject, out var destination);
         _rangeUI.ShowMoveIcon(valid);

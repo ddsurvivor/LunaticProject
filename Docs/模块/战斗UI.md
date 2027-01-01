@@ -10,6 +10,7 @@
 <a name="b117-hud"></a>
 ## B117 战斗指示
 
+- [移动选点](../../Assets/Scripts/Battle/Managers/ClickManager.cs) 按起步脚点高度筛选高差小于 1 米且法线 Y 不低于 0.5 的最近非触发 Ground，再按移动范围截断。Mask 位于所选地面之前或等距、或没有同层地面时清除图标和路径，不能沿用上一帧目的地。跨层仍走楼梯。
 - [IndicatorLine](../../Assets/Resources/Battle/IndicatorLine.prefab) 用于范围、移动落点、敌方路径、击退预览、装置、部署和训练标记。玩家路径和敌人仇恨线沿用原有 LineRenderer。金色虚线表示移动，菱形表示目的地，绿色盾形表示掩体。红色仇恨线的白色亮段从敌人移向目标，保留移动预览时的呼吸效果。
 - [IndicatorDisc](../../Assets/Resources/Battle/IndicatorDisc.prefab) 承载底圈和区域填色。[PieceOutline](../../Assets/Resources/Battle/PieceOutline.prefab) 随原棋子帧描边。友方蓝、敌方红、当前我方行动者金色。技能范围按施法者使用白色或红色虚线，目标圈按目标阵营着色，无效准星置灰。投掷弧线只连接施法位置和既有选点，保持原有范围采样、宽度配置与目标判定。
 - 切图包没有独立路径组件。[RangeOutline](../../Assets/Resources/Battle/RangeOutline.shader) 处理虚线、淡光、填色和遮挡淡显。运行时只实例化预制体或更新既有渲染器，检查本页时同时核对切换技能、关闭预览、角色隐藏后的残留。
