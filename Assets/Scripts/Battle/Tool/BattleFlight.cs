@@ -60,7 +60,7 @@ internal static class BattleFlight
         bool Connected(Vector3 a, Vector3 b) =>
             NavMesh.CalculatePath(a, b, filter, path) && path.status == NavMeshPathStatus.PathComplete;
 
-        void Consider(Vector3 desired, bool direct)
+        void Consider(Vector3 desired, bool direct, Vector3? edge = null)
         {
             if (!NavMesh.SamplePosition(desired, out var floor, snap, filter) ||
                 Mathf.Abs(floor.position.y - target.y) > FloorTolerance) return;
@@ -70,7 +70,7 @@ internal static class BattleFlight
             Vector3 launch = start;
             if (!direct)
             {
-                var below = new Vector3(landing.x, start.y, landing.z);
+                var below = edge ?? new Vector3(landing.x, start.y, landing.z);
                 if (!NavMesh.SamplePosition(below, out var takeoff, snap, filter) ||
                     Mathf.Abs(takeoff.position.y - start.y) > FloorTolerance ||
                     BattleRangeRules.Distance(start, takeoff.position) < .4f ||
@@ -112,6 +112,20 @@ internal static class BattleFlight
             Consider(sample, false);
             Consider(sample + side, false);
             Consider(sample - side, false);
+        }
+        // 近侧落点被墙隔断时，从本层边缘向目标一侧寻找可落地的航线，仍需走到起飞点。
+        if (float.IsPositiveInfinity(best) && range > snap)
+        {
+            var vertices = NavMesh.CalculateTriangulation().vertices;
+            foreach (var vertex in vertices)
+            {
+                if (Mathf.Abs(vertex.y - start.y) > FloorTolerance ||
+                    BattleRangeRules.Distance(vertex, target) > delta.magnitude + range) continue;
+                var edge = Vector3.MoveTowards(vertex, start, agent.radius * 3f);
+                var across = new Vector3(edge.x, target.y, edge.z);
+                var toward = (target - across).normalized;
+                Consider(across + toward * range, false, edge);
+            }
         }
         point = selected;
         return !float.IsPositiveInfinity(best);

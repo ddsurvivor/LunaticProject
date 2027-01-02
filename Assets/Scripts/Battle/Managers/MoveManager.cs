@@ -8,6 +8,8 @@ public class MoveManager : MonoBehaviour
     [Header("引用对象")] [SerializeField] private LineRenderer pathRenderer; // 全局公用的路径渲染器
 
     private NavMeshPath tempPath;
+    private BattleGroundNavigation ground;
+    private Vector3 lastClearPosition; // 普通移动最后一个通过实体检查的脚点。
     private Vector3 lastValidPreviewPosition; // 记录上一次成功渲染的有效目标点
 
     private NavMeshAgent agent;
@@ -36,6 +38,8 @@ public class MoveManager : MonoBehaviour
     private void Awake()
     {
         tempPath = new NavMeshPath();
+        ground = new BattleGroundNavigation();
+        ground.Install(gameObject.scene);
         pathMaterial = BattleRangeStyle.CreateMaterial();
         if (pathRenderer != null)
         {
@@ -46,6 +50,7 @@ public class MoveManager : MonoBehaviour
 
     private void Update()
     {
+        ground.SyncEnabled();
         if (!isTracking) return;
         if (flightPath != null)
         {
@@ -60,6 +65,15 @@ public class MoveManager : MonoBehaviour
             FinishMovement();
             return;
         }
+        // 新障碍生效或高速转弯穿过墙角时，停在最后的安全点并归还行动权。
+        if (!ground.ClearStep(lastClearPosition, agent.transform.position))
+        {
+            agent.ResetPath();
+            agent.Warp(lastClearPosition);
+            FinishMovement();
+            return;
+        }
+        lastClearPosition = agent.transform.position;
         // 指挥中心的光环随位置实时结算，等导航停稳再交棒，避免回合结束后覆盖范围漂移。
         bool command = movementAudioPiece is SceneBattleDevice device && device.HasCommandTurn;
         float tolerance = command ? agent.stoppingDistance + .001f : agent.stoppingDestinationDistance();
@@ -160,7 +174,7 @@ public class MoveManager : MonoBehaviour
         if (navigation == null || maxDistance <= 0f ||
             !NavMesh.CalculatePath(navigation.transform.position, hoverPosition,
                 new NavMeshQueryFilter { agentTypeID = navigation.agentTypeID, areaMask = navigation.areaMask }, tempPath) ||
-            tempPath.status != NavMeshPathStatus.PathComplete || tempPath.corners.Length < 2)
+            !ground.ClearPath(navigation.transform.position, tempPath))
         {
             lastValidPreviewPosition = Vector3.positiveInfinity;
             ClearPathLine();
@@ -193,7 +207,7 @@ public class MoveManager : MonoBehaviour
         if (!NavMesh.SamplePosition(pawnObject.transform.position, out var start, 0.75f, filter)) return false;
         var path = new NavMeshPath();
         if (!NavMesh.CalculatePath(start.position, end.position, filter, path) ||
-            path.status != NavMeshPathStatus.PathComplete || path.corners.Length < 2) return false;
+            !ground.ClearPath(pawnObject.transform.position, path)) return false;
 
         // 2. 攻击规划要求完整路径在预算内；执行移动时可沿路径截取本次步长。
         pathLength = CalculatePathLength(path);
@@ -220,76 +234,20 @@ public class MoveManager : MonoBehaviour
             pathLength > Mathf.Max(0.4f, navigation.stoppingDistance);
     }
 
-    /// <summary>
-    /// 【智能版 AI 专属接口】预测 AI 移动路径（目标点非法时自动贴墙/吸附网格边缘 + 超出范围自动截断）
-    /// </summary>
-    /// <param name="pawnObject">AI 棋子对象</param>
-    /// <param name="targetPosition">AI 企图移动的目标点</param>
-    /// <param name="maxDistance">AI 最大移动范围</param>
-    /// <returns>是否有可达路径。如果返回 false，建议 AI 放弃本次移动</returns>
+    /// <summary>召唤物保留五米目标吸附，沿用普通移动的完整路径、碰撞检查和步长截断。</summary>
     public bool PreviewAIMove(GameObject pawnObject, Vector3 targetPosition, float maxDistance)
     {
-        if (pawnObject == null || pathRenderer == null) return false;
-
-        NavMeshAgent agent = pawnObject.GetComponent<NavMeshAgent>();
-        if (agent == null || !agent.gameObject.activeInHierarchy) return false;
-        SetupMovementPriorities(pawnObject);
-
-        Vector3 startPosition = agent.transform.position;
-        Vector3 safeTargetPosition = targetPosition;
-
-        // 1. 边缘阻挡检测：从当前位置向目标点发射导航射线
-        NavMeshHit hit;
-        /*if (NavMesh.Raycast(startPosition, targetPosition, out hit, NavMesh.AllAreas))
+        if (isTracking || pawnObject == null || pathRenderer == null) return false;
+        var navigation = pawnObject.GetComponent<NavMeshAgent>();
+        if (navigation == null || !pawnObject.activeInHierarchy) return false;
+        var filter = new NavMeshQueryFilter { agentTypeID = navigation.agentTypeID, areaMask = navigation.areaMask };
+        if (!NavMesh.SamplePosition(targetPosition, out var hit, 5f, filter))
         {
-            // 射线被阻挡，说明目的地在网格外部或墙内，修正为撞墙的边缘临界点
-            safeTargetPosition = hit.position;
-        }*/
-
-        // 2. 严谨性兜底：将点垂直吸附到就近的网格表面
-        if (!NavMesh.SamplePosition(safeTargetPosition, out hit, 5.0f, NavMesh.AllAreas))
-        {
-            // 如果方圆 5 米内依然找不到任何网格（比如起点本身非法或掉出地图），直接拦截
-            Debug.LogWarning($"[MoveManager] AI 目标点 {targetPosition} 彻底非法，无法修正到网格边缘。");
+            ResetPreviewState();
             return false;
         }
-
-        safeTargetPosition = hit.position;
-
-        // 3. 计算完整的寻路路径
-        // 注意：如果起点和安全终点过近（例如已经贴墙且就在原地），CalculatePath 依旧会返回 true 并生成 1 个 corner
-        if (NavMesh.CalculatePath(startPosition, safeTargetPosition, NavMesh.AllAreas, tempPath))
-        {
-            // 健壮性检查：如果路径状态无效，或者属于不可达的孤岛路径
-            if (tempPath.status == NavMeshPathStatus.PathInvalid || tempPath.corners.Length == 0)
-            {
-                return false;
-            }
-
-            // 激活路径渲染器
-            pathRenderer.gameObject.SetActive(true);
-            BattleRangeStyle.SortOnFloor(pathRenderer, BattleFloorSorting.OrderAt(pawnObject.transform));
-            float totalPathLength = CalculatePathLength(tempPath);
-
-            // 4. 距离步长判定
-            if (totalPathLength <= maxDistance)
-            {
-                // 情况 A：在行动力范围内，且已经贴墙/到位，正常绘制
-                DrawPath(tempPath);
-                lastValidPreviewPosition = safeTargetPosition;
-            }
-            else
-            {
-                // 情况 B：虽然修正到了边缘，但是边缘距离太远，超出了最大行动力！
-                // 沿着导航折线截取最大距离的点，并进行裁剪渲染
-                Vector3 croppedPoint = DrawAndGetCroppedPath(tempPath, maxDistance);
-                lastValidPreviewPosition = croppedPoint;
-            }
-
-            return true; // 成功找到并规划了有效路径（无论是完整路径还是截断路径）
-        }
-
-        return false; // 寻路计算彻底失败
+        PreviewMove(pawnObject, hit.position, maxDistance);
+        return TryGetPreviewPosition(pawnObject, out _);
     }
 
     /// <summary>
@@ -475,8 +433,9 @@ public class MoveManager : MonoBehaviour
         tempPath ??= new NavMeshPath();
         var filter = new NavMeshQueryFilter { agentTypeID = movingAgent.agentTypeID, areaMask = movingAgent.areaMask };
         if (!NavMesh.CalculatePath(movingAgent.transform.position, target, filter, tempPath) ||
-            tempPath.status != NavMeshPathStatus.PathComplete || tempPath.corners.Length < 2) return 0f;
+            !ground.ClearPath(movingAgent.transform.position, tempPath)) return 0f;
         float length = CalculatePathLength(tempPath);
+        lastClearPosition = movingAgent.transform.position;
         SetupMovementPriorities(pawnObject);
         if (!movingAgent.isOnNavMesh || !movingAgent.SetPath(tempPath))
         {
